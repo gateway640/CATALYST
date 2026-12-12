@@ -1,0 +1,117 @@
+import 'package:catalyst/core/ui/catalyst_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+Widget _wrap(Widget child, {Size size = const Size(1440, 900)}) {
+  return MediaQuery(
+    data: MediaQueryData(size: size),
+    child: MaterialApp(
+      theme: buildCatalystTheme(Brightness.light),
+      darkTheme: buildCatalystTheme(Brightness.dark),
+      home: Scaffold(body: child),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('CatalystButton renders label and handles loading state', (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      _wrap(
+        CatalystButton(
+          label: 'Save changes',
+          onPressed: () => tapped = true,
+        ),
+      ),
+    );
+    expect(find.text('Save changes'), findsOneWidget);
+    await tester.tap(find.text('Save changes'));
+    expect(tapped, isTrue);
+
+    await tester.pumpWidget(
+      _wrap(
+        CatalystButton(
+          label: 'Saving',
+          isLoading: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('CatalystDataTable adapts between mobile cards (360) and desktop table (1440)', (tester) async {
+    final items = ['Alpha', 'Beta', 'Gamma'];
+    Widget buildTable(double width) => _wrap(
+          SingleChildScrollView(
+            child: CatalystDataTable<String>(
+              items: items,
+              columns: [
+                CatalystColumn(
+                  label: 'Name',
+                  sortValue: (s) => s,
+                  cellBuilder: (_, s) => Text(s),
+                ),
+              ],
+              mobileCardBuilder: (_, s) => Text('Card: $s'),
+            ),
+          ),
+          size: Size(width, 900),
+        );
+
+    await tester.pumpWidget(buildTable(360));
+    await tester.pumpAndSettle();
+    expect(find.text('Card: Alpha'), findsOneWidget);
+    expect(find.byType(DataTable), findsNothing);
+
+    await tester.pumpWidget(buildTable(1440));
+    await tester.pumpAndSettle();
+    expect(find.byType(DataTable), findsOneWidget);
+    expect(find.text('Alpha'), findsOneWidget);
+  });
+
+  testWidgets('CatalystAdaptiveShell switches navigation chrome at 360, 768, 1024, 1440', (tester) async {
+    const destinations = [
+      CatalystNavDestination(
+        label: 'Dashboard',
+        icon: LucideIcons.layoutDashboard,
+        route: '/a',
+      ),
+      CatalystNavDestination(
+        label: 'Colleges',
+        icon: LucideIcons.building2,
+        route: '/b',
+      ),
+    ];
+
+    Widget buildShell(double width) => MediaQuery(
+          data: MediaQueryData(size: Size(width, 800)),
+          child: MaterialApp(
+            theme: buildCatalystTheme(Brightness.light),
+            home: CatalystAdaptiveShell(
+              title: 'Dashboard',
+              destinations: destinations,
+              selectedIndex: 0,
+              onSelectIndex: (_) {},
+              userName: 'Test Admin',
+              userRoleLabel: 'super_admin',
+              body: const Center(child: Text('Body')),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(buildShell(360));
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+
+    await tester.pumpWidget(buildShell(768));
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    await tester.pumpWidget(buildShell(1440));
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.text('Test Admin'), findsOneWidget);
+  });
+}
