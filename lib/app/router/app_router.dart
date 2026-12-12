@@ -12,6 +12,7 @@ import '../../features/auth/presentation/system_gate_screens.dart';
 import '../../features/role_shells/role_landing_screens.dart';
 import '../../features/attendance/presentation/faculty_attendance_screen.dart';
 import '../../features/exams/presentation/ai_exam_prep_screen.dart';
+import '../../features/operations/presentation/operations_screens.dart';
 import '../../features/college_admin/presentation/college_admin_shell.dart';
 import '../../features/college_admin/presentation/academics_config_screen.dart';
 import '../../features/college_admin/presentation/people_directory_screens.dart';
@@ -255,6 +256,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/student/ai-prep',
         builder: (_, _) => const Scaffold(body: AiExamPrepScreen()),
+      ),
+      GoRoute(
+        path: '/student/fees',
+        builder: (_, _) => const Scaffold(body: StudentFeesScreen()),
+      ),
+      GoRoute(
+        path: '/student/notices',
+        builder: (_, _) => const Scaffold(body: AnnouncementsScreen()),
       ),
     ],
   );
