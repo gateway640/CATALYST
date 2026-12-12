@@ -6,12 +6,14 @@ import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/consent_screen.dart';
 import '../../features/auth/presentation/force_password_change_screen.dart';
-import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/dedicated_auth_screen.dart';
 import '../../features/auth/presentation/maintenance_screen.dart';
 import '../../features/auth/presentation/system_gate_screens.dart';
-import '../../features/role_shells/role_landing_screens.dart';
+import '../../features/faculty/presentation/faculty_shell.dart';
+import '../../features/student/presentation/student_shell.dart';
 import '../../features/attendance/presentation/faculty_attendance_screen.dart';
 import '../../features/exams/presentation/ai_exam_prep_screen.dart';
+import '../../features/exams/presentation/exam_hub_screen.dart';
 import '../../features/operations/presentation/operations_screens.dart';
 import '../../features/college_admin/presentation/college_admin_shell.dart';
 import '../../features/college_admin/presentation/academics_config_screen.dart';
@@ -56,9 +58,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       // 3. Public routes when unauthenticated
-      const publicRoutes = {'/login', '/privacy'};
       if (!boot.authenticated) {
-        return publicRoutes.contains(path) ? null : '/login';
+        if (path.startsWith('/login') || path.startsWith('/signup') || path == '/privacy') {
+          return null;
+        }
+        return '/login/student';
       }
 
       // 4. Account status check
@@ -91,6 +95,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/boot',
         '/boot-error',
         '/login',
+        '/login/staff',
+        '/login/super-admin',
+        '/login/college-admin',
+        '/login/faculty',
+        '/login/student',
+        '/signup/college-admin',
         '/maintenance',
         '/force-update',
         '/account-blocked',
@@ -109,17 +119,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
-      // Prevent cross-role route access
-      if (role == UserRole.superAdmin && !path.startsWith('/super-admin') && path != '/privacy') {
+      // Prevent cross-role route access (allow /privacy and /exam for all authenticated roles)
+      if (path == '/privacy' || path == '/exam') {
+        return null;
+      }
+      if (role == UserRole.superAdmin && !path.startsWith('/super-admin')) {
         return '/super-admin';
       }
-      if (role == UserRole.collegeAdmin && !path.startsWith('/college-admin') && path != '/privacy') {
+      if (role == UserRole.collegeAdmin && !path.startsWith('/college-admin')) {
         return '/college-admin';
       }
-      if (role == UserRole.faculty && !path.startsWith('/faculty') && path != '/privacy') {
+      if (role == UserRole.faculty && !path.startsWith('/faculty')) {
         return '/faculty';
       }
-      if (role == UserRole.student && !path.startsWith('/student') && path != '/privacy') {
+      if (role == UserRole.student && !path.startsWith('/student')) {
         return '/student';
       }
 
@@ -141,11 +154,39 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/login',
-        builder: (_, _) => const LoginScreen(),
+        builder: (_, _) => const DedicatedAuthScreen(portalRole: AuthPortalRole.student),
+      ),
+      GoRoute(
+        path: '/login/staff',
+        builder: (_, _) => const DedicatedAuthScreen(portalRole: AuthPortalRole.collegeAdmin),
+      ),
+      GoRoute(
+        path: '/login/student',
+        builder: (_, _) => const DedicatedAuthScreen(portalRole: AuthPortalRole.student),
+      ),
+      GoRoute(
+        path: '/login/faculty',
+        builder: (_, _) => const DedicatedAuthScreen(portalRole: AuthPortalRole.faculty),
+      ),
+      GoRoute(
+        path: '/login/college-admin',
+        builder: (_, _) => const DedicatedAuthScreen(portalRole: AuthPortalRole.collegeAdmin),
+      ),
+      GoRoute(
+        path: '/login/super-admin',
+        builder: (_, _) => const DedicatedAuthScreen(portalRole: AuthPortalRole.superAdmin),
+      ),
+      GoRoute(
+        path: '/signup/college-admin',
+        builder: (_, _) => const DedicatedAuthScreen(portalRole: AuthPortalRole.collegeAdmin, isSignUp: true),
       ),
       GoRoute(
         path: '/privacy',
         builder: (_, _) => const PrivacyTermsScreen(),
+      ),
+      GoRoute(
+        path: '/exam',
+        builder: (_, _) => const ExamHubScreen(),
       ),
       GoRoute(
         path: '/maintenance',
@@ -241,29 +282,89 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      GoRoute(
-        path: '/faculty',
-        builder: (_, _) => const RoleLandingScreen(role: UserRole.faculty),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            FacultyShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/faculty',
+                builder: (_, _) => const FacultyDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/faculty/attendance',
+                builder: (_, _) => const FacultyAttendanceScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/faculty/notices',
+                builder: (_, _) => const AnnouncementsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/faculty/settings',
+                builder: (_, _) => const SuperAdminSettingsScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
-      GoRoute(
-        path: '/faculty/attendance',
-        builder: (_, _) => const Scaffold(body: FacultyAttendanceScreen()),
-      ),
-      GoRoute(
-        path: '/student',
-        builder: (_, _) => const RoleLandingScreen(role: UserRole.student),
-      ),
-      GoRoute(
-        path: '/student/ai-prep',
-        builder: (_, _) => const Scaffold(body: AiExamPrepScreen()),
-      ),
-      GoRoute(
-        path: '/student/fees',
-        builder: (_, _) => const Scaffold(body: StudentFeesScreen()),
-      ),
-      GoRoute(
-        path: '/student/notices',
-        builder: (_, _) => const Scaffold(body: AnnouncementsScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            StudentShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/student',
+                builder: (_, _) => const StudentDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/student/ai-prep',
+                builder: (_, _) => const AiExamPrepScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/student/fees',
+                builder: (_, _) => const StudentFeesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/student/notices',
+                builder: (_, _) => const AnnouncementsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/student/certificates',
+                builder: (_, _) => const StudentCertificatesScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
     ],
   );
