@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/offline/local_database.dart';
@@ -29,42 +28,42 @@ class SuperAdminShell extends ConsumerWidget {
     final destinations = [
       CatalystNavDestination(
         label: l10n.dashboardNav,
-        icon: LucideIcons.layoutDashboard,
+        icon: Iconsax.element_4_copy,
         route: '/super-admin',
         group: 'Platform',
         accentColor: ShadcnColors.blue,
       ),
       CatalystNavDestination(
         label: l10n.collegesNav,
-        icon: LucideIcons.building2,
+        icon: Iconsax.buildings_2_copy,
         route: '/super-admin/colleges',
         group: 'Platform',
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Platform Users',
-        icon: LucideIcons.users,
+        icon: Iconsax.people_copy,
         route: '/super-admin/users',
         group: 'Platform',
         accentColor: ShadcnColors.violet,
       ),
       CatalystNavDestination(
         label: l10n.maintenanceNav,
-        icon: LucideIcons.wrench,
+        icon: Iconsax.shield_tick_copy,
         route: '/super-admin/maintenance',
         group: 'Operations',
         accentColor: ShadcnColors.amber,
       ),
       CatalystNavDestination(
         label: l10n.auditNav,
-        icon: LucideIcons.fileText,
+        icon: Iconsax.document_text_copy,
         route: '/super-admin/audit',
         group: 'Operations',
         accentColor: ShadcnColors.rose,
       ),
       CatalystNavDestination(
         label: l10n.settingsNav,
-        icon: LucideIcons.settings,
+        icon: Iconsax.setting_2_copy,
         route: '/super-admin/settings',
         group: 'Operations',
         accentColor: ShadcnColors.slate,
@@ -85,6 +84,7 @@ class SuperAdminShell extends ConsumerWidget {
       onSignOut: () => ref.read(bootControllerProvider.notifier).signOut(),
       unreadNotificationCount: unread,
       onOpenNotifications: () => context.push('/notifications'),
+      onOpenSettings: () => context.go('/super-admin/settings'),
       body: child,
     );
   }

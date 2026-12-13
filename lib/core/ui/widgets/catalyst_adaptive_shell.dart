@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 import '../catalyst_tokens.dart';
 import 'catalyst_badge.dart';
@@ -12,6 +12,7 @@ class CatalystNavDestination {
     required this.route,
     this.group,
     this.accentColor,
+    this.badgeCount,
   });
 
   final String label;
@@ -19,13 +20,14 @@ class CatalystNavDestination {
   final String route;
   final String? group;
   final Color? accentColor;
+  final int? badgeCount;
 }
 
-/// Shadcn/ui Light Adaptive Navigation Shell:
-/// - <600px: Bottom NavigationBar (primary items) + Hamburger Menu Drawer (ALL grouped sidebar items)
-/// - 600..1024px: NavigationRail (primary items) + Hamburger Menu Drawer (ALL grouped sidebar items)
-/// - >=1024px: Fixed 264px Categorized shadcn/ui Sidebar showing ALL modules in colored groups
-class CatalystAdaptiveShell extends StatelessWidget {
+/// Light-only Jiron-inspired + Iconsax Adaptive Navigation Shell:
+/// - <600px: Bottom NavigationBar (primary items) + Drawer (ALL grouped sidebar items)
+/// - 600..1024px: NavigationRail (primary items) + Drawer (ALL grouped sidebar items)
+/// - >=1024px: Fixed 256px pure white Sidebar with flush blue indicator bar
+class CatalystAdaptiveShell extends StatefulWidget {
   const CatalystAdaptiveShell({
     required this.title,
     required this.destinations,
@@ -43,6 +45,7 @@ class CatalystAdaptiveShell extends StatelessWidget {
     this.headerActions = const [],
     this.unreadNotificationCount = 0,
     this.onOpenNotifications,
+    this.onOpenSettings,
     this.pendingSyncCount = 0,
     this.onSyncOffline,
     super.key,
@@ -64,8 +67,16 @@ class CatalystAdaptiveShell extends StatelessWidget {
   final List<Widget> headerActions;
   final int unreadNotificationCount;
   final VoidCallback? onOpenNotifications;
+  final VoidCallback? onOpenSettings;
   final int pendingSyncCount;
   final VoidCallback? onSyncOffline;
+
+  @override
+  State<CatalystAdaptiveShell> createState() => _CatalystAdaptiveShellState();
+}
+
+class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
+  String _sidebarQuery = '';
 
   Widget _buildSidebar({
     required BuildContext context,
@@ -74,24 +85,29 @@ class CatalystAdaptiveShell extends StatelessWidget {
     final c = context.colors;
     final items = <Widget>[];
     String? lastGroup;
+    final q = _sidebarQuery.trim().toLowerCase();
 
-    for (var i = 0; i < destinations.length; i++) {
-      final dest = destinations[i];
+    for (var i = 0; i < widget.destinations.length; i++) {
+      final dest = widget.destinations[i];
+      if (q.isNotEmpty &&
+          !dest.label.toLowerCase().contains(q) &&
+          !(dest.group?.toLowerCase().contains(q) ?? false)) {
+        continue;
+      }
       if (dest.group != null && dest.group != lastGroup) {
         lastGroup = dest.group;
         items.add(
           Padding(
             padding: EdgeInsets.only(
-              top: items.isEmpty ? CatalystSpacing.s4 : CatalystSpacing.s16,
+              top: items.isEmpty ? CatalystSpacing.s8 : CatalystSpacing.s16,
               bottom: CatalystSpacing.s4,
-              left: CatalystSpacing.s8,
+              left: CatalystSpacing.s16,
             ),
             child: Text(
-              dest.group!.toUpperCase(),
+              dest.group!,
               style: TextStyle(
-                fontSize: 11,
-                letterSpacing: 0.7,
-                fontWeight: FontWeight.w600,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
                 color: c.textMuted,
               ),
             ),
@@ -99,81 +115,86 @@ class CatalystAdaptiveShell extends StatelessWidget {
         );
       }
 
-      final selected = i == selectedIndex;
-      final tone = dest.accentColor ?? c.accent;
+      final selected = i == widget.selectedIndex;
+      final tone = dest.accentColor ?? ShadcnColors.blue;
 
       items.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: Material(
-            color: selected ? c.surfaceCard : Colors.transparent,
-            borderRadius: BorderRadius.circular(CatalystRadius.control),
-            child: InkWell(
-              onTap: () {
-                if (inDrawer) Navigator.of(context).pop();
-                onSelectIndex(i);
-              },
-              borderRadius: BorderRadius.circular(CatalystRadius.control),
-              child: Container(
-                height: 38,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: CatalystSpacing.s8,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(CatalystRadius.control),
-                  border: selected
-                      ? Border.all(color: c.borderHairline)
-                      : null,
-                  boxShadow: selected
-                      ? const [
-                          BoxShadow(
-                            color: Color(0x0809090B),
-                            blurRadius: 4,
-                            offset: Offset(0, 1),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  children: [
+        Material(
+          color: selected
+              ? ShadcnColors.blue.withValues(alpha: 0.06)
+              : Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              if (inDrawer) Navigator.of(context).pop();
+              widget.onSelectIndex(i);
+            },
+            child: SizedBox(
+              height: 40,
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: CatalystMotion.fast,
+                    width: 3,
+                    height: selected ? 22 : 0,
+                    decoration: const BoxDecoration(
+                      color: ShadcnColors.blue,
+                      borderRadius: BorderRadius.horizontal(
+                        right: Radius.circular(3),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? tone.withValues(alpha: 0.14)
+                          : c.surfaceCanvas,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      dest.icon,
+                      size: 16,
+                      color: selected ? tone : c.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      dest.label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        color: selected ? c.textPrimary : c.textSecondary,
+                      ),
+                    ),
+                  ),
+                  if ((dest.badgeCount ?? 0) > 0)
                     Container(
-                      width: 26,
-                      height: 26,
-                      alignment: Alignment.center,
+                      margin: const EdgeInsets.only(right: CatalystSpacing.s12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: tone.withValues(alpha: selected ? 0.14 : 0.08),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Icon(
-                        dest.icon,
-                        size: 15,
                         color: tone,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    ),
-                    const SizedBox(width: CatalystSpacing.s12),
-                    Expanded(
                       child: Text(
-                        dest.label,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w500,
-                          color: selected ? c.textPrimary : c.textSecondary,
+                        '${dest.badgeCount}',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
                         ),
                       ),
-                    ),
-                    if (selected)
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: tone,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                  ],
-                ),
+                    )
+                  else
+                    const SizedBox(width: CatalystSpacing.s12),
+                ],
               ),
             ),
           ),
@@ -182,107 +203,145 @@ class CatalystAdaptiveShell extends StatelessWidget {
     }
 
     return Container(
-      width: 264,
+      width: inDrawer ? double.infinity : 256,
       color: c.surfaceDeep,
-      padding: const EdgeInsets.all(CatalystSpacing.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: CatalystSpacing.s4,
-              vertical: CatalystSpacing.s4,
+            padding: const EdgeInsets.fromLTRB(
+              CatalystSpacing.s20,
+              CatalystSpacing.s20,
+              CatalystSpacing.s16,
+              CatalystSpacing.s12,
             ),
             child: Row(
               children: [
                 Container(
                   width: 30,
                   height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [ShadcnColors.blue, ShadcnColors.indigo],
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [ShadcnColors.violet, ShadcnColors.blue],
                     ),
-                    borderRadius: BorderRadius.circular(CatalystRadius.control),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x336366F1),
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
                   ),
-                  child: const Text(
-                    'C',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
+                  child: const Icon(
+                    Iconsax.magic_star,
+                    size: 16,
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(width: CatalystSpacing.s12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Catalyst',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: c.textPrimary,
-                      ),
+                Expanded(
+                  child: Text(
+                    'Catalyst',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                      color: c.textPrimary,
                     ),
-                    Text(
-                      'Campus Operating System',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: c.textMuted,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: CatalystSpacing.s12),
-          Divider(color: c.borderHairline),
-          const SizedBox(height: CatalystSpacing.s8),
+          if (widget.destinations.length > 8)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                CatalystSpacing.s16,
+                0,
+                CatalystSpacing.s16,
+                CatalystSpacing.s8,
+              ),
+              child: TextField(
+                onChanged: (v) => setState(() => _sidebarQuery = v),
+                style: const TextStyle(fontSize: 12.5),
+                decoration: InputDecoration(
+                  hintText: 'Quick jump module...',
+                  hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
+                  prefixIcon: Icon(
+                    Iconsax.search_normal_copy,
+                    size: 15,
+                    color: c.textMuted,
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 34,
+                    minHeight: 34,
+                  ),
+                  filled: true,
+                  fillColor: c.surfaceCanvas,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: c.borderHairline),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: ShadcnColors.blue),
+                  ),
+                ),
+              ),
+            ),
           Expanded(
             child: ListView(
-              padding: EdgeInsets.zero,
+              padding: const EdgeInsets.only(bottom: CatalystSpacing.s12),
               children: items,
             ),
           ),
           Divider(color: c.borderHairline),
-          const SizedBox(height: CatalystSpacing.s12),
-          Container(
-            padding: const EdgeInsets.all(CatalystSpacing.s8),
-            decoration: BoxDecoration(
-              color: c.surfaceCard,
-              borderRadius: BorderRadius.circular(CatalystRadius.control),
-              border: Border.all(color: c.borderHairline),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: CatalystSpacing.s16,
+              vertical: CatalystSpacing.s12,
             ),
             child: Row(
               children: [
-                CatalystAvatar(name: userName, size: 32),
-                const SizedBox(width: CatalystSpacing.s8),
+                CatalystAvatar(name: widget.userName, size: 34),
+                const SizedBox(width: CatalystSpacing.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        userName,
+                        widget.userName,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w600,
                           color: c.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      CatalystBadge(label: userRoleLabel),
+                      Text(
+                        widget.userRoleLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: c.textMuted,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                if (onSignOut != null)
+                if (widget.onSignOut != null)
                   IconButton(
                     tooltip: 'Sign out',
-                    icon: Icon(LucideIcons.logOut, size: 16, color: c.danger),
-                    onPressed: onSignOut,
+                    icon: Icon(Iconsax.logout_copy, size: 18, color: c.danger),
+                    onPressed: widget.onSignOut,
                   ),
               ],
             ),
@@ -301,8 +360,8 @@ class CatalystAdaptiveShell extends StatelessWidget {
 
     final mainColumn = Column(
       children: [
-        if (isOffline) const CatalystOfflineBanner(),
-        if (impersonatingCollegeName != null)
+        if (widget.isOffline) const CatalystOfflineBanner(),
+        if (widget.impersonatingCollegeName != null)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(
@@ -312,78 +371,101 @@ class CatalystAdaptiveShell extends StatelessWidget {
             color: ShadcnColors.amber.withValues(alpha: 0.14),
             child: Row(
               children: [
-                const Icon(LucideIcons.eye,
+                const Icon(Iconsax.eye_copy,
                     size: 16, color: ShadcnColors.amber),
                 const SizedBox(width: CatalystSpacing.s8),
                 Expanded(
                   child: Text(
-                    'Viewing as College Admin (Read-only): $impersonatingCollegeName',
+                    'Viewing as College Admin (Read-only): ${widget.impersonatingCollegeName}',
                     style: TextStyle(fontSize: 13, color: c.textPrimary),
                   ),
                 ),
-                if (onExitImpersonation != null)
+                if (widget.onExitImpersonation != null)
                   TextButton(
-                    onPressed: onExitImpersonation,
+                    onPressed: widget.onExitImpersonation,
                     child: const Text('Exit view'),
                   ),
               ],
             ),
           ),
         Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: CatalystSpacing.s20),
-          decoration: BoxDecoration(
-            color: c.surfaceCard,
-            border: Border(bottom: BorderSide(color: c.borderHairline)),
-          ),
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: CatalystSpacing.s24),
+          color: c.surfaceCanvas,
           child: Row(
             children: [
               if (!isDesktop)
                 Builder(
                   builder: (drawerCtx) => Padding(
-                    padding: const EdgeInsets.only(right: CatalystSpacing.s8),
-                    child: IconButton(
+                    padding: const EdgeInsets.only(right: CatalystSpacing.s12),
+                    child: _HeaderCircleButton(
                       tooltip: 'All Modules Menu',
-                      icon: const Icon(LucideIcons.menu, size: 20),
+                      icon: Iconsax.menu_1_copy,
                       onPressed: () => Scaffold.of(drawerCtx).openDrawer(),
                     ),
                   ),
                 ),
               Expanded(
                 child: Text(
-                  title,
+                  widget.title,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontSize: 22,
                         fontWeight: FontWeight.w600,
                       ),
                 ),
               ),
-              ...headerActions,
-              if (pendingSyncCount > 0)
+              ...widget.headerActions,
+              if (widget.pendingSyncCount > 0)
                 Padding(
                   padding: const EdgeInsets.only(right: CatalystSpacing.s8),
                   child: ActionChip(
-                    avatar: const Icon(LucideIcons.refreshCw, size: 14),
-                    label: Text('$pendingSyncCount pending'),
-                    onPressed: onSyncOffline,
+                    avatar: const Icon(Iconsax.refresh_copy, size: 14),
+                    label: Text('${widget.pendingSyncCount} pending'),
+                    onPressed: widget.onSyncOffline,
                   ),
                 ),
-              if (onOpenNotifications != null)
-                IconButton(
-                  tooltip: 'Notifications',
-                  onPressed: onOpenNotifications,
-                  icon: Badge(
-                    isLabelVisible: unreadNotificationCount > 0,
-                    label: Text('$unreadNotificationCount'),
-                    child: const Icon(LucideIcons.bell, size: 18),
-                  ),
+              if (widget.onOpenSettings != null) ...[
+                _HeaderCircleButton(
+                  tooltip: 'Settings',
+                  icon: Iconsax.setting_2_copy,
+                  onPressed: widget.onOpenSettings!,
                 ),
-              if (!isDesktop && onSignOut != null)
-                IconButton(
+                const SizedBox(width: CatalystSpacing.s8),
+              ],
+              if (widget.onOpenNotifications != null)
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    _HeaderCircleButton(
+                      tooltip: 'Notifications',
+                      icon: Iconsax.notification_copy,
+                      onPressed: widget.onOpenNotifications!,
+                    ),
+                    if (widget.unreadNotificationCount > 0)
+                      Positioned(
+                        right: 4,
+                        top: 4,
+                        child: Container(
+                          width: 9,
+                          height: 9,
+                          decoration: const BoxDecoration(
+                            color: ShadcnColors.rose,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              if (!isDesktop && widget.onSignOut != null) ...[
+                const SizedBox(width: CatalystSpacing.s8),
+                _HeaderCircleButton(
                   tooltip: 'Sign out',
-                  icon: Icon(LucideIcons.logOut, size: 18, color: c.danger),
-                  onPressed: onSignOut,
+                  icon: Iconsax.logout_copy,
+                  iconColor: c.danger,
+                  onPressed: widget.onSignOut!,
                 ),
+              ],
             ],
           ),
         ),
@@ -394,7 +476,7 @@ class CatalystAdaptiveShell extends StatelessWidget {
               constraints: const BoxConstraints(
                 maxWidth: CatalystBreakpoints.maxContentWidth,
               ),
-              child: body,
+              child: widget.body,
             ),
           ),
         ),
@@ -402,23 +484,26 @@ class CatalystAdaptiveShell extends StatelessWidget {
     );
 
     if (isPhone) {
-      final phonePrimary = destinations.take(5).toList();
-      final phoneSel = selectedIndex < phonePrimary.length ? selectedIndex : 0;
+      final phonePrimary = widget.destinations.take(5).toList();
+      final phoneSel =
+          widget.selectedIndex < phonePrimary.length ? widget.selectedIndex : 0;
       return Scaffold(
+        backgroundColor: c.surfaceCanvas,
         drawer: Drawer(
+          backgroundColor: c.surfaceDeep,
           child: SafeArea(child: _buildSidebar(context: context, inDrawer: true)),
         ),
         body: SafeArea(child: mainColumn),
         bottomNavigationBar: NavigationBar(
           selectedIndex: phoneSel,
-          onDestinationSelected: onSelectIndex,
+          onDestinationSelected: widget.onSelectIndex,
           backgroundColor: c.surfaceCard,
           indicatorColor: (phonePrimary[phoneSel].accentColor ?? c.accent)
               .withValues(alpha: 0.14),
           destinations: [
             for (final d in phonePrimary)
               NavigationDestination(
-                icon: Icon(d.icon, size: 18, color: d.accentColor),
+                icon: Icon(d.icon, size: 20, color: d.accentColor),
                 label: d.label,
               ),
           ],
@@ -427,10 +512,13 @@ class CatalystAdaptiveShell extends StatelessWidget {
     }
 
     if (!isDesktop) {
-      final railPrimary = destinations.take(6).toList();
-      final railSel = selectedIndex < railPrimary.length ? selectedIndex : 0;
+      final railPrimary = widget.destinations.take(6).toList();
+      final railSel =
+          widget.selectedIndex < railPrimary.length ? widget.selectedIndex : 0;
       return Scaffold(
+        backgroundColor: c.surfaceCanvas,
         drawer: Drawer(
+          backgroundColor: c.surfaceDeep,
           child: SafeArea(child: _buildSidebar(context: context, inDrawer: true)),
         ),
         body: SafeArea(
@@ -438,7 +526,7 @@ class CatalystAdaptiveShell extends StatelessWidget {
             children: [
               NavigationRail(
                 selectedIndex: railSel,
-                onDestinationSelected: onSelectIndex,
+                onDestinationSelected: widget.onSelectIndex,
                 backgroundColor: c.surfaceDeep,
                 indicatorColor: (railPrimary[railSel].accentColor ?? c.accent)
                     .withValues(alpha: 0.14),
@@ -447,13 +535,21 @@ class CatalystAdaptiveShell extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                     vertical: CatalystSpacing.s12,
                   ),
-                  child: CatalystAvatar(name: userName, size: 32),
+                  child: CatalystAvatar(name: widget.userName, size: 32),
                 ),
                 destinations: [
                   for (final d in railPrimary)
                     NavigationRailDestination(
-                      icon: Icon(d.icon, size: 18, color: d.accentColor),
-                      label: Text(d.label),
+                      icon: Icon(d.icon, size: 20, color: d.accentColor),
+                      label: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 76),
+                        child: Text(
+                          d.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -466,12 +562,50 @@ class CatalystAdaptiveShell extends StatelessWidget {
     }
 
     return Scaffold(
+      backgroundColor: c.surfaceCanvas,
       body: Row(
         children: [
           _buildSidebar(context: context, inDrawer: false),
           VerticalDivider(width: 1, color: c.borderHairline),
           Expanded(child: mainColumn),
         ],
+      ),
+    );
+  }
+}
+
+class _HeaderCircleButton extends StatelessWidget {
+  const _HeaderCircleButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.iconColor,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: 38,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.surfaceCard,
+            shape: BoxShape.circle,
+            border: Border.all(color: c.borderHairline),
+          ),
+          child: Icon(icon, size: 18, color: iconColor ?? c.textSecondary),
+        ),
       ),
     );
   }

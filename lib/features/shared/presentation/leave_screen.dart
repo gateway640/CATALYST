@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/ui/catalyst_ui.dart';
+import '../../academic/presentation/academic_providers.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/shared_repository.dart';
@@ -21,6 +22,7 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
   List<Map<String, dynamic>> _myLeaves = [];
   List<Map<String, dynamic>> _approvalQueue = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -30,13 +32,17 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
 
   Future<void> _load() async {
     final boot = ref.read(bootControllerProvider).value;
+    final collegeId = ref.read(collegeIdProvider);
     if (boot == null) return;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final repo = ref.read(sharedRepositoryProvider);
       final mine = await repo.fetchMyLeaves();
-      final queue = (widget.canApprove && boot.collegeId != null)
-          ? await repo.fetchCollegeLeaveQueue(boot.collegeId!)
+      final queue = (widget.canApprove && collegeId != null)
+          ? await repo.fetchCollegeLeaveQueue(collegeId)
           : <Map<String, dynamic>>[];
       if (mounted) {
         setState(() {
@@ -44,13 +50,15 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
           _approvalQueue = queue;
         });
       }
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _openApplyDialog() async {
-    final boot = ref.read(bootControllerProvider).value;
-    if (boot?.collegeId == null) return;
+    final collegeId = ref.read(collegeIdProvider);
+    if (collegeId == null) return;
     final reasonCtrl = TextEditingController();
     var leaveType = 'sick';
     var startDate = DateTime.now();
@@ -253,8 +261,10 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
             Expanded(
               child: _loading
                   ? const CatalystSkeletonLoader(height: 220)
-                  : widget.canApprove
-                      ? TabBarView(
+                  : _error != null
+                      ? CatalystErrorState(message: _error!, onRetry: _load)
+                      : widget.canApprove
+                          ? TabBarView(
                           children: [
                             _buildQueueList(_approvalQueue),
                             _buildMyList(isAdmin ? _approvalQueue : _myLeaves),

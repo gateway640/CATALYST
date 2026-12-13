@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/ui/catalyst_ui.dart';
+import '../../academic/presentation/academic_providers.dart';
 import '../../auth/domain/auth_models.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/shared_repository.dart';
@@ -19,6 +20,7 @@ class _SharedAnnouncementsScreenState
     extends ConsumerState<SharedAnnouncementsScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -27,24 +29,29 @@ class _SharedAnnouncementsScreenState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(bootControllerProvider).value?.collegeId;
+    final collegeId = ref.read(collegeIdProvider);
     if (collegeId == null || collegeId.isEmpty) {
       if (mounted) setState(() => _loading = false);
       return;
     }
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final list = await ref
           .read(sharedRepositoryProvider)
           .fetchAnnouncements(collegeId);
       if (mounted) setState(() => _items = list);
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _openCreateDialog() async {
-    final collegeId = ref.read(bootControllerProvider).value?.collegeId;
-    if (collegeId == null) return;
+    final collegeId = ref.read(collegeIdProvider);
+    if (collegeId == null || collegeId.isEmpty) return;
     final titleCtrl = TextEditingController();
     final bodyCtrl = TextEditingController();
     var priority = 'normal';
@@ -187,7 +194,9 @@ class _SharedAnnouncementsScreenState
           Expanded(
             child: _loading
                 ? const CatalystSkeletonLoader(height: 220)
-                : _items.isEmpty
+                : _error != null
+                    ? CatalystErrorState(message: _error!, onRetry: _load)
+                    : _items.isEmpty
                     ? const CatalystEmptyState(
                         icon: LucideIcons.bell,
                         title: 'No Announcements',

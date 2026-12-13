@@ -2,8 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/academic_repository.dart';
 import '../domain/academic_models.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../super_admin/presentation/super_admin_controller.dart';
 
 final collegeIdProvider = Provider<String?>((ref) {
+  final impersonation = ref.watch(impersonationProvider);
+  if (impersonation != null && impersonation.collegeId.isNotEmpty) {
+    return impersonation.collegeId;
+  }
   final boot = ref.watch(bootControllerProvider).value;
   return boot?.collegeId;
 });

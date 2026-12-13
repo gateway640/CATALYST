@@ -17,10 +17,10 @@ abstract final class CatalystSpacing {
 
 /// Nested corner radii tokens.
 abstract final class CatalystRadius {
-  static const double chip = 6;
-  static const double control = 8;
-  static const double card = 12;
-  static const double sheet = 16;
+  static const double chip = 8;
+  static const double control = 10;
+  static const double card = 16;
+  static const double sheet = 20;
 
   static double inner(double outer, double padding) {
     final value = outer - padding;
@@ -43,18 +43,26 @@ abstract final class CatalystBreakpoints {
   static const double maxContentWidth = 1440;
 }
 
-/// Shadcn-inspired multi-color category accents for distinct modules & status pills.
+/// Shadcn & Jiron-inspired multi-color accents & soft gradients.
 abstract final class ShadcnColors {
-  static const Color blue = Color(0xFF2563EB);
-  static const Color indigo = Color(0xFF4F46E5);
-  static const Color violet = Color(0xFF7C3AED);
-  static const Color emerald = Color(0xFF059669);
-  static const Color cyan = Color(0xFF0891B2);
-  static const Color teal = Color(0xFF0D9488);
-  static const Color amber = Color(0xFFD97706);
-  static const Color orange = Color(0xFFEA580C);
-  static const Color rose = Color(0xFFE11D48);
-  static const Color slate = Color(0xFF475569);
+  static const Color blue = Color(0xFF3B82F6);
+  static const Color indigo = Color(0xFF6366F1);
+  static const Color violet = Color(0xFF8B5CF6);
+  static const Color pink = Color(0xFFEC4899);
+  static const Color emerald = Color(0xFF10B981);
+  static const Color cyan = Color(0xFF06B6D4);
+  static const Color teal = Color(0xFF14B8A6);
+  static const Color amber = Color(0xFFF59E0B);
+  static const Color orange = Color(0xFFF97316);
+  static const Color rose = Color(0xFFF43F5E);
+  static const Color slate = Color(0xFF64748B);
+
+  static const List<Color> purpleGradient = [Color(0xFF9F7AEA), Color(0xFF8B5CF6)];
+  static const List<Color> blueGradient = [Color(0xFF6384FF), Color(0xFF4F6BFF)];
+  static const List<Color> amberGradient = [Color(0xFFFBBF24), Color(0xFFF59E0B)];
+  static const List<Color> pinkGradient = [Color(0xFFF472B6), Color(0xFFEC4899)];
+  static const List<Color> emeraldGradient = [Color(0xFF34D399), Color(0xFF10B981)];
+  static const List<Color> cyanGradient = [Color(0xFF38BDF8), Color(0xFF0EA5E9)];
 }
 
 /// Graphite + shadcn/ui Light surface ramp + multi-color semantic tokens.
@@ -107,19 +115,19 @@ class CatalystColors extends ThemeExtension<CatalystColors> {
   );
 
   static const CatalystColors light = CatalystColors(
-    surfaceDeep: Color(0xFFF8FAFC),
-    surfaceCanvas: Color(0xFFFAFAFA),
+    surfaceDeep: Color(0xFFFFFFFF),
+    surfaceCanvas: Color(0xFFF6F8FC),
     surfaceCard: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFF4F4F5),
-    borderHairline: Color(0xFFE4E4E7),
-    textPrimary: Color(0xFF09090B),
-    textSecondary: Color(0xFF52525B),
-    textMuted: Color(0xFF71717A),
-    accent: Color(0xFF2563EB),
+    surfaceRaised: Color(0xFFF1F5F9),
+    borderHairline: Color(0xFFE8ECF4),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF475569),
+    textMuted: Color(0xFF94A3B8),
+    accent: Color(0xFF3B82F6),
     onAccent: Color(0xFFFFFFFF),
-    success: Color(0xFF059669),
-    danger: Color(0xFFE11D48),
-    warning: Color(0xFFD97706),
+    success: Color(0xFF10B981),
+    danger: Color(0xFFF43F5E),
+    warning: Color(0xFFF59E0B),
   );
 
   @override

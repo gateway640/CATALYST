@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/ui/catalyst_ui.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -98,12 +98,12 @@ class _SuperAdminDashboardScreenState
                   CatalystButton(
                     label: 'Broadcast to Admins',
                     variant: CatalystButtonVariant.secondary,
-                    icon: LucideIcons.megaphone,
+                    icon: Iconsax.sms_notification_copy,
                     onPressed: _openBroadcastDialog,
                   ),
                   CatalystButton(
                     label: 'Run Outbox Worker',
-                    icon: LucideIcons.play,
+                    icon: Iconsax.flash_1_copy,
                     isLoading: _runningWorker,
                     onPressed: () async {
                       setState(() => _runningWorker = true);
@@ -140,7 +140,7 @@ class _SuperAdminDashboardScreenState
               child: Row(
                 children: [
                   Icon(
-                    LucideIcons.triangleAlert,
+                    Iconsax.info_circle_copy,
                     size: 18,
                     color: context.colors.warning,
                   ),
@@ -175,36 +175,59 @@ class _SuperAdminDashboardScreenState
                   children: [
                     SizedBox(
                       width: cardWidth,
-                      child: CatalystStatMetric(
-                        label: 'Total colleges',
+                      child: CatalystGradientTrackerCard(
+                        title: 'Total Colleges',
                         value: '${m.totalColleges}',
-                        comparison: '${m.activeColleges} active tenants',
-                        comparisonColor: context.colors.success,
+                        subtitle: '${m.activeColleges} active live tenants',
+                        chipLabel: 'Tenants',
+                        gradient: ShadcnColors.purpleGradient,
+                        icon: Iconsax.buildings_2_copy,
+                        progress: m.totalColleges == 0
+                            ? 0.2
+                            : m.activeColleges / m.totalColleges,
+                        onTap: () => context.go('/super-admin/colleges'),
                       ),
                     ),
                     SizedBox(
                       width: cardWidth,
-                      child: CatalystStatMetric(
-                        label: 'Suspended / expired',
-                        value: '${m.suspendedOrExpiredColleges}',
-                        comparison: 'Tenant access restricted',
-                      ),
-                    ),
-                    SizedBox(
-                      width: cardWidth,
-                      child: CatalystStatMetric(
-                        label: 'Total users',
+                      child: CatalystGradientTrackerCard(
+                        title: 'Platform Users',
                         value: '${m.totalUsers}',
-                        comparison:
+                        subtitle:
                             '${m.collegeAdmins} admins • ${m.facultyCount} faculty',
+                        chipLabel: 'Identities',
+                        gradient: ShadcnColors.blueGradient,
+                        icon: Iconsax.people_copy,
+                        progress: 0.82,
+                        onTap: () => context.go('/super-admin/users'),
                       ),
                     ),
                     SizedBox(
                       width: cardWidth,
-                      child: CatalystStatMetric(
-                        label: 'Enrolled students',
+                      child: CatalystGradientTrackerCard(
+                        title: 'Enrolled Students',
                         value: '${m.studentCount}',
-                        comparison: 'Across all active colleges',
+                        subtitle: 'Across all active campuses',
+                        chipLabel: 'Students',
+                        gradient: ShadcnColors.amberGradient,
+                        icon: Iconsax.teacher_copy,
+                        progress: 0.74,
+                        onTap: () => context.go('/super-admin/colleges'),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: CatalystGradientTrackerCard(
+                        title: 'Suspended / Expired',
+                        value: '${m.suspendedOrExpiredColleges}',
+                        subtitle: 'Tenant access restricted',
+                        chipLabel: 'Status',
+                        gradient: ShadcnColors.pinkGradient,
+                        icon: Iconsax.shield_tick_copy,
+                        progress: m.totalColleges == 0
+                            ? 0.1
+                            : m.suspendedOrExpiredColleges / m.totalColleges,
+                        onTap: () => context.go('/super-admin/maintenance'),
                       ),
                     ),
                   ],
