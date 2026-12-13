@@ -108,8 +108,9 @@ class SuperAdminRepository {
     final collegesFuture = fetchColleges();
     final profilesFuture = _client
         .from('profiles')
-        .select('id, role, college_id, last_login_at, created_at')
-        .isFilter('deleted_at', null)
+        .select(
+          'id, role, college_id, status, must_change_password, last_login_at, created_at, deleted_at',
+        )
         .then((rows) => rows.map((e) => Map<String, dynamic>.from(e)).toList());
     final auditsFuture = fetchAuditLogs(limit: 200);
     final eventsFuture = fetchDomainEvents();
@@ -126,6 +127,9 @@ class SuperAdminRepository {
 
     var activeColleges = 0;
     var trialColleges = 0;
+    var starterColleges = 0;
+    var growthColleges = 0;
+    var enterpriseColleges = 0;
     var suspendedColleges = 0;
     var omrEnabled = 0;
     var aiEnabled = 0;
@@ -142,7 +146,16 @@ class SuperAdminRepository {
       } else {
         suspendedColleges++;
       }
-      if (plan == 'trial') trialColleges++;
+      switch (plan) {
+        case 'trial':
+          trialColleges++;
+        case 'starter':
+          starterColleges++;
+        case 'growth':
+          growthColleges++;
+        case 'enterprise':
+          enterpriseColleges++;
+      }
       if (s?.omrEnabled == true) omrEnabled++;
       if (s?.aiEnabled == true) aiEnabled++;
       if (s?.quizzesEnabled ?? true) quizzesEnabled++;
@@ -150,10 +163,15 @@ class SuperAdminRepository {
       if (s?.certificatesEnabled ?? true) certsEnabled++;
     }
 
+    var liveUserCount = 0;
     var superAdmins = 0;
     var collegeAdmins = 0;
     var faculty = 0;
     var students = 0;
+    var activeProfiles = 0;
+    var inactiveProfiles = 0;
+    var invitedProfiles = 0;
+    var activatedProfiles = 0;
     var active24h = 0;
     var active7d = 0;
     var newUsers7d = 0;
@@ -167,6 +185,18 @@ class SuperAdminRepository {
 
     for (final raw in profileRows) {
       final row = Map<String, dynamic>.from(raw as Map);
+      final deletedAt = row['deleted_at'];
+      final accStatus = (row['status'] ?? 'active').toString();
+      if (deletedAt != null || accStatus != 'active') {
+        inactiveProfiles++;
+      } else {
+        activeProfiles++;
+      }
+      if (deletedAt != null) {
+        continue;
+      }
+
+      liveUserCount++;
       final role = row['role']?.toString();
       final cid = row['college_id']?.toString();
       switch (role) {
@@ -183,9 +213,16 @@ class SuperAdminRepository {
           if (cid != null) stuByCollege[cid] = (stuByCollege[cid] ?? 0) + 1;
       }
 
+      final mustChange = row['must_change_password'] == true;
       final lastLoginRaw = row['last_login_at']?.toString();
       final lastLogin =
           lastLoginRaw != null ? DateTime.tryParse(lastLoginRaw)?.toUtc() : null;
+      if (mustChange || lastLogin == null) {
+        invitedProfiles++;
+      } else {
+        activatedProfiles++;
+      }
+
       if (lastLogin != null) {
         if (lastLogin.isAfter(cutoff24h)) active24h++;
         if (lastLogin.isAfter(cutoff7d)) {
@@ -211,10 +248,43 @@ class SuperAdminRepository {
     }
 
     final auditsByDay = <String, int>{};
+    final alertsByDay = <String, int>{};
+    var totalAuditEvents7d = 0;
     for (final a in audits) {
       final local = a.createdAt.toLocal();
       final key = _dayKey(local);
       auditsByDay[key] = (auditsByDay[key] ?? 0) + 1;
+      if (a.createdAt.toUtc().isAfter(cutoff7d)) {
+        totalAuditEvents7d++;
+      }
+      final act = a.action.toLowerCase();
+      if (act.contains('delete') ||
+          act.contains('suspend') ||
+          act.contains('maintenance') ||
+          act.contains('revoke') ||
+          act.contains('error')) {
+        alertsByDay[key] = (alertsByDay[key] ?? 0) + 1;
+      }
+    }
+
+    var outboxProcessed = 0;
+    var outboxPending = 0;
+    var outboxFailed = 0;
+    for (final e in events) {
+      final status = e['status']?.toString() ?? 'pending';
+      if (status == 'processed') {
+        outboxProcessed++;
+      } else if (status == 'dead_letter' || status == 'retry') {
+        outboxFailed++;
+        final evCreated = e['created_at']?.toString();
+        final dt = evCreated != null ? DateTime.tryParse(evCreated)?.toLocal() : null;
+        if (dt != null) {
+          final key = _dayKey(dt);
+          alertsByDay[key] = (alertsByDay[key] ?? 0) + 1;
+        }
+      } else {
+        outboxPending++;
+      }
     }
 
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -229,22 +299,9 @@ class SuperAdminRepository {
           dateKey: key,
           auditActions: auditsByDay[key] ?? 0,
           newUsers: newUsersByDay[key] ?? 0,
+          alertEvents: alertsByDay[key] ?? 0,
         ),
       );
-    }
-
-    var outboxProcessed = 0;
-    var outboxPending = 0;
-    var outboxFailed = 0;
-    for (final e in events) {
-      final status = e['status']?.toString() ?? 'pending';
-      if (status == 'processed') {
-        outboxProcessed++;
-      } else if (status == 'dead_letter' || status == 'retry') {
-        outboxFailed++;
-      } else {
-        outboxPending++;
-      }
     }
 
     final tenants = colleges
@@ -264,7 +321,7 @@ class SuperAdminRepository {
         totalColleges: colleges.length,
         activeColleges: activeColleges,
         suspendedOrExpiredColleges: suspendedColleges,
-        totalUsers: profileRows.length,
+        totalUsers: liveUserCount,
         superAdmins: superAdmins,
         collegeAdmins: collegeAdmins,
         facultyCount: faculty,
@@ -285,6 +342,14 @@ class SuperAdminRepository {
       outboxFailed: outboxFailed,
       dailyActivity: dailyActivity,
       tenants: tenants,
+      activeProfiles: activeProfiles,
+      inactiveProfiles: inactiveProfiles,
+      invitedProfiles: invitedProfiles,
+      activatedProfiles: activatedProfiles,
+      starterColleges: starterColleges,
+      growthColleges: growthColleges,
+      enterpriseColleges: enterpriseColleges,
+      totalAuditEvents7d: totalAuditEvents7d,
     );
   }
 

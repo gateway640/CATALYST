@@ -120,12 +120,14 @@ class DailyPlatformActivity {
     required this.dateKey,
     required this.auditActions,
     required this.newUsers,
+    this.alertEvents = 0,
   });
 
   final String label;
   final String dateKey;
   final int auditActions;
   final int newUsers;
+  final int alertEvents;
 }
 
 class TenantUsageSummary {
@@ -179,6 +181,14 @@ class PlatformAnalytics {
     required this.outboxFailed,
     required this.dailyActivity,
     required this.tenants,
+    this.activeProfiles = 0,
+    this.inactiveProfiles = 0,
+    this.invitedProfiles = 0,
+    this.activatedProfiles = 0,
+    this.starterColleges = 0,
+    this.growthColleges = 0,
+    this.enterpriseColleges = 0,
+    this.totalAuditEvents7d = 0,
   });
 
   final PlatformMetrics metrics;
@@ -197,4 +207,12 @@ class PlatformAnalytics {
   final int outboxFailed;
   final List<DailyPlatformActivity> dailyActivity;
   final List<TenantUsageSummary> tenants;
+  final int activeProfiles;
+  final int inactiveProfiles;
+  final int invitedProfiles;
+  final int activatedProfiles;
+  final int starterColleges;
+  final int growthColleges;
+  final int enterpriseColleges;
+  final int totalAuditEvents7d;
 }

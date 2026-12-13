@@ -640,9 +640,8 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
               ),
             ),
           ),
-          Divider(height: 1, color: c.borderLight),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
             child: _buildSidebarProfileFooter(context, inDrawer: inDrawer),
           ),
         ],
@@ -658,13 +657,8 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
     final hasMenu =
         widget.onOpenSettings != null || widget.onSignOut != null;
 
-    final cardContent = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: c.canvasBackground,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-        border: Border.all(color: c.borderLight),
-      ),
+    final cardContent = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       child: Row(
         children: [
           CatalystAvatar(name: widget.userName, size: 32),
@@ -760,13 +754,6 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
     final isPhone = width < CatalystBreakpoints.phone;
     final isDesktop = width >= CatalystBreakpoints.tablet;
     final c = context.clean;
-    final effectiveSubtitle = (widget.subtitle != null &&
-            widget.subtitle!.trim().isNotEmpty)
-        ? widget.subtitle!.trim()
-        : (widget.selectedIndex >= 0 &&
-                widget.selectedIndex < widget.destinations.length
-            ? widget.destinations[widget.selectedIndex].subtitle
-            : null);
 
     final mainColumn = Column(
       children: [
@@ -806,7 +793,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
 
         // Pure #FFFFFF Top App Bar (FinScope clean header + utilities)
         Container(
-          height: isPhone ? 58 : 66,
+          height: isPhone ? 56 : 62,
           padding: EdgeInsets.symmetric(horizontal: isPhone ? 12 : 20),
           decoration: BoxDecoration(
             color: c.surfaceWhite,
@@ -829,38 +816,16 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
                       ),
                     ),
                   Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: isPhone ? 16.5 : 18,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.35,
-                            height: 1.2,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        if (effectiveSubtitle != null &&
-                            effectiveSubtitle.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            effectiveSubtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w400,
-                              height: 1.2,
-                              color: c.textMuted,
-                            ),
-                          ),
-                        ],
-                      ],
+                    child: Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: isPhone ? 16.5 : 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.35,
+                        color: c.textPrimary,
+                      ),
                     ),
                   ),
                   if (barWidth >= 600) ...[

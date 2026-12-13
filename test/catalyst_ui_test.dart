@@ -375,7 +375,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Campus overview & daily schedule'), findsOneWidget);
+    expect(find.text('Home Overview'), findsWidgets);
+    expect(find.text('Campus overview & daily schedule'), findsNothing);
     expect(find.text('Search pages & modules...'), findsOneWidget);
     expect(find.text('⌘ K'), findsNothing);
     expect(find.byIcon(LucideIcons.bellDot), findsOneWidget);
@@ -590,5 +591,132 @@ void main() {
     await tester.tap(find.text('Apply End Time'));
     await tester.pumpAndSettle();
     expect(picked, isNotNull);
+  });
+
+  testWidgets(
+      'Overview analytics charts (Donut, StepBar, SemiGauge, Pie, AreaTrend, SegmentedRing, RankBars) render cleanly at 375 and 1440',
+      (tester) async {
+    addTearDown(tester.view.reset);
+
+    for (final w in const [375.0, 1440.0]) {
+      tester.view.physicalSize = Size(w, 900);
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(
+        _wrap(
+          SingleChildScrollView(
+            key: ValueKey('overview-$w'),
+            padding: const EdgeInsets.all(16),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+              CleanDonutChart(
+                centerValue: '251',
+                centerLabel: 'Users',
+                slices: [
+                  CleanChartSlice(
+                    label: 'Students',
+                    value: 197,
+                    color: Color(0xFF6366F1),
+                  ),
+                  CleanChartSlice(
+                    label: 'Faculty',
+                    value: 52,
+                    color: Color(0xFFA855F7),
+                  ),
+                  CleanChartSlice(
+                    label: 'Admins',
+                    value: 2,
+                    color: Color(0xFFEC4899),
+                  ),
+                ],
+              ),
+              SizedBox(height: 16),
+              CleanStepBarChart(
+                slices: [
+                  CleanChartSlice(
+                    label: 'Invited',
+                    value: 108,
+                    color: Color(0xFFA855F7),
+                  ),
+                  CleanChartSlice(
+                    label: 'Inactive',
+                    value: 1,
+                    color: Color(0xFFEC4899),
+                  ),
+                  CleanChartSlice(
+                    label: 'Activated',
+                    value: 142,
+                    color: Color(0xFF10B981),
+                  ),
+                ],
+              ),
+              SizedBox(height: 16),
+              CleanSemiGaugeChart(
+                primaryLabel: 'Active',
+                primaryCount: 236,
+                secondaryLabel: 'Suspended',
+                secondaryCount: 15,
+              ),
+              SizedBox(height: 16),
+              CleanPieChart(
+                slices: [
+                  CleanChartSlice(
+                    label: 'Quizzes',
+                    value: 8,
+                    color: Color(0xFFF472B6),
+                  ),
+                  CleanChartSlice(
+                    label: 'Fees',
+                    value: 4,
+                    color: Color(0xFFF59E0B),
+                  ),
+                  CleanChartSlice(
+                    label: 'OMR',
+                    value: 2,
+                    color: Color(0xFF10B981),
+                  ),
+                ],
+              ),
+              SizedBox(height: 16),
+              CleanAreaTrendChart(
+                values: [2, 8, 5, 14, 9, 12, 18],
+                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'],
+                lineColor: Color(0xFFF59E0B),
+              ),
+              SizedBox(height: 16),
+              CleanSegmentedRingChart(
+                ratio: 0.68,
+                statusLabel: 'Healthy',
+                caption: '68 processed • 0 queued',
+              ),
+              SizedBox(height: 16),
+              CleanHorizontalRankBars(
+                items: [
+                  CleanChartSlice(
+                    label: 'GGURPU',
+                    value: 152,
+                    color: Color(0xFF8B5CF6),
+                  ),
+                  CleanChartSlice(
+                    label: 'GITAM',
+                    value: 6,
+                    color: Color(0xFF6366F1),
+                  ),
+                ],
+              ),
+              ],
+            ),
+          ),
+          size: Size(w, 900),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('251'), findsOneWidget);
+      expect(find.text('94%'), findsOneWidget);
+      expect(find.text('68%'), findsOneWidget);
+      expect(find.text('GGURPU'), findsOneWidget);
+    }
   });
 }
