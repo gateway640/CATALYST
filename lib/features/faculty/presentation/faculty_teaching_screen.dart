@@ -435,21 +435,30 @@ class _QuestionBankPapersTabState
                     optDCtrl.text.trim(),
                   ].where((o) => o.isNotEmpty).toList()
                 : <String>[];
-            await repo.createQuestion(
-              collegeId: collegeId,
-              bankId: bank['id'].toString(),
-              questionText: qCtrl.text,
-              questionType: qType,
-              marks: double.tryParse(marksCtrl.text) ?? 2,
-              difficulty: 'medium',
-              topic: topicCtrl.text,
-              options: opts,
-              correctAnswer:
-                  (qType == 'mcq' && opts.length > correctIdx)
-                      ? opts[correctIdx]
-                      : null,
-            );
-            if (mounted) Navigator.pop(context);
+            try {
+              await repo.createQuestion(
+                collegeId: collegeId,
+                bankId: bank['id'].toString(),
+                questionText: qCtrl.text,
+                questionType: qType,
+                marks: double.tryParse(marksCtrl.text) ?? 2,
+                difficulty: 'medium',
+                topic: topicCtrl.text,
+                options: opts,
+                correctAnswer:
+                    (qType == 'mcq' && opts.length > correctIdx)
+                        ? opts[correctIdx]
+                        : null,
+              );
+              if (mounted && Navigator.of(context).canPop()) {
+                Navigator.pop(context);
+              }
+            } catch (e) {
+              if (mounted) {
+                CatalystToast.show(context, 'Failed to add question: $e',
+                    tone: CatalystToastTone.danger);
+              }
+            }
           },
         ),
       ],
@@ -1200,17 +1209,26 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
           label: 'Publish Quiz (${draftQuestions.length}Q)',
           onPressed: () async {
             if (draftQuestions.isEmpty) return;
-            await repo.createQuiz(
-              collegeId: collegeId,
-              subjectId: subId,
-              sectionId: secId,
-              title: titleCtrl.text,
-              durationMinutes: int.tryParse(durCtrl.text) ?? 15,
-              questions: draftQuestions,
-              publishNow: true,
-            );
-            if (mounted) Navigator.pop(context);
-            _load();
+            try {
+              await repo.createQuiz(
+                collegeId: collegeId,
+                subjectId: subId,
+                sectionId: secId,
+                title: titleCtrl.text,
+                durationMinutes: int.tryParse(durCtrl.text) ?? 15,
+                questions: draftQuestions,
+                publishNow: true,
+              );
+              if (mounted && Navigator.of(context).canPop()) {
+                Navigator.pop(context);
+              }
+              _load();
+            } catch (e) {
+              if (mounted) {
+                CatalystToast.show(context, 'Failed to publish quiz: $e',
+                    tone: CatalystToastTone.danger);
+              }
+            }
           },
         ),
       ],

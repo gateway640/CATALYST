@@ -1,6 +1,7 @@
 import 'package:catalyst/core/ui/catalyst_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 Widget _wrap(Widget child, {Size size = const Size(1440, 900)}) {
@@ -177,5 +178,67 @@ void main() {
     expect(find.text('Workflow Queue'), findsOneWidget);
     expect(find.text('Weekly Class Schedule'), findsOneWidget);
     expect(find.text('CS301 Operating Systems'), findsOneWidget);
+  });
+
+  testWidgets(
+      'showCatalystDialog inside ShellRoute does not blank page when Navigator.pop(context) runs',
+      (tester) async {
+    bool? dialogResult;
+    final router = GoRouter(
+      initialLocation: '/assignments',
+      routes: [
+        ShellRoute(
+          builder: (_, state, child) => Scaffold(body: child),
+          routes: [
+            GoRoute(
+              path: '/assignments',
+              builder: (_, _) => Builder(
+                builder: (pageCtx) => Column(
+                  children: [
+                    const Text('Assignments Page Body'),
+                    CatalystButton(
+                      label: 'Open Publish Dialog',
+                      onPressed: () async {
+                        dialogResult = await showCatalystDialog<bool>(
+                          context: pageCtx,
+                          title: 'Publish New Assignment',
+                          content: const Text('Assignment form fields'),
+                          actions: [
+                            CatalystButton(
+                              label: 'Publish',
+                              onPressed: () => Navigator.pop(pageCtx, true),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: buildCatalystTheme(Brightness.light),
+        routerConfig: router,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Assignments Page Body'), findsOneWidget);
+    await tester.tap(find.text('Open Publish Dialog'));
+    await tester.pumpAndSettle();
+    expect(find.text('Publish New Assignment'), findsOneWidget);
+
+    await tester.tap(find.text('Publish'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Publish New Assignment'), findsNothing);
+    expect(find.text('Assignments Page Body'), findsOneWidget);
+    expect(dialogResult, isTrue);
   });
 }

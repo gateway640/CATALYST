@@ -23,6 +23,7 @@ import '../../features/ecosystem/presentation/hostel_transport_screen.dart';
 import '../../features/ecosystem/presentation/student_services_screen.dart';
 import '../../features/exams/presentation/ai_exam_prep_screen.dart';
 import '../../features/exams/presentation/faculty_exams_screen.dart';
+import '../../features/exams/presentation/instant_omr_screen.dart';
 import '../../features/faculty/presentation/faculty_shell.dart';
 import '../../features/faculty/presentation/faculty_teaching_screen.dart';
 import '../../features/operations/presentation/operations_screens.dart';
@@ -720,6 +721,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               initialTab: 1,
               standaloneSection: true,
             ),
+          ),
+          GoRoute(
+            path: '/faculty/omr/instant',
+            builder: (_, _) => const InstantOmrScanScreen(),
           ),
           GoRoute(
             path: '/faculty/notices',

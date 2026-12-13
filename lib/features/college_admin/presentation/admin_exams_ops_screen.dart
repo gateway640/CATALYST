@@ -173,23 +173,32 @@ class _AdminExamsValidationTabState
         CatalystButton(
           label: 'Save Scheme',
           onPressed: () async {
-            await ref.read(academicRepositoryProvider).upsertGradingScheme(
-              collegeId: collegeId,
-              id: schemes.isNotEmpty ? schemes.first['id'].toString() : null,
-              name: nameCtrl.text,
-              rulesJson: const {
-                'bands': [
-                  {'min': 90, 'grade': 'O', 'gp': 10},
-                  {'min': 80, 'grade': 'A+', 'gp': 9},
-                  {'min': 70, 'grade': 'A', 'gp': 8},
-                  {'min': 60, 'grade': 'B+', 'gp': 7},
-                  {'min': 50, 'grade': 'B', 'gp': 6},
-                  {'min': 40, 'grade': 'C', 'gp': 5},
-                  {'min': 0, 'grade': 'F', 'gp': 0},
-                ],
-              },
-            );
-            if (mounted) Navigator.pop(context);
+            try {
+              await ref.read(academicRepositoryProvider).upsertGradingScheme(
+                collegeId: collegeId,
+                id: schemes.isNotEmpty ? schemes.first['id'].toString() : null,
+                name: nameCtrl.text,
+                rulesJson: const {
+                  'bands': [
+                    {'min': 90, 'grade': 'O', 'gp': 10},
+                    {'min': 80, 'grade': 'A+', 'gp': 9},
+                    {'min': 70, 'grade': 'A', 'gp': 8},
+                    {'min': 60, 'grade': 'B+', 'gp': 7},
+                    {'min': 50, 'grade': 'B', 'gp': 6},
+                    {'min': 40, 'grade': 'C', 'gp': 5},
+                    {'min': 0, 'grade': 'F', 'gp': 0},
+                  ],
+                },
+              );
+              if (mounted && Navigator.of(context).canPop()) {
+                Navigator.pop(context);
+              }
+            } catch (e) {
+              if (mounted) {
+                CatalystToast.show(context, 'Failed to save scheme: $e',
+                    tone: CatalystToastTone.danger);
+              }
+            }
           },
         ),
       ],

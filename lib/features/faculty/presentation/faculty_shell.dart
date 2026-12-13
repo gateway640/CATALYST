@@ -98,14 +98,20 @@ class FacultyShell extends ConsumerWidget {
         group: 'Exams, OMR & Quizzes',
         accentColor: ShadcnColors.indigo,
       ),
-      if (boot?.omrEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'OMR Scanner',
-          icon: Iconsax.scan_barcode_copy,
-          route: '/faculty/omr',
-          group: 'Exams, OMR & Quizzes',
-          accentColor: ShadcnColors.violet,
-        ),
+      const CatalystNavDestination(
+        label: 'OMR Scanner',
+        icon: Iconsax.scan_barcode_copy,
+        route: '/faculty/omr',
+        group: 'Exams, OMR & Quizzes',
+        accentColor: ShadcnColors.violet,
+      ),
+      const CatalystNavDestination(
+        label: 'Instant OMR Result',
+        icon: Iconsax.flash_1_copy,
+        route: '/faculty/omr/instant',
+        group: 'Exams, OMR & Quizzes',
+        accentColor: ShadcnColors.pink,
+      ),
       const CatalystNavDestination(
         label: 'Question Bank & Papers',
         icon: Iconsax.clipboard_text_copy,
@@ -120,14 +126,13 @@ class FacultyShell extends ConsumerWidget {
         group: 'Exams, OMR & Quizzes',
         accentColor: ShadcnColors.teal,
       ),
-      if (boot?.quizzesEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Quizzes',
-          icon: Iconsax.flash_1_copy,
-          route: '/faculty/quizzes',
-          group: 'Exams, OMR & Quizzes',
-          accentColor: ShadcnColors.orange,
-        ),
+      const CatalystNavDestination(
+        label: 'Quizzes',
+        icon: Iconsax.flash_1_copy,
+        route: '/faculty/quizzes',
+        group: 'Exams, OMR & Quizzes',
+        accentColor: ShadcnColors.orange,
+      ),
       const CatalystNavDestination(
         label: 'Announcements',
         icon: Iconsax.sms_notification_copy,
@@ -163,30 +168,27 @@ class FacultyShell extends ConsumerWidget {
         group: 'Campus & Support',
         accentColor: ShadcnColors.violet,
       ),
-      if (boot?.hostelEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Hostel & Gate Passes',
-          icon: Iconsax.house_2_copy,
-          route: '/faculty/campus',
-          group: 'Campus & Support',
-          accentColor: ShadcnColors.amber,
-        ),
-      if (boot?.transportEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Live Bus Routes',
-          icon: Iconsax.bus_copy,
-          route: '/faculty/transport',
-          group: 'Campus & Support',
-          accentColor: ShadcnColors.cyan,
-        ),
-      if (boot?.libraryEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Library Catalog',
-          icon: Iconsax.archive_book_copy,
-          route: '/faculty/library',
-          group: 'Campus & Support',
-          accentColor: ShadcnColors.indigo,
-        ),
+      const CatalystNavDestination(
+        label: 'Hostel & Gate Passes',
+        icon: Iconsax.house_2_copy,
+        route: '/faculty/campus',
+        group: 'Campus & Support',
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
+        label: 'Live Bus Routes',
+        icon: Iconsax.bus_copy,
+        route: '/faculty/transport',
+        group: 'Campus & Support',
+        accentColor: ShadcnColors.cyan,
+      ),
+      const CatalystNavDestination(
+        label: 'Library Catalog',
+        icon: Iconsax.archive_book_copy,
+        route: '/faculty/library',
+        group: 'Campus & Support',
+        accentColor: ShadcnColors.indigo,
+      ),
       const CatalystNavDestination(
         label: 'Clubs & Events',
         icon: Iconsax.star_1_copy,
@@ -494,6 +496,13 @@ class _FacultyDashboardScreenState
                           title: 'Marks Entry & Submit',
                           trailingText: '$draftMarks draft',
                           onTap: () => context.go('/faculty/exams'),
+                        ),
+                        CatalystPipelineItem(
+                          badgeCode: 'IN',
+                          badgeColor: ShadcnColors.pink,
+                          title: 'Instant OMR Result',
+                          completed: true,
+                          onTap: () => context.go('/faculty/omr/instant'),
                         ),
                         CatalystPipelineItem(
                           badgeCode: 'OM',

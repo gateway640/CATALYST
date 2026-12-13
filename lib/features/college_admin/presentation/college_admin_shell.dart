@@ -56,14 +56,13 @@ class CollegeAdminShell extends ConsumerWidget {
         group: 'Overview',
         accentColor: ShadcnColors.amber,
       ),
-      if (boot?.admissionsEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Online Admissions',
-          icon: Iconsax.user_add_copy,
-          route: '/college-admin/admissions',
-          group: 'Admissions & People',
-          accentColor: ShadcnColors.emerald,
-        ),
+      const CatalystNavDestination(
+        label: 'Online Admissions',
+        icon: Iconsax.user_add_copy,
+        route: '/college-admin/admissions',
+        group: 'Admissions & People',
+        accentColor: ShadcnColors.emerald,
+      ),
       const CatalystNavDestination(
         label: 'Students Directory',
         icon: Iconsax.teacher_copy,
@@ -197,22 +196,20 @@ class CollegeAdminShell extends ConsumerWidget {
         group: 'Exams, Fees & Certs',
         accentColor: ShadcnColors.violet,
       ),
-      if (boot?.feesEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Fees & Receipts',
-          icon: Iconsax.wallet_money_copy,
-          route: '/college-admin/fees',
-          group: 'Exams, Fees & Certs',
-          accentColor: ShadcnColors.teal,
-        ),
-      if (boot?.certificatesEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Certificates',
-          icon: Iconsax.award_copy,
-          route: '/college-admin/certificates',
-          group: 'Exams, Fees & Certs',
-          accentColor: ShadcnColors.amber,
-        ),
+      const CatalystNavDestination(
+        label: 'Fees & Receipts',
+        icon: Iconsax.wallet_money_copy,
+        route: '/college-admin/fees',
+        group: 'Exams, Fees & Certs',
+        accentColor: ShadcnColors.teal,
+      ),
+      const CatalystNavDestination(
+        label: 'Certificates',
+        icon: Iconsax.award_copy,
+        route: '/college-admin/certificates',
+        group: 'Exams, Fees & Certs',
+        accentColor: ShadcnColors.amber,
+      ),
       const CatalystNavDestination(
         label: 'Assignments',
         icon: Iconsax.task_square_copy,
@@ -269,45 +266,41 @@ class CollegeAdminShell extends ConsumerWidget {
         group: 'Campus Ecosystem',
         accentColor: ShadcnColors.orange,
       ),
-      if (boot?.hostelEnabled ?? true) ...[
-        const CatalystNavDestination(
-          label: 'Hostel & Mess',
-          icon: Iconsax.house_2_copy,
-          route: '/college-admin/hostel',
-          group: 'Campus Ecosystem',
-          accentColor: ShadcnColors.amber,
-        ),
-        const CatalystNavDestination(
-          label: 'Hostel Gate Passes',
-          icon: Iconsax.scan_copy,
-          route: '/college-admin/gate-pass',
-          group: 'Campus Ecosystem',
-          accentColor: ShadcnColors.orange,
-        ),
-        const CatalystNavDestination(
-          label: 'Hostel Feedback',
-          icon: Iconsax.star_1_copy,
-          route: '/college-admin/hostel-feedback',
-          group: 'Campus Ecosystem',
-          accentColor: ShadcnColors.rose,
-        ),
-      ],
-      if (boot?.transportEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Bus & Fleet Routes',
-          icon: Iconsax.bus_copy,
-          route: '/college-admin/transport',
-          group: 'Campus Ecosystem',
-          accentColor: ShadcnColors.cyan,
-        ),
-      if (boot?.libraryEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Library & Books',
-          icon: Iconsax.archive_book_copy,
-          route: '/college-admin/library',
-          group: 'Campus Ecosystem',
-          accentColor: ShadcnColors.indigo,
-        ),
+      const CatalystNavDestination(
+        label: 'Hostel & Mess',
+        icon: Iconsax.house_2_copy,
+        route: '/college-admin/hostel',
+        group: 'Campus Ecosystem',
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel Gate Passes',
+        icon: Iconsax.scan_copy,
+        route: '/college-admin/gate-pass',
+        group: 'Campus Ecosystem',
+        accentColor: ShadcnColors.orange,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel Feedback',
+        icon: Iconsax.star_1_copy,
+        route: '/college-admin/hostel-feedback',
+        group: 'Campus Ecosystem',
+        accentColor: ShadcnColors.rose,
+      ),
+      const CatalystNavDestination(
+        label: 'Bus & Fleet Routes',
+        icon: Iconsax.bus_copy,
+        route: '/college-admin/transport',
+        group: 'Campus Ecosystem',
+        accentColor: ShadcnColors.cyan,
+      ),
+      const CatalystNavDestination(
+        label: 'Library & Books',
+        icon: Iconsax.archive_book_copy,
+        route: '/college-admin/library',
+        group: 'Campus Ecosystem',
+        accentColor: ShadcnColors.indigo,
+      ),
       const CatalystNavDestination(
         label: 'Clubs & Events',
         icon: Iconsax.flash_1_copy,
@@ -315,14 +308,13 @@ class CollegeAdminShell extends ConsumerWidget {
         group: 'Campus Ecosystem',
         accentColor: ShadcnColors.violet,
       ),
-      if (boot?.placementsEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Placement Cell',
-          icon: Iconsax.briefcase_copy,
-          route: '/college-admin/placements',
-          group: 'Campus Ecosystem',
-          accentColor: ShadcnColors.emerald,
-        ),
+      const CatalystNavDestination(
+        label: 'Placement Cell',
+        icon: Iconsax.briefcase_copy,
+        route: '/college-admin/placements',
+        group: 'Campus Ecosystem',
+        accentColor: ShadcnColors.emerald,
+      ),
       const CatalystNavDestination(
         label: 'Scholarships',
         icon: Iconsax.medal_star_copy,

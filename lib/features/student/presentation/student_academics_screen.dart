@@ -417,6 +417,7 @@ class _StudentExamsQuizzesScreenState
 
     await showDialog<void>(
       context: context,
+      useRootNavigator: false,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) {

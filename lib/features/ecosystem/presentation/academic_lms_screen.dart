@@ -227,20 +227,32 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
       ],
     );
     if (ok != true) return;
-    final facId =
-        await ref.read(attendanceRepositoryProvider).fetchFacultyIdForCurrentUser();
-    await ref.read(ecosystemRepositoryProvider).createAssignment(
-          collegeId: collegeId,
-          subjectId: subId,
-          sectionId: secId,
-          facultyId: facId,
-          title: titleCtrl.text,
-          instructions: instCtrl.text,
-          dueAt: DateTime.now()
-              .add(Duration(days: int.tryParse(daysCtrl.text) ?? 7)),
-          maxMarks: double.tryParse(marksCtrl.text) ?? 20,
-        );
-    _load();
+    try {
+      final facId = await ref
+          .read(attendanceRepositoryProvider)
+          .fetchFacultyIdForCurrentUser();
+      await ref.read(ecosystemRepositoryProvider).createAssignment(
+            collegeId: collegeId,
+            subjectId: subId,
+            sectionId: secId,
+            facultyId: facId,
+            title: titleCtrl.text,
+            instructions: instCtrl.text,
+            dueAt: DateTime.now()
+                .add(Duration(days: int.tryParse(daysCtrl.text) ?? 7)),
+            maxMarks: double.tryParse(marksCtrl.text) ?? 20,
+          );
+      if (mounted) {
+        CatalystToast.show(context, 'Assignment published!',
+            tone: CatalystToastTone.success);
+        await _load();
+      }
+    } catch (e) {
+      if (mounted) {
+        CatalystToast.show(context, 'Failed to publish assignment: $e',
+            tone: CatalystToastTone.danger);
+      }
+    }
   }
 
   Future<void> _studentSubmit(String collegeId, Map<String, dynamic> a) async {

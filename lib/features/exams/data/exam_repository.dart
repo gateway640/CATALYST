@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../app/flavors.dart';
 import '../../../core/error/app_failure.dart';
 import '../domain/exam_models.dart';
 
@@ -497,25 +500,315 @@ class ExamRepository {
     required String omrExamId,
     required Uint8List imageBytes,
     required String fileName,
+    String? batchId,
   }) async {
+    final cleanFileName =
+        fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
     final path =
-        '$collegeId/$omrExamId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-    await _client.storage.from('omr-scans').uploadBinary(path, imageBytes);
+        '$collegeId/$omrExamId/${DateTime.now().millisecondsSinceEpoch}_$cleanFileName';
+    await _client.storage.from('omr-scans').uploadBinary(
+          path,
+          imageBytes,
+          fileOptions: const FileOptions(upsert: true),
+        );
 
-    final res = await _client.functions.invoke(
-      'omr-process',
-      body: {
-        'omr_exam_id': omrExamId,
-        'storage_path': path,
-      },
-    );
-    final data = res.data is Map
-        ? Map<String, dynamic>.from(res.data as Map)
-        : <String, dynamic>{};
-    if (res.status >= 400 || data['error'] != null) {
-      throw AppFailure(data['error']?.toString() ?? 'OMR processing failed');
+    final localOmrUrl = AppFlavorConfig.effectiveLocalOmrUrl.trim();
+    try {
+      final res = await _client.functions.invoke(
+        'omr-process',
+        body: {
+          'omr_exam_id': omrExamId,
+          'storage_path': path,
+          'batch_id': ?batchId,
+        },
+      );
+      final data = res.data is Map
+          ? Map<String, dynamic>.from(res.data as Map)
+          : <String, dynamic>{};
+      if (res.status < 400 && data['error'] == null) {
+        return data;
+      }
+      final code = data['code']?.toString() ?? '';
+      final errMsg = data['error']?.toString() ?? 'OMR processing failed';
+      if (_shouldFallbackToLocalOmr(
+        localOmrUrl: localOmrUrl,
+        status: res.status,
+        code: code,
+        message: errMsg,
+      )) {
+        return _processViaLocalOmrService(
+          localOmrUrl: localOmrUrl,
+          collegeId: collegeId,
+          omrExamId: omrExamId,
+          storagePath: path,
+          imageBytes: imageBytes,
+          fileName: cleanFileName,
+          batchId: batchId,
+        );
+      }
+      throw AppFailure(errMsg);
+    } on FunctionException catch (e) {
+      final detailsMap =
+          e.details is Map ? Map<String, dynamic>.from(e.details as Map) : null;
+      final code = detailsMap?['code']?.toString() ?? '';
+      final message = detailsMap?['error']?.toString() ??
+          e.details?.toString() ??
+          e.reasonPhrase ??
+          e.toString();
+      if (_shouldFallbackToLocalOmr(
+        localOmrUrl: localOmrUrl,
+        status: e.status,
+        code: code,
+        message: message,
+      )) {
+        return _processViaLocalOmrService(
+          localOmrUrl: localOmrUrl,
+          collegeId: collegeId,
+          omrExamId: omrExamId,
+          storagePath: path,
+          imageBytes: imageBytes,
+          fileName: cleanFileName,
+          batchId: batchId,
+        );
+      }
+      throw AppFailure(message);
     }
-    return data;
+  }
+
+  bool _shouldFallbackToLocalOmr({
+    required String localOmrUrl,
+    required int status,
+    required String code,
+    required String message,
+  }) {
+    if (localOmrUrl.isEmpty) return false;
+    if (code == 'OMR_SERVICE_UNCONFIGURED') return true;
+    if (status == 503 && message.contains('OMR_SERVICE_URL')) return true;
+    if (status == 0) return true;
+    return false;
+  }
+
+  Future<Map<String, dynamic>> _processViaLocalOmrService({
+    required String localOmrUrl,
+    required String collegeId,
+    required String omrExamId,
+    required String storagePath,
+    required Uint8List imageBytes,
+    required String fileName,
+    String? batchId,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw const AppFailure('Authentication required to scan OMR sheets.');
+    }
+
+    final caller = await _client
+        .from('profiles')
+        .select('id, role, college_id, status, deleted_at')
+        .eq('id', userId)
+        .maybeSingle();
+    final callerRole = caller?['role']?.toString();
+    if (caller == null ||
+        caller['deleted_at'] != null ||
+        caller['status'] == 'suspended') {
+      throw const AppFailure('Account inactive or suspended.');
+    }
+    if (callerRole != 'faculty' &&
+        callerRole != 'college_admin' &&
+        callerRole != 'super_admin') {
+      throw const AppFailure('Only faculty or college admin can run OMR processing.');
+    }
+
+    final omrExam = await _client
+        .from('omr_exams')
+        .select(
+          'id, college_id, exam_subject_id, template_id, answer_keys_json, marking_scheme_json, '
+          'omr_templates(question_count, option_count, pin_digits), exam_subjects(section_id)',
+        )
+        .eq('id', omrExamId)
+        .maybeSingle();
+    if (omrExam == null) {
+      throw const AppFailure('OMR exam configuration not found.');
+    }
+    if (callerRole != 'super_admin' &&
+        caller['college_id']?.toString() != omrExam['college_id']?.toString()) {
+      throw const AppFailure('Tenant isolation violation.');
+    }
+
+    final settings = await _client
+        .from('college_settings')
+        .select('omr_enabled, maintenance_enabled, status')
+        .eq('college_id', omrExam['college_id'].toString())
+        .maybeSingle();
+    if (settings?['omr_enabled'] != true) {
+      throw const AppFailure('OMR module is disabled for this college.');
+    }
+    if (settings?['maintenance_enabled'] == true ||
+        settings?['status'] != 'active') {
+      throw const AppFailure('College is suspended or in maintenance mode.');
+    }
+
+    final tpl = (omrExam['omr_templates'] as Map?) ?? const {};
+    final examSubj = (omrExam['exam_subjects'] as Map?) ?? const {};
+    final expectedSectionId = examSubj['section_id']?.toString();
+    final qCount = (tpl['question_count'] as num?)?.toInt() ?? 50;
+    final optCount = (tpl['option_count'] as num?)?.toInt() ?? 4;
+    final pinDigits = (tpl['pin_digits'] as num?)?.toInt() ?? 10;
+
+    final baseUri = localOmrUrl.replaceAll(RegExp(r'/+$'), '');
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUri/evaluate'))
+      ..fields['question_count'] = '$qCount'
+      ..fields['option_count'] = '$optCount'
+      ..fields['pin_digits'] = '$pinDigits'
+      ..fields['answer_key_json'] =
+          jsonEncode(omrExam['answer_keys_json'] ?? const <String, dynamic>{})
+      ..fields['marking_scheme_json'] =
+          jsonEncode(omrExam['marking_scheme_json'] ?? const <String, dynamic>{})
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'image',
+          imageBytes,
+          filename: fileName,
+        ),
+      );
+
+    late final http.Response cvResp;
+    try {
+      final streamed = await request.send().timeout(const Duration(seconds: 30));
+      cvResp = await http.Response.fromStream(streamed);
+    } catch (e) {
+      throw AppFailure(
+        'Could not reach local OMR backend at $baseUri ($e). '
+        'Start services/omr_service with uvicorn on port 8000.',
+      );
+    }
+
+    if (cvResp.statusCode < 200 || cvResp.statusCode >= 300) {
+      throw AppFailure(
+        'OMR vision service returned HTTP ${cvResp.statusCode}: ${cvResp.body}',
+      );
+    }
+
+    final cv = Map<String, dynamic>.from(jsonDecode(cvResp.body) as Map);
+    final detectedPin = cv['detected_pin']?.toString();
+    final flags = <String>[
+      if (cv['flags'] is List)
+        ...(cv['flags'] as List).map((e) => e.toString()),
+    ];
+
+    String? matchedStudentId;
+    Map<String, dynamic>? matchedStudentInfo;
+    var scanStatus = 'not_found';
+
+    if (cv['status'] == 'unreadable') {
+      scanStatus = 'error';
+    } else if (detectedPin != null &&
+        detectedPin.isNotEmpty &&
+        !detectedPin.contains('?')) {
+      final student = await _client
+          .from('students')
+          .select('id, pin_number, profiles(full_name)')
+          .eq('college_id', omrExam['college_id'].toString())
+          .ilike('pin_number', detectedPin)
+          .limit(1)
+          .maybeSingle();
+
+      if (student != null) {
+        matchedStudentId = student['id'].toString();
+        final prof = student['profiles'] as Map?;
+        matchedStudentInfo = {
+          'id': matchedStudentId,
+          'pin_number': student['pin_number'],
+          'full_name': prof?['full_name']?.toString() ?? 'Student',
+        };
+
+        if (expectedSectionId != null && expectedSectionId.isNotEmpty) {
+          final inSection = await _client
+              .from('class_enrollments')
+              .select('id')
+              .eq('student_id', matchedStudentId)
+              .eq('section_id', expectedSectionId)
+              .eq('status', 'active')
+              .limit(1)
+              .maybeSingle();
+          if (inSection == null) {
+            flags.add('WRONG_SECTION');
+          }
+        }
+
+        final existingResult = await _client
+            .from('omr_results')
+            .select('id, scan_id')
+            .eq('omr_exam_id', omrExamId)
+            .eq('student_id', matchedStudentId)
+            .limit(1)
+            .maybeSingle();
+
+        if (existingResult != null) {
+          flags.add('DUPLICATE_PIN');
+          scanStatus = 'duplicate';
+        } else if (flags.isNotEmpty) {
+          scanStatus = 'flagged';
+        } else {
+          scanStatus = 'matched';
+        }
+      } else {
+        flags.add('STUDENT_NOT_FOUND');
+        scanStatus = 'not_found';
+      }
+    } else {
+      flags.add('PIN_INCOMPLETE');
+      scanStatus = 'not_found';
+    }
+
+    final scanRow = await _client
+        .from('omr_scans')
+        .insert({
+          'college_id': omrExam['college_id'],
+          'omr_exam_id': omrExamId,
+          'exam_subject_id': omrExam['exam_subject_id'],
+          'template_id': omrExam['template_id'],
+          'batch_id': ?batchId,
+          'student_id': matchedStudentId,
+          'detected_pin': detectedPin,
+          'detected_set': cv['detected_set'],
+          'storage_path': storagePath,
+          'score': cv['score'] ?? 0,
+          'responses_json': cv['responses'] ?? const <String, dynamic>{},
+          'flags_json': flags,
+          'confidence_score': cv['confidence_min'],
+          'processing_ms': cv['processing_ms'],
+          'status': scanStatus,
+          'scanned_by': userId,
+        })
+        .select('*, students(pin_number, profiles(full_name))')
+        .single();
+
+    if (matchedStudentId != null && scanStatus != 'duplicate') {
+      await _client.from('omr_results').upsert(
+        {
+          'college_id': omrExam['college_id'],
+          'scan_id': scanRow['id'],
+          'omr_exam_id': omrExamId,
+          'student_id': matchedStudentId,
+          'correct_count': cv['correct_count'] ?? 0,
+          'incorrect_count': cv['incorrect_count'] ?? 0,
+          'unmarked_count': cv['unmarked_count'] ?? 0,
+          'multi_count': cv['multi_count'] ?? 0,
+          'total_score': cv['score'] ?? 0,
+          'per_question_json': cv['responses'] ?? const <String, dynamic>{},
+        },
+        onConflict: 'omr_exam_id,student_id',
+      );
+    }
+
+    return {
+      'scan': Map<String, dynamic>.from(scanRow),
+      'student': matchedStudentInfo,
+      'evaluation': cv,
+      'flags': flags,
+      'status': scanStatus,
+    };
   }
 
   Future<void> reassignOmrScan({

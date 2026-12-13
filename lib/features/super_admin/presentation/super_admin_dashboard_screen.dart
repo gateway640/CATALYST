@@ -175,58 +175,42 @@ class _SuperAdminDashboardScreenState
                   children: [
                     SizedBox(
                       width: cardWidth,
-                      child: CatalystGradientTrackerCard(
-                        title: 'Total Colleges',
+                      child: ShadMetricCard(
+                        label: 'Total Colleges',
                         value: '${m.totalColleges}',
-                        subtitle: '${m.activeColleges} active live tenants',
-                        chipLabel: 'Tenants',
-                        gradient: ShadcnColors.purpleGradient,
+                        caption: '${m.activeColleges} active live tenants',
                         icon: Iconsax.buildings_2_copy,
-                        progress: m.totalColleges == 0
-                            ? 0.2
-                            : m.activeColleges / m.totalColleges,
                         onTap: () => context.go('/super-admin/colleges'),
                       ),
                     ),
                     SizedBox(
                       width: cardWidth,
-                      child: CatalystGradientTrackerCard(
-                        title: 'Platform Users',
+                      child: ShadMetricCard(
+                        label: 'Platform Users',
                         value: '${m.totalUsers}',
-                        subtitle:
+                        caption:
                             '${m.collegeAdmins} admins • ${m.facultyCount} faculty',
-                        chipLabel: 'Identities',
-                        gradient: ShadcnColors.blueGradient,
                         icon: Iconsax.people_copy,
-                        progress: 0.82,
                         onTap: () => context.go('/super-admin/users'),
                       ),
                     ),
                     SizedBox(
                       width: cardWidth,
-                      child: CatalystGradientTrackerCard(
-                        title: 'Enrolled Students',
+                      child: ShadMetricCard(
+                        label: 'Enrolled Students',
                         value: '${m.studentCount}',
-                        subtitle: 'Across all active campuses',
-                        chipLabel: 'Students',
-                        gradient: ShadcnColors.amberGradient,
+                        caption: 'Across all active campuses',
                         icon: Iconsax.teacher_copy,
-                        progress: 0.74,
                         onTap: () => context.go('/super-admin/colleges'),
                       ),
                     ),
                     SizedBox(
                       width: cardWidth,
-                      child: CatalystGradientTrackerCard(
-                        title: 'Suspended / Expired',
+                      child: ShadMetricCard(
+                        label: 'Suspended / Expired',
                         value: '${m.suspendedOrExpiredColleges}',
-                        subtitle: 'Tenant access restricted',
-                        chipLabel: 'Status',
-                        gradient: ShadcnColors.pinkGradient,
+                        caption: 'Tenant access restricted',
                         icon: Iconsax.shield_tick_copy,
-                        progress: m.totalColleges == 0
-                            ? 0.1
-                            : m.suspendedOrExpiredColleges / m.totalColleges,
                         onTap: () => context.go('/super-admin/maintenance'),
                       ),
                     ),

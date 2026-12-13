@@ -226,3 +226,33 @@ def test_clean_100q_5_options_sheet():
     assert res.correct_count == 100
     assert res.score == 100.0
 
+
+def test_blank_pin_and_missing_corner_markers_still_calculates_score():
+    key = {str(i): OPTION_LABELS_5[(i - 1) % 4] for i in range(1, 19)}
+    answers = {i: [OPTION_LABELS_5[(i - 1) % 4]] if i <= 15 else ["D"] for i in range(1, 19)}
+    sheet = _render_synthetic_omr_sheet(
+        question_count=20,
+        pin_digits=6,
+        pin_str="??????",
+        set_code="A",
+        answers=answers,
+    )
+    # Remove top-left & bottom-right corner squares so alignment falls back cleanly
+    cv2.rectangle(sheet, (20, 20), (100, 100), 255, -1)
+    cv2.rectangle(sheet, (CANONICAL_W - 100, CANONICAL_H - 100), (CANONICAL_W - 20, CANONICAL_H - 20), 255, -1)
+
+    res = evaluate_omr_image(
+        _encode_png(sheet),
+        question_count=20,
+        option_count=4,
+        pin_digits=6,
+        answer_keys={"A": key},
+        marking_scheme={"correct": 2.0, "wrong": -0.5, "active_question_count": 18},
+    )
+    assert res.detected_pin is None
+    assert res.correct_count == 16  # Q1-15 + Q16 ('D' matches key)
+    assert res.incorrect_count == 2  # Q17 & Q18
+    assert res.unmarked_count == 0
+    assert res.score == 31.0
+    assert "ALIGNED_WITHOUT_MARKERS" in res.flags or "RECONSTRUCTED_4TH_MARKER" in res.flags
+

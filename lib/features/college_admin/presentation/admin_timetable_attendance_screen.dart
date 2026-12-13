@@ -405,7 +405,9 @@ class _TimetableBuilderTabState extends ConsumerState<_TimetableBuilderTab> {
                     slotId: slotId,
                     dayOfWeek: day,
                   );
-              if (mounted) Navigator.pop(context);
+              if (mounted && Navigator.of(context).canPop()) {
+                Navigator.pop(context);
+              }
               _load();
             } catch (e) {
               if (mounted) {

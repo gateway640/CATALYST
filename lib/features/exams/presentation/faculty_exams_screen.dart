@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/services/pdf_generator_service.dart';
@@ -50,11 +51,14 @@ class _FacultyExamsScreenState extends ConsumerState<FacultyExamsScreen>
       const _MarksEntryTab(),
       omrEnabled
           ? const _OmrExamsTab()
-          : const CatalystEmptyState(
-              icon: LucideIcons.ban,
-              title: 'OMR Module Disabled',
-              message:
-                  'This module is disabled on your institution subscription plan.',
+          : const Padding(
+              padding: EdgeInsets.all(CatalystSpacing.s24),
+              child: CatalystEmptyState(
+                icon: LucideIcons.ban,
+                title: 'OMR Module Disabled on Plan',
+                message:
+                    'Your institution plan currently has omr_enabled set to OFF. Ask your Super Admin to switch OMR Scanning ON under Super Admin -> Colleges -> Manage Plan & Flags.',
+              ),
             ),
     ];
     if (widget.standaloneSection) {
@@ -97,6 +101,7 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
   List<_MarkRowState> _rows = [];
   String _currentStatus = 'draft';
   String? _returnComment;
+  String? _error;
   bool _loading = true;
   bool _saving = false;
 
@@ -116,8 +121,14 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
 
   Future<void> _loadSubjects() async {
     final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
-    setState(() => _loading = true);
+    if (collegeId == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final list = await ref
           .read(examRepositoryProvider)
@@ -127,9 +138,17 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
           _examSubjects = list;
           _loading = false;
         });
+        if (list.isNotEmpty && _selectedEs == null) {
+          await _selectExamSubject(list.first);
+        }
       }
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = '$e';
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -342,8 +361,19 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
               ),
             ],
             const SizedBox(height: CatalystSpacing.s12),
-            if (_loading)
+            if (_error != null)
+              CatalystErrorState(message: _error!, onRetry: _loadSubjects)
+            else if (_loading)
               const CatalystLoadingState(message: 'Loading roster...')
+            else if (_rows.isEmpty)
+              CatalystEmptyState(
+                icon: LucideIcons.users,
+                title: 'No students enrolled in this section yet',
+                message:
+                    'Add or enroll students into Sec ${_selectedEs?['sections']?['name'] ?? ''} under People -> Students Directory, then tap Reload.',
+                actionLabel: 'Reload Roster',
+                onAction: () => _selectExamSubject(_selectedEs!),
+              )
             else
               ..._rows.map((r) => Padding(
                     padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
@@ -554,30 +584,37 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
     );
 
     if (ok == true) {
-      final repo = ref.read(examRepositoryProvider);
-      final keys = <String, dynamic>{'A': _parseKey(keyACtrl.text)};
-      if (keyBCtrl.text.trim().isNotEmpty) {
-        keys['B'] = _parseKey(keyBCtrl.text);
-      }
-      await repo.updateOmrAnswerKeys(
-        omrExamId: omr['id'].toString(),
-        answerKeys: keys,
-        markingScheme: {
-          'correct': double.tryParse(posCtrl.text) ?? 1.0,
-          'wrong': -(double.tryParse(negCtrl.text)?.abs() ?? 0.25),
-          'unmarked': 0.0,
-          'multi': -(double.tryParse(negCtrl.text)?.abs() ?? 0.25),
-        },
-      );
-      final updated = await repo.recomputeOmrScores(omr['id'].toString());
-      if (mounted) {
-        CatalystToast.show(
-          context,
-          'Answer key saved & recomputed $updated existing scan(s).',
-          tone: CatalystToastTone.success,
+      try {
+        final repo = ref.read(examRepositoryProvider);
+        final keys = <String, dynamic>{'A': _parseKey(keyACtrl.text)};
+        if (keyBCtrl.text.trim().isNotEmpty) {
+          keys['B'] = _parseKey(keyBCtrl.text);
+        }
+        await repo.updateOmrAnswerKeys(
+          omrExamId: omr['id'].toString(),
+          answerKeys: keys,
+          markingScheme: {
+            'correct': double.tryParse(posCtrl.text) ?? 1.0,
+            'wrong': -(double.tryParse(negCtrl.text)?.abs() ?? 0.25),
+            'unmarked': 0.0,
+            'multi': -(double.tryParse(negCtrl.text)?.abs() ?? 0.25),
+          },
         );
+        final updated = await repo.recomputeOmrScores(omr['id'].toString());
+        if (mounted) {
+          CatalystToast.show(
+            context,
+            'Answer key saved & recomputed $updated existing scan(s).',
+            tone: CatalystToastTone.success,
+          );
+        }
+        _load();
+      } catch (e) {
+        if (mounted) {
+          CatalystToast.show(context, 'Update failed: $e',
+              tone: CatalystToastTone.danger);
+        }
       }
-      _load();
     }
   }
 
@@ -681,24 +718,38 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
     );
 
     if (ok == true) {
-      final keys = <String, dynamic>{'A': _parseKey(keyACtrl.text)};
-      if (keyBCtrl.text.trim().isNotEmpty) {
-        keys['B'] = _parseKey(keyBCtrl.text);
-      }
+      try {
+        final keys = <String, dynamic>{'A': _parseKey(keyACtrl.text)};
+        if (keyBCtrl.text.trim().isNotEmpty) {
+          keys['B'] = _parseKey(keyBCtrl.text);
+        }
 
-      await ref.read(examRepositoryProvider).createOmrExam(
-            collegeId: collegeId,
-            examSubjectId: esId,
-            templateId: tplId,
-            answerKeys: keys,
-            markingScheme: {
-              'correct': double.tryParse(posCtrl.text) ?? 1.0,
-              'wrong': -(double.tryParse(negCtrl.text)?.abs() ?? 0.25),
-              'unmarked': 0.0,
-              'multi': -(double.tryParse(negCtrl.text)?.abs() ?? 0.25),
-            },
+        await ref.read(examRepositoryProvider).createOmrExam(
+              collegeId: collegeId,
+              examSubjectId: esId,
+              templateId: tplId,
+              answerKeys: keys,
+              markingScheme: {
+                'correct': double.tryParse(posCtrl.text) ?? 1.0,
+                'wrong': -(double.tryParse(negCtrl.text)?.abs() ?? 0.25),
+                'unmarked': 0.0,
+                'multi': -(double.tryParse(negCtrl.text)?.abs() ?? 0.25),
+              },
+            );
+        if (mounted) {
+          CatalystToast.show(
+            context,
+            'OMR exam configured. Tap "Open Scanner & Review" to scan sheets.',
+            tone: CatalystToastTone.success,
           );
-      _load();
+        }
+        _load();
+      } catch (e) {
+        if (mounted) {
+          CatalystToast.show(context, 'Failed to save OMR config: $e',
+              tone: CatalystToastTone.danger);
+        }
+      }
     }
   }
 
@@ -717,12 +768,33 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
           spacing: CatalystSpacing.s12,
           alignment: WrapAlignment.spaceBetween,
           children: [
-            Text('OMR Exam Setup & Scanning',
-                style: Theme.of(context).textTheme.headlineSmall),
-            CatalystButton(
-              label: 'New OMR Exam',
-              icon: LucideIcons.plus,
-              onPressed: () => _createOmrExam(collegeId),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('OMR Exam Setup & Scanning',
+                    style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  'Configure answer key -> Print Sheet PDF -> Open Scanner & Review (Camera or Batch Image Upload) -> Push Marks.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: CatalystSpacing.s8,
+              runSpacing: CatalystSpacing.s8,
+              children: [
+                CatalystButton(
+                  label: 'Instant Result via OMR Scan',
+                  icon: Iconsax.flash_1_copy,
+                  onPressed: () => context.go('/faculty/omr/instant'),
+                ),
+                CatalystButton(
+                  label: 'New OMR Exam',
+                  variant: CatalystButtonVariant.secondary,
+                  icon: LucideIcons.plus,
+                  onPressed: () => _createOmrExam(collegeId),
+                ),
+              ],
             ),
           ],
         ),
@@ -730,11 +802,13 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
         if (_loading)
           const CatalystLoadingState(message: 'Loading OMR configurations...')
         else if (_omrExams.isEmpty)
-          const CatalystEmptyState(
+          CatalystEmptyState(
             icon: LucideIcons.scanLine,
             title: 'No OMR exams configured',
             message:
-                'Configure an OMR exam with answer keys to print sheets & scan batches.',
+                'Use Instant Result via OMR Scan to enter exam details, tap MCQ answers, and scan sheets immediately — or configure an existing exam.',
+            actionLabel: 'Instant Result via OMR Scan',
+            onAction: () => context.go('/faculty/omr/instant'),
           )
         else
           ..._omrExams.map((omr) {
@@ -804,6 +878,7 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
                           icon: LucideIcons.scanLine,
                           onPressed: () => showDialog<void>(
                             context: context,
+                            useRootNavigator: false,
                             builder: (_) => OmrScannerDialog(
                               omrExam: omr,
                               collegeId: collegeId,

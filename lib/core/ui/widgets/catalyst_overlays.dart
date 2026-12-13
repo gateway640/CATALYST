@@ -57,6 +57,7 @@ Future<T?> showCatalystDialog<T>({
 }) {
   return showDialog<T>(
     context: context,
+    useRootNavigator: false,
     builder: (ctx) => Dialog(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
@@ -97,6 +98,7 @@ Future<T?> showCatalystBottomSheet<T>({
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: false,
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: Padding(

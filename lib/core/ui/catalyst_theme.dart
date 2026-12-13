@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../theme/app_colors.dart';
 import 'catalyst_tokens.dart';
 
 /// Builds Catalyst Material 3 ThemeData adhering to Graphite tokens and
@@ -107,7 +108,10 @@ ThemeData buildCatalystTheme(
     cardColor: palette.surfaceCard,
     dividerColor: palette.borderHairline,
     textTheme: textTheme,
-    extensions: [palette],
+    extensions: [
+      palette,
+      brightness == Brightness.dark ? AppColors.dark : AppColors.light,
+    ],
     iconTheme: IconThemeData(
       size: 18,
       color: palette.textSecondary,

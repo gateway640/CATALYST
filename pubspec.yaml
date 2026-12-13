@@ -58,6 +58,7 @@ dependencies:
   image_picker: ^1.2.4
   url_launcher: ^6.3.3
   iconsax_flutter: ^1.0.1
+  http: ^1.7.0
 
 dev_dependencies:
   flutter_test:

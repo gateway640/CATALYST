@@ -15,6 +15,7 @@ import cv2
 import httpx
 import numpy as np
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 CANONICAL_W = 1240
@@ -37,6 +38,13 @@ FILL_AMBIGUOUS_LOW = 0.24
 MIN_CLEAR_MARGIN = 0.14
 
 app = FastAPI(title="Catalyst OMR Evaluation Service", version="2.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 
 class OmrQuestionDetail(BaseModel):
@@ -113,8 +121,8 @@ def get_grid_geometry(question_count: int, option_count: int, pin_digits: int) -
     }
 
 
-def _find_corner_markers(gray: np.ndarray) -> Optional[np.ndarray]:
-    """Detect the 4 solid black fiducial squares near image corners."""
+def _find_corner_markers_dict(gray: np.ndarray) -> Dict[str, Tuple[float, float]]:
+    """Detect solid dark fiducial squares near image corners."""
     h, w = gray.shape
     blur = cv2.GaussianBlur(gray, (5, 5), 0)
     thresh = cv2.adaptiveThreshold(
@@ -122,8 +130,8 @@ def _find_corner_markers(gray: np.ndarray) -> Optional[np.ndarray]:
     )
     contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
-    min_area = (w * h) * 0.00025
-    max_area = (w * h) * 0.02
+    min_area = (w * h) * 0.00012
+    max_area = (w * h) * 0.025
 
     quadrants: Dict[str, List[Tuple[float, Tuple[float, float]]]] = {
         "tl": [],
@@ -140,16 +148,16 @@ def _find_corner_markers(gray: np.ndarray) -> Optional[np.ndarray]:
         if bw == 0 or bh == 0:
             continue
         aspect = bw / float(bh)
-        if not (0.65 <= aspect <= 1.5):
+        if not (0.55 <= aspect <= 1.8):
             continue
         extent = area / float(bw * bh)
-        if extent < 0.68:
+        if extent < 0.60:
             continue
 
         cx, cy = x + bw / 2.0, y + bh / 2.0
         # Verify square is genuinely dark inside original gray image
         roi = gray[y : y + bh, x : x + bw]
-        if roi.size == 0 or float(np.mean(roi)) > 125.0:
+        if roi.size == 0 or float(np.mean(roi)) > 145.0:
             continue
 
         if cx < w * 0.35 and cy < h * 0.35:
@@ -165,14 +173,103 @@ def _find_corner_markers(gray: np.ndarray) -> Optional[np.ndarray]:
             dist = math.hypot(cx, h - cy)
             quadrants["bl"].append((dist, (cx, cy)))
 
-    if not all(quadrants[k] for k in ("tl", "tr", "br", "bl")):
-        return None
+    found: Dict[str, Tuple[float, float]] = {}
+    for k in ("tl", "tr", "br", "bl"):
+        if quadrants[k]:
+            found[k] = min(quadrants[k], key=lambda item: item[0])[1]
+    return found
 
-    tl = min(quadrants["tl"], key=lambda item: item[0])[1]
-    tr = min(quadrants["tr"], key=lambda item: item[0])[1]
-    br = min(quadrants["br"], key=lambda item: item[0])[1]
-    bl = min(quadrants["bl"], key=lambda item: item[0])[1]
+
+def _order_quad_points(pts: np.ndarray) -> np.ndarray:
+    """Order 4 quad points as [tl, tr, br, bl]."""
+    s = pts.sum(axis=1)
+    diff = np.diff(pts, axis=1)
+    tl = pts[int(np.argmin(s))]
+    br = pts[int(np.argmax(s))]
+    tr = pts[int(np.argmin(diff))]
+    bl = pts[int(np.argmax(diff))]
     return np.array([tl, tr, br, bl], dtype=np.float32)
+
+
+def _find_page_contour(gray: np.ndarray) -> Optional[np.ndarray]:
+    """Detect outer 4-corner printed page boundary as alignment fallback."""
+    h, w = gray.shape
+    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    edges = cv2.Canny(blur, 40, 140)
+    edges = cv2.dilate(edges, np.ones((3, 3), np.uint8), iterations=1)
+    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    min_page_area = (w * h) * 0.25
+    best_quad: Optional[np.ndarray] = None
+    best_area = 0.0
+    for cnt in contours:
+        area = cv2.contourArea(cnt)
+        if area < min_page_area or area <= best_area:
+            continue
+        peri = cv2.arcLength(cnt, True)
+        approx = cv2.approxPolyDP(cnt, 0.025 * peri, True)
+        if len(approx) == 4:
+            best_quad = _order_quad_points(approx.reshape(4, 2).astype(np.float32))
+            best_area = area
+    return best_quad
+
+
+def _align_omr_sheet(
+    gray: np.ndarray,
+    contrast_std: float,
+    flags: List[str],
+) -> Optional[np.ndarray]:
+    """Align OMR sheet using fiducials -> 3-corner reconstruction -> page contour -> pre-aligned fallback."""
+    h, w = gray.shape
+    found = _find_corner_markers_dict(gray)
+
+    if len(found) == 4:
+        markers = np.array(
+            [found["tl"], found["tr"], found["br"], found["bl"]],
+            dtype=np.float32,
+        )
+        matrix = cv2.getPerspectiveTransform(markers, MARKER_CENTERS)
+        return cv2.warpPerspective(gray, matrix, (CANONICAL_W, CANONICAL_H))
+
+    if len(found) == 3:
+        tl = np.array(found["tl"], dtype=np.float32) if "tl" in found else None
+        tr = np.array(found["tr"], dtype=np.float32) if "tr" in found else None
+        br = np.array(found["br"], dtype=np.float32) if "br" in found else None
+        bl = np.array(found["bl"], dtype=np.float32) if "bl" in found else None
+        if tl is None:
+            tl = tr + bl - br
+        elif tr is None:
+            tr = tl + br - bl
+        elif br is None:
+            br = tr + bl - tl
+        elif bl is None:
+            bl = tl + br - tr
+        flags.append("RECONSTRUCTED_4TH_MARKER")
+        markers = np.array([tl, tr, br, bl], dtype=np.float32)
+        matrix = cv2.getPerspectiveTransform(markers, MARKER_CENTERS)
+        return cv2.warpPerspective(gray, matrix, (CANONICAL_W, CANONICAL_H))
+
+    page_quad = _find_page_contour(gray)
+    if page_quad is not None:
+        flags.append("ALIGNED_FROM_PAGE_CONTOUR")
+        dst = np.array(
+            [[0.0, 0.0], [CANONICAL_W - 1.0, 0.0], [CANONICAL_W - 1.0, CANONICAL_H - 1.0], [0.0, CANONICAL_H - 1.0]],
+            dtype=np.float32,
+        )
+        matrix = cv2.getPerspectiveTransform(page_quad, dst)
+        return cv2.warpPerspective(gray, matrix, (CANONICAL_W, CANONICAL_H))
+
+    # Pre-aligned screenshot / trimmed page fallback (reject truly blank/empty sheets)
+    if contrast_std >= 12.0 and h >= int(w * 0.85):
+        blur = cv2.GaussianBlur(gray, (5, 5), 0)
+        at = cv2.adaptiveThreshold(
+            blur, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 14
+        )
+        ink_ratio = float(np.count_nonzero(at)) / float(at.size)
+        if 0.004 <= ink_ratio <= 0.48:
+            flags.append("ALIGNED_WITHOUT_MARKERS")
+            return cv2.resize(gray, (CANONICAL_W, CANONICAL_H), interpolation=cv2.INTER_AREA)
+
+    return None
 
 
 def _normalize_lighting(gray: np.ndarray) -> np.ndarray:
@@ -265,8 +362,8 @@ def evaluate_omr_image(
     if glare_ratio > 0.992 or contrast_std < 18.0:
         flags.append("HIGH_GLARE")
 
-    markers = _find_corner_markers(img)
-    if markers is None:
+    warped = _align_omr_sheet(img, contrast_std, flags)
+    if warped is None:
         return OmrEvaluationResult(
             question_count=question_count,
             option_count=option_count,
@@ -286,9 +383,6 @@ def evaluate_omr_image(
             status="unreadable",
             processing_ms=int((time.perf_counter() - t0) * 1000),
         )
-
-    matrix = cv2.getPerspectiveTransform(markers, MARKER_CENTERS)
-    warped = cv2.warpPerspective(img, matrix, (CANONICAL_W, CANONICAL_H))
 
     norm = _normalize_lighting(warped)
     blurred = cv2.GaussianBlur(norm, (5, 5), 0)
@@ -366,6 +460,12 @@ def evaluate_omr_image(
     wrong_pts = float(ms.get("wrong", 0.0))
     blank_pts = float(ms.get("blank", 0.0))
     multi_rule = str(ms.get("multi_mark", "wrong"))
+    raw_active_q = ms.get("active_question_count")
+    active_q = (
+        max(1, min(question_count, int(raw_active_q)))
+        if raw_active_q is not None
+        else question_count
+    )
 
     opt_labels = OPTION_LABELS_5[:option_count]
     responses: Dict[str, OmrQuestionDetail] = {}
@@ -390,6 +490,15 @@ def evaluate_omr_image(
         min_conf = min(min_conf, conf)
 
         corr_opt = flat_key.get(str(q_num))
+        if q_num > active_q and not corr_opt:
+            responses[str(q_num)] = OmrQuestionDetail(
+                marked=marked,
+                status="unkeyed",
+                confidence=conf,
+                correct_option=None,
+            )
+            continue
+
         eval_status: str
         if q_state == "multi":
             multi_count += 1
@@ -424,7 +533,7 @@ def evaluate_omr_image(
             correct_option=corr_opt,
         )
 
-    max_score = float(len(flat_key) or question_count) * correct_pts
+    max_score = float(len(flat_key) or active_q) * correct_pts
     overall_status = "flagged" if (flags or "?" in (detected_pin or "")) else "matched_ready"
 
     return OmrEvaluationResult(

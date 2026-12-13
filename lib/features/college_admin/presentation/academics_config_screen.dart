@@ -1202,18 +1202,27 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
           label: 'Save Unit',
           onPressed: () async {
             if (titleCtrl.text.trim().isEmpty) return;
-            await repo.createSyllabusUnit(
-              collegeId: collegeId,
-              subjectId: subject.id,
-              unitNumber: int.tryParse(unitNoCtrl.text) ?? 1,
-              title: titleCtrl.text,
-              topics: topicsCtrl.text
-                  .split(',')
-                  .map((e) => e.trim())
-                  .where((e) => e.isNotEmpty)
-                  .toList(),
-            );
-            if (context.mounted) Navigator.pop(context);
+            try {
+              await repo.createSyllabusUnit(
+                collegeId: collegeId,
+                subjectId: subject.id,
+                unitNumber: int.tryParse(unitNoCtrl.text) ?? 1,
+                title: titleCtrl.text,
+                topics: topicsCtrl.text
+                    .split(',')
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .toList(),
+              );
+              if (context.mounted && Navigator.of(context).canPop()) {
+                Navigator.pop(context);
+              }
+            } catch (e) {
+              if (context.mounted) {
+                CatalystToast.show(context, 'Failed to save unit: $e',
+                    tone: CatalystToastTone.danger);
+              }
+            }
           },
         ),
       ],

@@ -195,7 +195,9 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
                     : <String, dynamic>{};
                 final marked =
                     (val['marked'] as List? ?? []).join(',');
-                final verdict = (val['result'] ?? 'blank').toString();
+                final verdict =
+                    (val['status'] ?? val['result'] ?? 'blank').toString();
+                final keyOpt = val['correct_option']?.toString();
                 final tone = verdict == 'right'
                     ? CatalystBadgeTone.success
                     : (verdict == 'multi' || verdict == 'ambiguous')
@@ -204,8 +206,9 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
                             ? CatalystBadgeTone.danger
                             : CatalystBadgeTone.neutral;
                 return CatalystBadge(
-                  label:
-                      'Q${e.key}: ${marked.isEmpty ? '-' : marked} ($verdict)',
+                  label: keyOpt != null && keyOpt.isNotEmpty
+                      ? 'Q${e.key}: ${marked.isEmpty ? '-' : marked} ($verdict, Key $keyOpt)'
+                      : 'Q${e.key}: ${marked.isEmpty ? '-' : marked} ($verdict)',
                   tone: tone,
                 );
               }).toList(),
@@ -298,12 +301,21 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
           label: 'Assign Student',
           onPressed: () async {
             if (selectedStudentId == null) return;
-            await ref.read(examRepositoryProvider).reassignOmrScan(
-                  scanId: scan['id'].toString(),
-                  studentId: selectedStudentId!,
-                );
-            if (mounted) Navigator.pop(context);
-            _loadScans();
+            try {
+              await ref.read(examRepositoryProvider).reassignOmrScan(
+                    scanId: scan['id'].toString(),
+                    studentId: selectedStudentId!,
+                  );
+              if (mounted && Navigator.of(context).canPop()) {
+                Navigator.pop(context);
+              }
+              _loadScans();
+            } catch (e) {
+              if (mounted) {
+                CatalystToast.show(context, 'Failed to assign: $e',
+                    tone: CatalystToastTone.danger);
+              }
+            }
           },
         ),
       ],
@@ -512,49 +524,80 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
                                   alignment: WrapAlignment.spaceBetween,
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (isRed) ...[
-                                          Text(
-                                            'STUDENT NOT FOUND',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium
-                                                ?.copyWith(color: c.danger),
-                                          ),
-                                          Text(
-                                            'Detected PIN: ${scan['detected_pin'] ?? 'UNREADABLE'}  |  Set: ${scan['detected_set'] ?? '?'}  |  Score: ${scan['score'] ?? 0}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
-                                          ),
-                                        ] else ...[
-                                          Text(
-                                            '${stu?['profiles']?['full_name'] ?? 'Matched Student'} (${stu?['pin_number'] ?? scan['detected_pin'] ?? '-'})',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium,
-                                          ),
-                                          Text(
-                                            'Set ${scan['detected_set'] ?? 'A'}  |  Score: ${scan['score'] ?? 0}  |  Min Confidence: ${scan['confidence_score'] ?? '-'}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
-                                          ),
-                                        ],
-                                        if (flags.isNotEmpty)
-                                          Text(
-                                            'Flags: $flags',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: isRed
-                                                  ? c.danger
-                                                  : c.warning,
-                                            ),
-                                          ),
-                                      ],
+                                    Builder(
+                                      builder: (_) {
+                                        final respMap = scan['responses_json']
+                                                as Map<String, dynamic>? ??
+                                            const {};
+                                        var rCount = 0;
+                                        var wCount = 0;
+                                        var bCount = 0;
+                                        for (final v in respMap.values) {
+                                          if (v is! Map) continue;
+                                          final st = (v['status'] ??
+                                                  v['result'] ??
+                                                  'blank')
+                                              .toString();
+                                          if (st == 'unkeyed') continue;
+                                          if (st == 'right') {
+                                            rCount++;
+                                          } else if (st == 'wrong') {
+                                            wCount++;
+                                          } else if (st == 'blank') {
+                                            bCount++;
+                                          }
+                                        }
+                                        final breakdownText = respMap.isEmpty
+                                            ? ''
+                                            : '  |  Right: $rCount • Wrong: $wCount • Blank: $bCount';
+                                        final setLabel =
+                                            scan['detected_set']?.toString() ??
+                                                'Not marked';
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            if (isRed) ...[
+                                              Text(
+                                                'STUDENT NOT FOUND (Scores Calculated)',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(color: c.danger),
+                                              ),
+                                              Text(
+                                                'Detected PIN: ${scan['detected_pin'] ?? 'UNREADABLE'}  |  Set: $setLabel  |  Score: ${scan['score'] ?? 0}$breakdownText',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall,
+                                              ),
+                                            ] else ...[
+                                              Text(
+                                                '${stu?['profiles']?['full_name'] ?? 'Matched Student'} (${stu?['pin_number'] ?? scan['detected_pin'] ?? '-'})',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium,
+                                              ),
+                                              Text(
+                                                'Set: $setLabel  |  Score: ${scan['score'] ?? 0}$breakdownText  |  Min Confidence: ${scan['confidence_score'] ?? '-'}',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall,
+                                              ),
+                                            ],
+                                            if (flags.isNotEmpty)
+                                              Text(
+                                                'Flags: $flags',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: isRed
+                                                      ? c.danger
+                                                      : c.warning,
+                                                ),
+                                              ),
+                                          ],
+                                        );
+                                      },
                                     ),
                                     Wrap(
                                       spacing: CatalystSpacing.s8,

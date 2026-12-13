@@ -72,22 +72,20 @@ class StudentShell extends ConsumerWidget {
         group: 'Exams & AI Prep',
         accentColor: ShadcnColors.cyan,
       ),
-      if (boot?.quizzesEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Quizzes',
-          icon: Iconsax.flash_1_copy,
-          route: '/student/quizzes',
-          group: 'Exams & AI Prep',
-          accentColor: ShadcnColors.orange,
-        ),
-      if (boot?.aiEnabled ?? true)
-        CatalystNavDestination(
-          label: l10n.aiPrepNav,
-          icon: Iconsax.magic_star_copy,
-          route: '/student/ai-prep',
-          group: 'Exams & AI Prep',
-          accentColor: ShadcnColors.violet,
-        ),
+      const CatalystNavDestination(
+        label: 'Quizzes',
+        icon: Iconsax.flash_1_copy,
+        route: '/student/quizzes',
+        group: 'Exams & AI Prep',
+        accentColor: ShadcnColors.orange,
+      ),
+      CatalystNavDestination(
+        label: l10n.aiPrepNav,
+        icon: Iconsax.magic_star_copy,
+        route: '/student/ai-prep',
+        group: 'Exams & AI Prep',
+        accentColor: ShadcnColors.violet,
+      ),
       const CatalystNavDestination(
         label: 'Assignments',
         icon: Iconsax.task_square_copy,
@@ -123,45 +121,41 @@ class StudentShell extends ConsumerWidget {
         group: 'LMS & Academics',
         accentColor: ShadcnColors.rose,
       ),
-      if (boot?.hostelEnabled ?? true) ...[
-        const CatalystNavDestination(
-          label: 'Hostel & Mess Menu',
-          icon: Iconsax.house_2_copy,
-          route: '/student/hostel',
-          group: 'Hostel, Bus & Campus',
-          accentColor: ShadcnColors.amber,
-        ),
-        const CatalystNavDestination(
-          label: 'Hostel Gate Pass',
-          icon: Iconsax.scan_copy,
-          route: '/student/gate-pass',
-          group: 'Hostel, Bus & Campus',
-          accentColor: ShadcnColors.orange,
-        ),
-        const CatalystNavDestination(
-          label: 'Hostel Feedback',
-          icon: Iconsax.star_1_copy,
-          route: '/student/hostel-feedback',
-          group: 'Hostel, Bus & Campus',
-          accentColor: ShadcnColors.rose,
-        ),
-      ],
-      if (boot?.transportEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Live Bus Tracking',
-          icon: Iconsax.bus_copy,
-          route: '/student/transport',
-          group: 'Hostel, Bus & Campus',
-          accentColor: ShadcnColors.cyan,
-        ),
-      if (boot?.libraryEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Library & Borrowed',
-          icon: Iconsax.archive_book_copy,
-          route: '/student/library',
-          group: 'Hostel, Bus & Campus',
-          accentColor: ShadcnColors.indigo,
-        ),
+      const CatalystNavDestination(
+        label: 'Hostel & Mess Menu',
+        icon: Iconsax.house_2_copy,
+        route: '/student/hostel',
+        group: 'Hostel, Bus & Campus',
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel Gate Pass',
+        icon: Iconsax.scan_copy,
+        route: '/student/gate-pass',
+        group: 'Hostel, Bus & Campus',
+        accentColor: ShadcnColors.orange,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel Feedback',
+        icon: Iconsax.star_1_copy,
+        route: '/student/hostel-feedback',
+        group: 'Hostel, Bus & Campus',
+        accentColor: ShadcnColors.rose,
+      ),
+      const CatalystNavDestination(
+        label: 'Live Bus Tracking',
+        icon: Iconsax.bus_copy,
+        route: '/student/transport',
+        group: 'Hostel, Bus & Campus',
+        accentColor: ShadcnColors.cyan,
+      ),
+      const CatalystNavDestination(
+        label: 'Library & Borrowed',
+        icon: Iconsax.archive_book_copy,
+        route: '/student/library',
+        group: 'Hostel, Bus & Campus',
+        accentColor: ShadcnColors.indigo,
+      ),
       const CatalystNavDestination(
         label: 'Clubs & Events',
         icon: Iconsax.cup_copy,
@@ -169,14 +163,13 @@ class StudentShell extends ConsumerWidget {
         group: 'Hostel, Bus & Campus',
         accentColor: ShadcnColors.violet,
       ),
-      if (boot?.placementsEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Placement Drives',
-          icon: Iconsax.briefcase_copy,
-          route: '/student/campus-life',
-          group: 'Hostel, Bus & Campus',
-          accentColor: ShadcnColors.emerald,
-        ),
+      const CatalystNavDestination(
+        label: 'Placement Drives',
+        icon: Iconsax.briefcase_copy,
+        route: '/student/campus-life',
+        group: 'Hostel, Bus & Campus',
+        accentColor: ShadcnColors.emerald,
+      ),
       const CatalystNavDestination(
         label: 'Scholarships',
         icon: Iconsax.medal_star_copy,
@@ -184,22 +177,20 @@ class StudentShell extends ConsumerWidget {
         group: 'Hostel, Bus & Campus',
         accentColor: ShadcnColors.emerald,
       ),
-      if (boot?.feesEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Fees & Online Pay',
-          icon: Iconsax.wallet_money_copy,
-          route: '/student/operations',
-          group: 'Fees, Certs & Services',
-          accentColor: ShadcnColors.teal,
-        ),
-      if (boot?.certificatesEnabled ?? true)
-        const CatalystNavDestination(
-          label: 'Certificates',
-          icon: Iconsax.shield_tick_copy,
-          route: '/student/certificates',
-          group: 'Fees, Certs & Services',
-          accentColor: ShadcnColors.amber,
-        ),
+      const CatalystNavDestination(
+        label: 'Fees & Online Pay',
+        icon: Iconsax.wallet_money_copy,
+        route: '/student/operations',
+        group: 'Fees, Certs & Services',
+        accentColor: ShadcnColors.teal,
+      ),
+      const CatalystNavDestination(
+        label: 'Certificates',
+        icon: Iconsax.shield_tick_copy,
+        route: '/student/certificates',
+        group: 'Fees, Certs & Services',
+        accentColor: ShadcnColors.amber,
+      ),
       const CatalystNavDestination(
         label: 'Document Requests',
         icon: Iconsax.note_2_copy,
