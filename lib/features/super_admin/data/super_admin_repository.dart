@@ -102,7 +102,7 @@ class SuperAdminRepository {
     );
   }
 
-  /// Creates a college, its default settings, and provisions its primary College Admin.
+  /// Creates a college, its default settings, grading/cert defaults, and primary College Admin atomically via Edge Function.
   Future<void> createCollegeWithAdmin({
     required String name,
     required String code,
@@ -115,12 +115,12 @@ class SuperAdminRepository {
     required String adminEmail,
     required String adminTempPassword,
   }) async {
-    final normalizedCode = code.trim().toLowerCase();
-    final inserted = await _client
-        .from('colleges')
-        .insert({
+    try {
+      final res = await _client.functions.invoke(
+        'create-college',
+        body: {
           'name': name.trim(),
-          'code': normalizedCode,
+          'code': code.trim().toLowerCase(),
           'address': address?.trim().isEmpty == true ? null : address?.trim(),
           'contact_email':
               contactEmail?.trim().isEmpty == true ? null : contactEmail?.trim(),
@@ -128,31 +128,35 @@ class SuperAdminRepository {
               contactPhone?.trim().isEmpty == true ? null : contactPhone?.trim(),
           'pin_length': pinLength,
           'attendance_threshold_pct': attendanceThresholdPct,
-        })
-        .select('id')
-        .single();
-
-    final collegeId = inserted['id'] as String;
-
-    await _client.from('college_settings').insert({
-      'college_id': collegeId,
-      'status': 'active',
-      'plan': 'trial',
-    });
-
-    try {
-      await provisionCollegeAdmin(
-        collegeId: collegeId,
-        fullName: adminName,
-        email: adminEmail,
-        temporaryPassword: adminTempPassword,
-        isPrimary: true,
+          'admin_name': adminName.trim(),
+          'admin_email': adminEmail.trim().toLowerCase(),
+          'admin_temp_password': adminTempPassword,
+        },
       );
-    } catch (e) {
-      // Roll back college creation if admin provisioning fails
-      await _client.from('colleges').delete().eq('id', collegeId);
-      rethrow;
+      final data = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : {};
+      if (res.status >= 400 || data['error'] != null) {
+        throw AppFailure(data['error']?.toString() ?? 'Create college failed');
+      }
+    } on FunctionException catch (e) {
+      final details = e.details;
+      throw AppFailure(
+        details is Map && details['error'] != null
+            ? details['error'].toString()
+            : 'Failed to create college',
+      );
     }
+  }
+
+  Future<List<Map<String, dynamic>>> searchUsersAcrossPlatform(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return [];
+    final rows = await _client
+        .from('profiles')
+        .select('id, role, full_name, email, status, college_id, colleges(name, code)')
+        .or('full_name.ilike.%$q%,email.ilike.%$q%')
+        .isFilter('deleted_at', null)
+        .limit(40);
+    return rows.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> updateCollege({
@@ -325,5 +329,59 @@ class SuperAdminRepository {
     }
     final rows = await query.order('created_at', ascending: false).limit(limit);
     return rows.map(AuditLogModel.fromJson).toList();
+  }
+
+  Future<int> broadcastAnnouncement({
+    required String title,
+    required String body,
+    String? collegeId,
+  }) async {
+    final res = await _client.rpc('broadcast_platform_announcement', params: {
+      'p_title': title.trim(),
+      'p_body': body.trim(),
+      'p_college_id': collegeId,
+    });
+    return (res is Map && res['recipients'] is int) ? res['recipients'] as int : 0;
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDomainEvents({String? status}) async {
+    var query = _client.from('domain_events').select();
+    if (status != null && status.isNotEmpty) {
+      query = query.eq('status', status);
+    }
+    final rows = await query.order('created_at', ascending: false).limit(100);
+    return rows.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> retryDomainEvent(String eventId) async {
+    await _client.rpc('retry_domain_event', params: {'p_event_id': eventId});
+  }
+
+  Future<Map<String, dynamic>> runOutboxWorkerNow() async {
+    final res = await _client.functions.invoke('process-events', body: {'limit': 50});
+    if (res.status >= 400) {
+      throw const AppFailure('Outbox worker invocation failed');
+    }
+    return res.data is Map ? Map<String, dynamic>.from(res.data as Map) : <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> fetchGlobalOmrTemplates() async {
+    final rows = await _client
+        .from('omr_templates')
+        .select()
+        .eq('is_global', true)
+        .order('question_count');
+    return rows.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> updateCollegePlanDates({
+    required String collegeId,
+    DateTime? trialEndsAt,
+    DateTime? subscriptionEndsAt,
+  }) async {
+    await _client.from('college_settings').update({
+      'trial_ends_at': ?trialEndsAt?.toUtc().toIso8601String(),
+      'subscription_ends_at': ?subscriptionEndsAt?.toUtc().toIso8601String(),
+    }).eq('college_id', collegeId);
   }
 }

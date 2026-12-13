@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
     if (profile?.college_id) {
       const { data: cs } = await adminClient
         .from("college_settings")
-        .select("status, plan, omr_enabled, ai_enabled, quizzes_enabled, fees_enabled, certificates_enabled, maintenance_enabled, maintenance_message, maintenance_ends_at")
+        .select("status, plan, omr_enabled, ai_enabled, quizzes_enabled, fees_enabled, certificates_enabled, admissions_enabled, hostel_enabled, transport_enabled, library_enabled, placements_enabled, maintenance_enabled, maintenance_message, maintenance_ends_at")
         .eq("college_id", profile.college_id)
         .maybeSingle();
       collegeSettings = cs;

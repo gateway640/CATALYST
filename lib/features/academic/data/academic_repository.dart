@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/error/app_failure.dart';
 import '../domain/academic_models.dart';
 
 final academicRepositoryProvider = Provider<AcademicRepository>((ref) {
@@ -11,7 +15,43 @@ class AcademicRepository {
 
   AcademicRepository(this._client);
 
-  // --- Academic Years ---
+  // --- College Profile & Setup Wizard ---
+  Future<Map<String, dynamic>> fetchCollegeProfile(String collegeId) async {
+    final res = await _client
+        .from('colleges')
+        .select('*, college_settings(*)')
+        .eq('id', collegeId)
+        .single();
+    return Map<String, dynamic>.from(res);
+  }
+
+  Future<void> updateCollegeProfile({
+    required String collegeId,
+    required String name,
+    String? address,
+    String? contactEmail,
+    String? contactPhone,
+    required double attendanceThresholdPct,
+    required int attendanceEditWindowHours,
+    int? setupStep,
+    bool markSetupComplete = false,
+  }) async {
+    await _client.from('colleges').update({
+      'name': name.trim(),
+      'address': address?.trim().isEmpty == true ? null : address?.trim(),
+      'contact_email':
+          contactEmail?.trim().isEmpty == true ? null : contactEmail?.trim(),
+      'contact_phone':
+          contactPhone?.trim().isEmpty == true ? null : contactPhone?.trim(),
+      'attendance_threshold_pct': attendanceThresholdPct,
+      'attendance_edit_window_hours': attendanceEditWindowHours,
+      'setup_step': ?setupStep,
+      if (markSetupComplete)
+        'setup_completed_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', collegeId);
+  }
+
+  // --- Academic Years & Terms ---
   Future<List<AcademicYear>> fetchAcademicYears(String collegeId) async {
     final res = await _client
         .from('academic_years')
@@ -32,7 +72,7 @@ class AcademicRepository {
         .from('academic_years')
         .insert({
           'college_id': collegeId,
-          'name': name,
+          'name': name.trim(),
           'start_date': startDate.toIso8601String().split('T').first,
           'end_date': endDate.toIso8601String().split('T').first,
           'is_current': isCurrent,
@@ -42,7 +82,41 @@ class AcademicRepository {
     return AcademicYear.fromJson(res);
   }
 
-  // --- Departments ---
+  Future<List<Term>> fetchTerms(String collegeId) async {
+    final res = await _client
+        .from('terms')
+        .select()
+        .eq('college_id', collegeId)
+        .order('term_number');
+    return res.map((e) => Term.fromJson(e)).toList();
+  }
+
+  Future<Term> createTerm({
+    required String collegeId,
+    required String academicYearId,
+    required String name,
+    required int termNumber,
+    required DateTime startDate,
+    required DateTime endDate,
+    bool isCurrent = true,
+  }) async {
+    final res = await _client
+        .from('terms')
+        .insert({
+          'college_id': collegeId,
+          'academic_year_id': academicYearId,
+          'name': name.trim(),
+          'term_number': termNumber,
+          'start_date': startDate.toIso8601String().split('T').first,
+          'end_date': endDate.toIso8601String().split('T').first,
+          'is_current': isCurrent,
+        })
+        .select()
+        .single();
+    return Term.fromJson(res);
+  }
+
+  // --- Departments & Programs ---
   Future<List<Department>> fetchDepartments(String collegeId) async {
     final res = await _client
         .from('departments')
@@ -61,15 +135,14 @@ class AcademicRepository {
         .from('departments')
         .insert({
           'college_id': collegeId,
-          'name': name,
-          'code': code.toUpperCase(),
+          'name': name.trim(),
+          'code': code.trim().toUpperCase(),
         })
         .select()
         .single();
     return Department.fromJson(res);
   }
 
-  // --- Programs ---
   Future<List<Program>> fetchPrograms(String collegeId) async {
     final res = await _client
         .from('programs')
@@ -92,8 +165,8 @@ class AcademicRepository {
         .insert({
           'college_id': collegeId,
           'department_id': departmentId,
-          'name': name,
-          'code': code.toUpperCase(),
+          'name': name.trim(),
+          'code': code.trim().toUpperCase(),
           'duration_years': durationYears,
           'total_semesters': totalSemesters,
         })
@@ -102,7 +175,7 @@ class AcademicRepository {
     return Program.fromJson(res);
   }
 
-  // --- Classes & Sections ---
+  // --- Classes, Sections & Rooms ---
   Future<List<AcademicClass>> fetchClasses(String collegeId) async {
     final res = await _client
         .from('classes')
@@ -125,7 +198,7 @@ class AcademicRepository {
           'college_id': collegeId,
           'program_id': programId,
           'academic_year_id': academicYearId,
-          'name': name,
+          'name': name.trim(),
           'year_number': yearNumber,
         })
         .select()
@@ -153,7 +226,7 @@ class AcademicRepository {
         .insert({
           'college_id': collegeId,
           'class_id': classId,
-          'name': name,
+          'name': name.trim(),
           'capacity': capacity,
         })
         .select()
@@ -161,7 +234,30 @@ class AcademicRepository {
     return Section.fromJson(res);
   }
 
-  // --- Subjects ---
+  Future<List<Map<String, dynamic>>> fetchRooms(String collegeId) async {
+    final res = await _client
+        .from('rooms')
+        .select()
+        .eq('college_id', collegeId)
+        .order('name');
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> createRoom({
+    required String collegeId,
+    required String name,
+    String? building,
+    int capacity = 60,
+  }) async {
+    await _client.from('rooms').insert({
+      'college_id': collegeId,
+      'name': name.trim(),
+      'building': building?.trim().isEmpty == true ? null : building?.trim(),
+      'capacity': capacity,
+    });
+  }
+
+  // --- Subjects & Syllabus Units ---
   Future<List<Subject>> fetchSubjects(String collegeId) async {
     final res = await _client
         .from('subjects')
@@ -185,8 +281,8 @@ class AcademicRepository {
         .insert({
           'college_id': collegeId,
           'department_id': departmentId,
-          'name': name,
-          'code': code.toUpperCase(),
+          'name': name.trim(),
+          'code': code.trim().toUpperCase(),
           'type': type,
           'credits': credits,
           'syllabus_summary': syllabusSummary,
@@ -196,17 +292,123 @@ class AcademicRepository {
     return Subject.fromJson(res);
   }
 
-  // --- Faculty ---
+  Future<List<Map<String, dynamic>>> fetchSyllabusUnits(String subjectId) async {
+    final res = await _client
+        .from('syllabus_units')
+        .select()
+        .eq('subject_id', subjectId)
+        .order('unit_number');
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> createSyllabusUnit({
+    required String collegeId,
+    required String subjectId,
+    required int unitNumber,
+    required String title,
+    required List<String> topics,
+    int hours = 8,
+  }) async {
+    await _client.from('syllabus_units').upsert({
+      'college_id': collegeId,
+      'subject_id': subjectId,
+      'unit_number': unitNumber,
+      'title': title.trim(),
+      'topics_json': topics,
+      'hours': hours,
+    }, onConflict: 'subject_id,unit_number');
+  }
+
+  // --- Teaching Assignments ---
+  Future<List<Map<String, dynamic>>> fetchTeachingAssignments(String collegeId) async {
+    final res = await _client
+        .from('teaching_assignments')
+        .select('id, faculty_id, subject_id, section_id, term_id, faculty(employee_id, profiles(full_name)), subjects(name, code), sections(name, classes(name)), terms(name)')
+        .eq('college_id', collegeId)
+        .order('created_at', ascending: false);
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> createTeachingAssignment({
+    required String collegeId,
+    required String facultyId,
+    required String subjectId,
+    required String sectionId,
+    required String termId,
+  }) async {
+    await _client.from('teaching_assignments').upsert({
+      'college_id': collegeId,
+      'faculty_id': facultyId,
+      'subject_id': subjectId,
+      'section_id': sectionId,
+      'term_id': termId,
+    }, onConflict: 'subject_id,section_id,term_id');
+  }
+
+  // --- Holidays & Calendar ---
+  Future<List<Map<String, dynamic>>> fetchHolidays(String collegeId) async {
+    final res = await _client
+        .from('holidays')
+        .select()
+        .eq('college_id', collegeId)
+        .order('holiday_date');
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> createHoliday({
+    required String collegeId,
+    required DateTime date,
+    required String title,
+    String type = 'college',
+  }) async {
+    await _client.from('holidays').upsert({
+      'college_id': collegeId,
+      'holiday_date': date.toIso8601String().split('T').first,
+      'title': title.trim(),
+      'holiday_type': type,
+    }, onConflict: 'college_id,holiday_date');
+  }
+
+  // --- Faculty & Permissions ---
   Future<List<FacultyMember>> fetchFaculty(String collegeId) async {
     final res = await _client
         .from('faculty')
-        .select('*, profiles(full_name, email, phone), departments(name, code)')
+        .select('*, profiles(full_name, email, phone), departments!faculty_department_id_fkey(name, code)')
         .eq('college_id', collegeId)
         .order('employee_id');
     return res.map((e) => FacultyMember.fromJson(e)).toList();
   }
 
-  // --- Students ---
+  Future<Map<String, dynamic>> fetchFacultyPermissions(String facultyId) async {
+    final res = await _client
+        .from('faculty_permissions')
+        .select()
+        .eq('faculty_id', facultyId)
+        .maybeSingle();
+    return res == null ? {} : Map<String, dynamic>.from(res);
+  }
+
+  Future<void> updateFacultyPermissions({
+    required String collegeId,
+    required String facultyId,
+    required bool canManageTimetables,
+    required bool canManageAttendanceExceptions,
+    required bool canManageExams,
+    required bool canPublishResults,
+    required bool canApproveLeave,
+  }) async {
+    await _client.from('faculty_permissions').upsert({
+      'faculty_id': facultyId,
+      'college_id': collegeId,
+      'can_manage_timetables': canManageTimetables,
+      'can_manage_attendance_exceptions': canManageAttendanceExceptions,
+      'can_manage_exams': canManageExams,
+      'can_publish_results': canPublishResults,
+      'can_approve_leave': canApproveLeave,
+    }, onConflict: 'faculty_id');
+  }
+
+  // --- Students & Lifecycle ---
   Future<List<StudentRecord>> fetchStudents(String collegeId) async {
     final res = await _client
         .from('students')
@@ -216,26 +418,381 @@ class AcademicRepository {
     return res.map((e) => StudentRecord.fromJson(e)).toList();
   }
 
-  // --- Bulk Import Edge Function ---
-  Future<BulkImportResult> bulkImportUsers({
+  Future<StudentRecord?> fetchCurrentStudentRecord() async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return null;
+    final res = await _client
+        .from('students')
+        .select('*, profiles(full_name, email, phone)')
+        .eq('profile_id', uid)
+        .maybeSingle();
+    return res == null ? null : StudentRecord.fromJson(res);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchStudentEnrollments(String studentId) async {
+    final res = await _client
+        .from('class_enrollments')
+        .select('*, sections(name, classes(name)), academic_years(name)')
+        .eq('student_id', studentId)
+        .order('enrolled_at', ascending: false);
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> provisionSingleUser({
+    required String role,
     required String collegeId,
-    required String targetType, // 'students' | 'faculty'
+    required String fullName,
+    required String temporaryPassword,
+    String? email,
+    String? pin,
+    String? employeeId,
+    String? departmentId,
+    String? designation,
+    String? phone,
+    String? parentName,
+    String? parentPhone,
+    String? sectionId,
+    String? academicYearId,
+  }) async {
+    final res = await _client.functions.invoke(
+      'provision-user',
+      body: {
+        'role': role,
+        'college_id': collegeId,
+        'full_name': fullName.trim(),
+        'temporary_password': temporaryPassword,
+        'email': ?email?.trim().toLowerCase(),
+        'pin': ?pin?.trim().toUpperCase(),
+        'employee_id': ?employeeId?.trim().toUpperCase(),
+        'department_id': ?departmentId,
+        'designation': ?designation,
+        'phone': ?phone,
+        'parent_name': ?parentName,
+        'parent_phone': ?parentPhone,
+        'section_id': ?sectionId,
+        'academic_year_id': ?academicYearId,
+      },
+    );
+    final data = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : {};
+    if (res.status >= 400 || data['error'] != null) {
+      throw AppFailure(data['error']?.toString() ?? 'Provision user failed');
+    }
+  }
+
+  Future<void> resetUserPassword({
+    required String targetProfileId,
+    required String temporaryPassword,
+  }) async {
+    final res = await _client.functions.invoke(
+      'reset-user-password',
+      body: {
+        'target_user_id': targetProfileId,
+        'temporary_password': temporaryPassword,
+      },
+    );
+    if (res.status >= 400) {
+      throw const AppFailure('Failed to reset user password');
+    }
+  }
+
+  Future<void> transferStudent({
+    required String studentId,
+    required String targetSectionId,
+    String reason = 'Section transfer',
+  }) async {
+    await _client.rpc('transfer_student', params: {
+      'p_student_id': studentId,
+      'p_target_section_id': targetSectionId,
+      'p_reason': reason,
+    });
+  }
+
+  Future<Map<String, dynamic>> promoteClass({
+    required String sourceClassId,
+    required String targetSectionId,
+    bool dryRun = true,
+    List<String> holdBackIds = const [],
+  }) async {
+    final res = await _client.rpc('promote_class', params: {
+      'p_source_class_id': sourceClassId,
+      'p_target_section_id': targetSectionId,
+      'p_dry_run': dryRun,
+      'p_hold_back_ids': holdBackIds,
+    });
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  // --- Bulk Import Edge Function ---
+  Future<Map<String, dynamic>> bulkImportPreviewOrCommit({
+    required String collegeId,
+    required String targetType,
     required List<Map<String, dynamic>> rows,
+    bool dryRun = false,
+    String? sectionId,
+    String? academicYearId,
   }) async {
     final res = await _client.functions.invoke(
       'bulk-import-users',
       body: {
         'college_id': collegeId,
         'target_type': targetType,
+        'dry_run': dryRun,
+        'section_id': ?sectionId,
+        'academic_year_id': ?academicYearId,
         'rows': rows,
       },
     );
 
-    if (res.status != 200) {
-      final err = res.data is Map ? res.data['error'] : res.data.toString();
-      throw Exception(err ?? 'Bulk import failed');
+    final data = res.data is Map
+        ? Map<String, dynamic>.from(res.data as Map)
+        : <String, dynamic>{};
+    if (res.status >= 400 || data['error'] != null) {
+      throw AppFailure(data['error']?.toString() ?? 'Bulk import failed');
     }
+    return data;
+  }
 
-    return BulkImportResult.fromJson(res.data as Map<String, dynamic>);
+  Future<BulkImportResult> bulkImportUsers({
+    required String collegeId,
+    required String targetType,
+    required List<Map<String, dynamic>> rows,
+  }) async {
+    final data = await bulkImportPreviewOrCommit(
+      collegeId: collegeId,
+      targetType: targetType,
+      rows: rows,
+    );
+    return BulkImportResult.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> exportCollegeData(String collegeId) async {
+    final res = await _client.functions.invoke(
+      'export-college-data',
+      body: {'college_id': collegeId},
+    );
+    if (res.status >= 400) {
+      throw const AppFailure('Export failed');
+    }
+    return Map<String, dynamic>.from(res.data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchCollegeAuditLogs(String collegeId) async {
+    final res = await _client
+        .from('audit_logs')
+        .select('id, actor_role, action, entity, entity_id, created_at, after_json')
+        .eq('college_id', collegeId)
+        .order('created_at', ascending: false)
+        .limit(100);
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  // --- Academic Structure Updates, HOD, Class Teacher, Curriculum & Calendar ---
+  Future<void> setCurrentAcademicYear(String collegeId, String yearId) async {
+    await _client.from('academic_years').update({'is_current': false}).eq('college_id', collegeId);
+    await _client.from('academic_years').update({'is_current': true}).eq('id', yearId);
+  }
+
+  Future<void> setCurrentTerm(String collegeId, String termId) async {
+    await _client.from('terms').update({'is_current': false}).eq('college_id', collegeId);
+    await _client.from('terms').update({'is_current': true}).eq('id', termId);
+  }
+
+  Future<void> updateDepartmentHod({
+    required String departmentId,
+    String? hodFacultyId,
+  }) async {
+    await _client
+        .from('departments')
+        .update({'hod_faculty_id': hodFacultyId})
+        .eq('id', departmentId);
+  }
+
+  Future<void> updateSectionClassTeacher({
+    required String sectionId,
+    String? classTeacherFacultyId,
+  }) async {
+    await _client
+        .from('sections')
+        .update({'class_teacher_faculty_id': classTeacherFacultyId})
+        .eq('id', sectionId);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchProgramSubjects(String collegeId) async {
+    final res = await _client
+        .from('program_subjects')
+        .select('*, programs(name, code), subjects(name, code)')
+        .eq('college_id', collegeId)
+        .order('study_year');
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> createProgramSubject({
+    required String collegeId,
+    required String programId,
+    required String subjectId,
+    required int studyYear,
+    required int termNumber,
+    bool isElective = false,
+  }) async {
+    await _client.from('program_subjects').upsert({
+      'college_id': collegeId,
+      'program_id': programId,
+      'subject_id': subjectId,
+      'study_year': studyYear,
+      'term_number': termNumber,
+      'is_elective': isElective,
+    }, onConflict: 'program_id,study_year,term_number,subject_id');
+  }
+
+  Future<void> deleteProgramSubject(String id) async {
+    await _client.from('program_subjects').delete().eq('id', id);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchCalendarEvents(String collegeId) async {
+    final res = await _client
+        .from('academic_calendar_events')
+        .select('*, terms(name)')
+        .eq('college_id', collegeId)
+        .order('start_at');
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> createCalendarEvent({
+    required String collegeId,
+    String? termId,
+    required String title,
+    String? description,
+    required DateTime startAt,
+    required DateTime endAt,
+    String eventType = 'event',
+  }) async {
+    await _client.from('academic_calendar_events').insert({
+      'college_id': collegeId,
+      'term_id': ?termId,
+      'title': title.trim(),
+      'description': description?.trim(),
+      'start_at': startAt.toUtc().toIso8601String(),
+      'end_at': endAt.toUtc().toIso8601String(),
+      'event_type': eventType,
+      'created_by': _client.auth.currentUser?.id,
+    });
+  }
+
+  Future<void> deleteCalendarEvent(String id) async {
+    await _client.from('academic_calendar_events').delete().eq('id', id);
+  }
+
+  Future<void> updateStudentProfile({
+    required String studentId,
+    required String profileId,
+    required String fullName,
+    String? parentName,
+    String? parentPhone,
+    bool? isActive,
+  }) async {
+    await _client.from('profiles').update({
+      'full_name': fullName.trim(),
+      if (isActive != null) 'status': isActive ? 'active' : 'suspended',
+    }).eq('id', profileId);
+
+    await _client.from('students').update({
+      'parent_name': parentName?.trim(),
+      'parent_phone': parentPhone?.trim(),
+      'is_active': ?isActive,
+    }).eq('id', studentId);
+  }
+
+  Future<void> setFacultyActiveStatus({
+    required String facultyId,
+    required String profileId,
+    required bool isActive,
+  }) async {
+    await _client
+        .from('profiles')
+        .update({'status': isActive ? 'active' : 'suspended'}).eq('id', profileId);
+    await _client.from('faculty').update({'is_active': isActive}).eq('id', facultyId);
+  }
+
+  // --- Student Documents Storage ---
+  Future<List<Map<String, dynamic>>> fetchStudentDocuments(String studentId) async {
+    final res = await _client
+        .from('student_documents')
+        .select()
+        .eq('student_id', studentId)
+        .order('created_at', ascending: false);
+    return res.map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  Future<void> uploadStudentDocument({
+    required String collegeId,
+    required String studentId,
+    required String title,
+    required String documentType,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final path = '$collegeId/$studentId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    await _client.storage.from('student-documents').uploadBinary(path, bytes);
+    await _client.from('student_documents').insert({
+      'college_id': collegeId,
+      'student_id': studentId,
+      'title': title.trim(),
+      'document_type': documentType,
+      'storage_path': path,
+      'file_size_bytes': bytes.length,
+    });
+  }
+
+  Future<String> getStudentDocumentSignedUrl(String storagePath) async {
+    return _client.storage.from('student-documents').createSignedUrl(storagePath, 180);
+  }
+
+  Future<void> verifyStudentDocument(String docId, bool verified) async {
+    await _client.from('student_documents').update({
+      'verified': verified,
+      'verified_by': verified ? _client.auth.currentUser?.id : null,
+    }).eq('id', docId);
+  }
+
+  // --- College Branding & Logo Upload ---
+  Future<String> uploadCollegeLogo({
+    required String collegeId,
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    final path = '$collegeId/logo_${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    await _client.storage.from('college-logos').uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(upsert: true),
+        );
+    await _client.from('colleges').update({'logo_path': path}).eq('id', collegeId);
+    return _client.storage.from('college-logos').getPublicUrl(path);
+  }
+
+  String? getCollegeLogoPublicUrl(String? logoPath) {
+    if (logoPath == null || logoPath.isEmpty) return null;
+    return _client.storage.from('college-logos').getPublicUrl(logoPath);
+  }
+
+  Future<void> upsertGradingScheme({
+    required String collegeId,
+    String? id,
+    required String name,
+    required Map<String, dynamic> rulesJson,
+  }) async {
+    if (id != null) {
+      await _client
+          .from('grading_schemes')
+          .update({'name': name.trim(), 'rules_json': rulesJson})
+          .eq('id', id);
+    } else {
+      await _client.from('grading_schemes').insert({
+        'college_id': collegeId,
+        'name': name.trim(),
+        'rules_json': rulesJson,
+        'is_default': true,
+      });
+    }
   }
 }

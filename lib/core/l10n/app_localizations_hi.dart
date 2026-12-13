@@ -89,6 +89,27 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsNav => 'सेटिंग्स';
 
   @override
+  String get overviewNav => 'सारांश';
+
+  @override
+  String get academicsNav => 'शैक्षणिक';
+
+  @override
+  String get todayNav => 'आज';
+
+  @override
+  String get attendanceNav => 'उपस्थिति';
+
+  @override
+  String get examsNav => 'परीक्षाएं';
+
+  @override
+  String get homeNav => 'होम';
+
+  @override
+  String get aiPrepNav => 'AI तैयारी';
+
+  @override
   String get signOutAction => 'साइन आउट';
 
   @override

@@ -5,7 +5,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/ui/catalyst_ui.dart';
-import '../../../core/ui/theme_controller.dart';
 import 'auth_controller.dart';
 
 enum _LoginMode { staff, studentPin }
@@ -170,8 +169,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final c = context.colors;
     final l10n = AppLocalizations.of(context);
     final boot = ref.watch(bootControllerProvider).value;
-    final brightness = Theme.of(context).brightness;
-    final isDark = brightness == Brightness.dark;
 
     return Scaffold(
       body: SafeArea(
@@ -217,15 +214,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ],
                       ),
-                      IconButton(
-                        tooltip: isDark ? 'Light mode' : 'Dark mode',
-                        icon: Icon(
-                          isDark ? LucideIcons.sun : LucideIcons.moon,
-                          size: 18,
-                        ),
-                        onPressed: () => ref
-                            .read(themeModeProvider.notifier)
-                            .toggle(brightness),
+                      const CatalystBadge(
+                        label: 'Shadcn Light',
+                        tone: CatalystBadgeTone.accent,
                       ),
                     ],
                   ),

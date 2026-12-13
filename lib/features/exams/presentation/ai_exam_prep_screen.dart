@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../../core/ui/catalyst_tokens.dart';
-import '../../../core/ui/widgets/catalyst_badge.dart';
-import '../../../core/ui/widgets/catalyst_button.dart';
-import '../../../core/ui/widgets/catalyst_card.dart';
-import '../../../core/ui/widgets/catalyst_overlays.dart';
-import '../../../core/ui/widgets/catalyst_states.dart';
-import '../../../core/ui/widgets/catalyst_text_field.dart';
+
+import '../../../core/ui/catalyst_ui.dart';
 import '../../academic/presentation/academic_providers.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../data/exam_repository.dart';
 import '../domain/exam_models.dart';
 
@@ -21,9 +17,10 @@ class AiExamPrepScreen extends ConsumerStatefulWidget {
 
 class _AiExamPrepScreenState extends ConsumerState<AiExamPrepScreen> {
   String? _selectedSubjectId;
-  final _promptCtrl = TextEditingController();
-  bool _isLoading = false;
-  String? _currentMarkdown;
+  String _mode = 'explain';
+  final _promptController = TextEditingController();
+  bool _generating = false;
+  String? _latestResponse;
   int? _remainingToday;
   List<AiStudySession> _history = [];
 
@@ -35,173 +32,229 @@ class _AiExamPrepScreenState extends ConsumerState<AiExamPrepScreen> {
 
   @override
   void dispose() {
-    _promptCtrl.dispose();
+    _promptController.dispose();
     super.dispose();
   }
 
   Future<void> _loadHistory() async {
     try {
-      final list = await ref.read(examRepositoryProvider).fetchStudentAiSessions();
-      setState(() => _history = list);
+      final list =
+          await ref.read(examRepositoryProvider).fetchStudentAiSessions();
+      if (mounted) setState(() => _history = list);
     } catch (_) {}
   }
 
   Future<void> _askAi() async {
-    if (_selectedSubjectId == null || _promptCtrl.text.trim().isEmpty) return;
+    if (_selectedSubjectId == null || _promptController.text.trim().isEmpty) {
+      return;
+    }
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _generating = true;
+      _latestResponse = null;
+    });
+
     try {
-      final res = await ref.read(examRepositoryProvider).promptAiPrep(
+      final data = await ref.read(examRepositoryProvider).promptAiPrep(
             subjectId: _selectedSubjectId!,
-            prompt: _promptCtrl.text.trim(),
+            prompt: _promptController.text.trim(),
+            mode: _mode,
           );
-
-      final session = res['session'] as Map<String, dynamic>;
-      final remaining = res['remaining_today'] as int?;
-
-      setState(() {
-        _currentMarkdown = session['response_markdown'] as String?;
-        _remainingToday = remaining;
-      });
-      _promptCtrl.clear();
-      _loadHistory();
+      if (mounted) {
+        setState(() {
+          _latestResponse = data['response_markdown']?.toString();
+          _remainingToday = (data['remaining_today'] as num?)?.toInt();
+        });
+        _promptController.clear();
+        _loadHistory();
+      }
     } catch (e) {
       if (mounted) {
-        CatalystToast.show(context, 'AI Tutor: $e', tone: CatalystToastTone.danger);
+        CatalystToast.show(context, 'AI Prep notice: $e',
+            tone: CatalystToastTone.danger);
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _generating = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final subjectsAsync = ref.watch(subjectsProvider);
+    final c = context.colors;
+    final boot = ref.watch(bootControllerProvider).value;
+    if (!(boot?.aiEnabled ?? true)) {
+      return const Padding(
+        padding: EdgeInsets.all(CatalystSpacing.s24),
+        child: CatalystEmptyState(
+          icon: LucideIcons.ban,
+          title: 'AI Exam Prep Disabled',
+          message:
+              'Your institution has turned off the AI Exam Preparation module on this plan.',
+        ),
+      );
+    }
+    final subjects = ref.watch(subjectsProvider).value ?? [];
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(CatalystSpacing.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            spacing: CatalystSpacing.s12,
+            runSpacing: CatalystSpacing.s8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'AI Exam Preparation',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
+                  Text('AI Exam Preparation',
+                      style: Theme.of(context).textTheme.headlineMedium),
                   const SizedBox(height: CatalystSpacing.s4),
                   Text(
-                    'Ask Claude AI for practice questions, explanations, or syllabus summaries.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                    'Syllabus-grounded explanations, practice quizzes, mock tests, and exam study plans.',
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
               ),
               if (_remainingToday != null)
                 CatalystBadge(
-                  label: 'Daily Attempts Remaining: $_remainingToday',
+                  label: '$_remainingToday prompts remaining today',
                   tone: CatalystBadgeTone.accent,
                 ),
             ],
           ),
-          const SizedBox(height: CatalystSpacing.s20),
-          Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _selectedSubjectId,
-                  decoration: const InputDecoration(
-                    labelText: 'Select Target Subject',
-                    border: OutlineInputBorder(),
+          const SizedBox(height: CatalystSpacing.s12),
+          CatalystCard(
+            padding: const EdgeInsets.all(CatalystSpacing.s12),
+            child: Row(
+              children: [
+                Icon(LucideIcons.info, size: 18, color: c.warning),
+                const SizedBox(width: CatalystSpacing.s8),
+                Expanded(
+                  child: Text(
+                    'Academic help only. Grounded in your uploaded syllabus units where available. AI can make mistakes — verify critical facts with your course textbook & faculty.',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  items: (subjectsAsync.value ?? [])
-                      .map((s) => DropdownMenuItem(
-                          value: s.id, child: Text('${s.code} - ${s.name}')))
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: CatalystSpacing.s16),
+          CatalystCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedSubjectId,
+                  decoration:
+                      const InputDecoration(labelText: 'Select Subject'),
+                  items: subjects
+                      .map((sub) => DropdownMenuItem(
+                            value: sub.id,
+                            child: Text('${sub.code} — ${sub.name}'),
+                          ))
                       .toList(),
                   onChanged: (val) => setState(() => _selectedSubjectId = val),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: CatalystSpacing.s12),
-          Row(
-            children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: _promptCtrl,
-                  label: 'What would you like to revise?',
-                  hint: 'e.g. Generate 5 multiple-choice questions on Database Normalization with answers',
+                const SizedBox(height: CatalystSpacing.s12),
+                Wrap(
+                  spacing: CatalystSpacing.s8,
+                  runSpacing: CatalystSpacing.s8,
+                  children: [
+                    for (final entry in const {
+                      'explain': 'Explain Topic',
+                      'practice': 'Practice Questions',
+                      'mock_test': 'Mock Test',
+                      'study_plan': 'Study Plan',
+                      'summarize': 'Summarize Unit',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: _mode == entry.key,
+                        onSelected: (_) => setState(() => _mode = entry.key),
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: CatalystSpacing.s12),
-              CatalystButton(
-                label: 'Generate',
-                icon: LucideIcons.sparkles,
-                isLoading: _isLoading,
-                onPressed: _askAi,
-              ),
-            ],
+                const SizedBox(height: CatalystSpacing.s12),
+                CatalystTextField(
+                  controller: _promptController,
+                  label: 'Topic or Study Goal',
+                  hint:
+                      'e.g. Explain AVL Tree rotations with balance factor examples...',
+                  maxLines: 3,
+                ),
+                const SizedBox(height: CatalystSpacing.s12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: CatalystButton(
+                    label: 'Generate Study Aid',
+                    icon: LucideIcons.sparkles,
+                    isLoading: _generating,
+                    onPressed: _selectedSubjectId == null ? null : _askAi,
+                  ),
+                ),
+              ],
+            ),
           ),
+          if (_latestResponse != null) ...[
+            const SizedBox(height: CatalystSpacing.s20),
+            CatalystCard(
+              child: SelectableText(
+                _latestResponse!,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+          ],
           const SizedBox(height: CatalystSpacing.s24),
-          Expanded(
-            child: _currentMarkdown != null
-                ? CatalystCard(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'AI Response',
-                                style: Theme.of(context).textTheme.titleMedium,
+          Text('Recent Study Sessions',
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: CatalystSpacing.s12),
+          if (_history.isEmpty)
+            const CatalystEmptyState(
+              icon: LucideIcons.bookOpenCheck,
+              title: 'No study sessions yet',
+              message:
+                  'Select a subject and ask a topic question above to start.',
+            )
+          else
+            ..._history.map((s) => Padding(
+                  padding: const EdgeInsets.only(bottom: CatalystSpacing.s12),
+                  child: CatalystCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                s.prompt,
+                                style: Theme.of(context).textTheme.titleSmall,
                               ),
-                              CatalystButton(
-                                label: 'Clear',
-                                variant: CatalystButtonVariant.secondary,
-                                onPressed: () => setState(() => _currentMarkdown = null),
-                              ),
-                            ],
-                          ),
-                          const Divider(),
-                          SelectableText(_currentMarkdown!),
-                        ],
-                      ),
-                    ),
-                  )
-                : _history.isEmpty
-                    ? const CatalystEmptyState(
-                        icon: LucideIcons.bot,
-                        title: 'Ready for Exam Prep',
-                        message: 'Select a subject and prompt AI for practice questions or study guides.',
-                      )
-                    : ListView.separated(
-                        itemCount: _history.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: CatalystSpacing.s8),
-                        itemBuilder: (context, index) {
-                          final h = _history[index];
-                          return CatalystCard(
-                            child: ListTile(
-                              leading: const Icon(LucideIcons.messageSquare),
-                              title: Text(h.prompt),
-                              subtitle: Text(
-                                h.responseMarkdown,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: () => setState(() => _currentMarkdown = h.responseMarkdown),
                             ),
-                          );
-                        },
-                      ),
-          ),
+                            IconButton(
+                              tooltip: 'Delete session',
+                              icon: const Icon(LucideIcons.trash2, size: 16),
+                              onPressed: () async {
+                                await ref
+                                    .read(examRepositoryProvider)
+                                    .deleteStudentAiSession(s.id);
+                                if (mounted) {
+                                  setState(() => _history
+                                      .removeWhere((item) => item.id == s.id));
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                        const Divider(height: CatalystSpacing.s16),
+                        SelectableText(s.responseMarkdown),
+                      ],
+                    ),
+                  ),
+                )),
         ],
       ),
     );

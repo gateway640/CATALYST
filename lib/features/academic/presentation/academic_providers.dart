@@ -8,10 +8,22 @@ final collegeIdProvider = Provider<String?>((ref) {
   return boot?.collegeId;
 });
 
+final collegeProfileProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final collegeId = ref.watch(collegeIdProvider);
+  if (collegeId == null) return {};
+  return ref.read(academicRepositoryProvider).fetchCollegeProfile(collegeId);
+});
+
 final academicYearsProvider = FutureProvider<List<AcademicYear>>((ref) async {
   final collegeId = ref.watch(collegeIdProvider);
   if (collegeId == null) return [];
   return ref.read(academicRepositoryProvider).fetchAcademicYears(collegeId);
+});
+
+final termsProvider = FutureProvider<List<Term>>((ref) async {
+  final collegeId = ref.watch(collegeIdProvider);
+  if (collegeId == null) return [];
+  return ref.read(academicRepositoryProvider).fetchTerms(collegeId);
 });
 
 final departmentsProvider = FutureProvider<List<Department>>((ref) async {
@@ -38,10 +50,23 @@ final sectionsProvider = FutureProvider<List<Section>>((ref) async {
   return ref.read(academicRepositoryProvider).fetchSections(collegeId);
 });
 
+final roomsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final collegeId = ref.watch(collegeIdProvider);
+  if (collegeId == null) return [];
+  return ref.read(academicRepositoryProvider).fetchRooms(collegeId);
+});
+
 final subjectsProvider = FutureProvider<List<Subject>>((ref) async {
   final collegeId = ref.watch(collegeIdProvider);
   if (collegeId == null) return [];
   return ref.read(academicRepositoryProvider).fetchSubjects(collegeId);
+});
+
+final teachingAssignmentsProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final collegeId = ref.watch(collegeIdProvider);
+  if (collegeId == null) return [];
+  return ref.read(academicRepositoryProvider).fetchTeachingAssignments(collegeId);
 });
 
 final facultyListProvider = FutureProvider<List<FacultyMember>>((ref) async {

@@ -89,6 +89,27 @@ class AppLocalizationsTe extends AppLocalizations {
   String get settingsNav => 'సెట్టింగ్‌లు';
 
   @override
+  String get overviewNav => 'సారాంశం';
+
+  @override
+  String get academicsNav => 'విద్యా విభాగం';
+
+  @override
+  String get todayNav => 'ఈరోజు';
+
+  @override
+  String get attendanceNav => 'హాజరు';
+
+  @override
+  String get examsNav => 'పరీక్షలు';
+
+  @override
+  String get homeNav => 'హోమ్';
+
+  @override
+  String get aiPrepNav => 'AI సాధన';
+
+  @override
   String get signOutAction => 'సైన్ అవుట్';
 
   @override

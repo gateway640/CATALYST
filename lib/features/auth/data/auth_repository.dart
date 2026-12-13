@@ -51,7 +51,9 @@ class AuthRepository {
   Future<void> _invokeAuthLogin(Map<String, dynamic> payload) async {
     try {
       final res = await _client.functions.invoke('auth-login', body: payload);
-      final data = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : <String, dynamic>{};
+      final data = res.data is Map
+          ? Map<String, dynamic>.from(res.data as Map)
+          : <String, dynamic>{};
       if (res.status >= 400 || data['error'] != null) {
         throw AppFailure(
           data['error']?.toString() ?? 'Sign in failed',
@@ -80,19 +82,17 @@ class AuthRepository {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw const AppFailure('Not authenticated');
     await _client.auth.updateUser(UserAttributes(password: newPassword));
-    await _client
-        .from('profiles')
-        .update({'must_change_password': false, 'status': 'active'})
-        .eq('id', uid);
+    await _client.rpc('complete_forced_password_change');
+  }
+
+  Future<void> updateOwnPassword(String newPassword) async {
+    await _client.auth.updateUser(UserAttributes(password: newPassword));
   }
 
   Future<void> acceptConsent() async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw const AppFailure('Not authenticated');
-    await _client
-        .from('profiles')
-        .update({'consent_accepted_at': DateTime.now().toUtc().toIso8601String()})
-        .eq('id', uid);
+    await _client.rpc('accept_consent');
   }
 
   Future<void> signOut() async {

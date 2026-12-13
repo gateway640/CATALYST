@@ -1,0 +1,20 @@
+-- Catalyst Migration 0009: Revoke default PUBLIC and anon EXECUTE on SECURITY DEFINER RPCs
+REVOKE ALL ON FUNCTION public.complete_forced_password_change() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.accept_consent() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.update_own_contact_details(text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_maintenance(text, uuid, boolean, text, timestamptz) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.transfer_student(uuid, uuid, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.promote_class(uuid, uuid, boolean, uuid[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.save_attendance_batch(uuid, uuid, uuid, uuid, date, text, text, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.decide_leave(uuid, text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.submit_marks(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.validate_marks(uuid, text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.publish_exam(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.submit_quiz_attempt(uuid, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.reassign_omr_scan(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.accept_omr_scans(uuid, uuid[]) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.issue_certificate(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_role_dashboard_summary() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.verify_certificate_public(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.verify_certificate_public(text) TO authenticated, service_role;

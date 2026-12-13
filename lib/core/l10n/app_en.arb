@@ -26,6 +26,13 @@
   "maintenanceNav": "Maintenance",
   "auditNav": "Audit logs",
   "settingsNav": "Settings",
+  "overviewNav": "Overview",
+  "academicsNav": "Academics",
+  "todayNav": "Today",
+  "attendanceNav": "Attendance",
+  "examsNav": "Exams",
+  "homeNav": "Home",
+  "aiPrepNav": "AI Prep",
   "signOutAction": "Sign out",
   "retryAction": "Retry",
   "offlineBannerText": "You are offline. Changes will sync when reconnected."

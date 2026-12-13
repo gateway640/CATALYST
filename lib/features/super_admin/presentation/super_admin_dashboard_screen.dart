@@ -7,25 +7,133 @@ import '../../auth/presentation/auth_controller.dart';
 import '../domain/super_admin_models.dart';
 import 'super_admin_controller.dart';
 
-class SuperAdminDashboardScreen extends ConsumerWidget {
+class SuperAdminDashboardScreen extends ConsumerStatefulWidget {
   const SuperAdminDashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final metricsAsync = ref.watch(platformMetricsProvider);
-    final auditAsync = ref.watch(
-      _recentAuditsProvider,
+  ConsumerState<SuperAdminDashboardScreen> createState() =>
+      _SuperAdminDashboardScreenState();
+}
+
+class _SuperAdminDashboardScreenState
+    extends ConsumerState<SuperAdminDashboardScreen> {
+  bool _runningWorker = false;
+
+  Future<void> _openBroadcastDialog() async {
+    final titleCtrl = TextEditingController();
+    final bodyCtrl = TextEditingController();
+    final ok = await showCatalystDialog<bool>(
+      context: context,
+      title: 'Broadcast Announcement to College Admins',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CatalystTextField(label: 'Title', controller: titleCtrl),
+          const SizedBox(height: CatalystSpacing.s12),
+          CatalystTextField(
+            label: 'Message',
+            controller: bodyCtrl,
+            maxLines: 3,
+          ),
+        ],
+      ),
+      actions: [
+        CatalystButton(
+          label: 'Cancel',
+          variant: CatalystButtonVariant.ghost,
+          onPressed: () => Navigator.pop(context, false),
+        ),
+        CatalystButton(
+          label: 'Broadcast',
+          onPressed: () => Navigator.pop(context, true),
+        ),
+      ],
     );
+    if (ok == true && titleCtrl.text.trim().isNotEmpty) {
+      final recipients = await ref
+          .read(superAdminRepositoryProvider)
+          .broadcastAnnouncement(
+            title: titleCtrl.text,
+            body: bodyCtrl.text,
+          );
+      if (mounted) {
+        CatalystToast.show(
+          context,
+          'Broadcast sent to $recipients college admin(s).',
+          tone: CatalystToastTone.success,
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final metricsAsync = ref.watch(platformMetricsProvider);
+    final auditAsync = ref.watch(_recentAuditsProvider);
+    final eventsAsync = ref.watch(_domainEventsProvider);
     final boot = ref.watch(bootControllerProvider).value;
 
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(platformMetricsProvider);
         ref.invalidate(_recentAuditsProvider);
+        ref.invalidate(_domainEventsProvider);
       },
       child: ListView(
         padding: const EdgeInsets.all(CatalystSpacing.s24),
         children: [
+          Wrap(
+            spacing: CatalystSpacing.s12,
+            runSpacing: CatalystSpacing.s8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Platform Control Center',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              Wrap(
+                spacing: CatalystSpacing.s8,
+                children: [
+                  CatalystButton(
+                    label: 'Broadcast to Admins',
+                    variant: CatalystButtonVariant.secondary,
+                    icon: LucideIcons.megaphone,
+                    onPressed: _openBroadcastDialog,
+                  ),
+                  CatalystButton(
+                    label: 'Run Outbox Worker',
+                    icon: LucideIcons.play,
+                    isLoading: _runningWorker,
+                    onPressed: () async {
+                      setState(() => _runningWorker = true);
+                      try {
+                        final res = await ref
+                            .read(superAdminRepositoryProvider)
+                            .runOutboxWorkerNow();
+                        ref.invalidate(_domainEventsProvider);
+                        if (context.mounted) {
+                          CatalystToast.show(
+                            context,
+                            'Worker ran: processed ${res['processed'] ?? 0}, failed ${res['failed'] ?? 0}.',
+                            tone: CatalystToastTone.success,
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          CatalystToast.show(context, '$e',
+                              tone: CatalystToastTone.danger);
+                        }
+                      } finally {
+                        if (mounted) setState(() => _runningWorker = false);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: CatalystSpacing.s16),
           if (boot?.globalMaintenance == true) ...[
             CatalystCard(
               padding: const EdgeInsets.all(CatalystSpacing.s16),
@@ -165,11 +273,93 @@ class SuperAdminDashboardScreen extends ConsumerWidget {
               ),
             ),
           ),
+          const SizedBox(height: CatalystSpacing.s32),
+          Text(
+            'Domain Event Outbox & Dead-Letter Queue',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: CatalystSpacing.s12),
+          eventsAsync.when(
+            loading: () => const CatalystSkeletonLoader(height: 120),
+            error: (e, _) => CatalystErrorState(message: e.toString()),
+            data: (events) => events.isEmpty
+                ? const CatalystEmptyState(
+                    icon: LucideIcons.checkCheck,
+                    title: 'Outbox queue healthy',
+                    message: 'No pending or dead-lettered domain events.',
+                  )
+                : Column(
+                    children: events.take(15).map((ev) {
+                      final st = (ev['status'] ?? 'pending').toString();
+                      return Padding(
+                        padding:
+                            const EdgeInsets.only(bottom: CatalystSpacing.s8),
+                        child: CatalystCard(
+                          padding: const EdgeInsets.all(CatalystSpacing.s12),
+                          child: Wrap(
+                            spacing: CatalystSpacing.s12,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${ev['event_type']} (attempts: ${ev['attempts'] ?? 0})',
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall,
+                                  ),
+                                  if (ev['last_error'] != null)
+                                    Text(
+                                      ev['last_error'].toString(),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: context.colors.danger),
+                                    ),
+                                ],
+                              ),
+                              Wrap(
+                                spacing: CatalystSpacing.s8,
+                                children: [
+                                  CatalystBadge(
+                                    label: st.toUpperCase(),
+                                    tone: st == 'processed'
+                                        ? CatalystBadgeTone.success
+                                        : st == 'dead_letter'
+                                            ? CatalystBadgeTone.danger
+                                            : CatalystBadgeTone.warning,
+                                  ),
+                                  if (st == 'dead_letter' || st == 'retry')
+                                    CatalystButton(
+                                      label: 'Retry',
+                                      size: CatalystButtonSize.compact,
+                                      variant: CatalystButtonVariant.secondary,
+                                      onPressed: () async {
+                                        await ref
+                                            .read(superAdminRepositoryProvider)
+                                            .retryDomainEvent(
+                                                ev['id'].toString());
+                                        ref.invalidate(_domainEventsProvider);
+                                      },
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+          ),
         ],
       ),
     );
   }
 }
+
+final _domainEventsProvider = FutureProvider<List<Map<String, dynamic>>>(
+  (ref) => ref.watch(superAdminRepositoryProvider).fetchDomainEvents(),
+);
 
 final _recentAuditsProvider = FutureProvider<List<AuditLogModel>>(
   (ref) => ref.watch(superAdminRepositoryProvider).fetchAuditLogs(limit: 20),

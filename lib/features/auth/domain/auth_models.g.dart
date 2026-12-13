@@ -27,6 +27,7 @@ _BootStatus _$BootStatusFromJson(Map<String, dynamic> json) => _BootStatus(
       ? null
       : DateTime.parse(json['college_ends_at'] as String),
   collegeStatus: json['college_status'] as String?,
+  collegeFlags: json['college_flags'] as Map<String, dynamic>?,
   minAppVersion: json['min_app_version'] as String? ?? '1.0.0',
   platformAnnouncement: json['platform_announcement'] as String?,
 );
@@ -49,6 +50,7 @@ Map<String, dynamic> _$BootStatusToJson(_BootStatus instance) =>
       'college_message': instance.collegeMessage,
       'college_ends_at': instance.collegeEndsAt?.toIso8601String(),
       'college_status': instance.collegeStatus,
+      'college_flags': instance.collegeFlags,
       'min_app_version': instance.minAppVersion,
       'platform_announcement': instance.platformAnnouncement,
     };

@@ -126,6 +126,29 @@ ThemeData buildCatalystTheme(
         side: BorderSide(color: palette.borderHairline),
       ),
     ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.surfaceCard,
+      foregroundColor: palette.textPrimary,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      shape: Border(bottom: BorderSide(color: palette.borderHairline)),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: palette.accent,
+      unselectedLabelColor: palette.textSecondary,
+      indicatorColor: palette.accent,
+      dividerColor: palette.borderHairline,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: palette.surfaceCard,
+      selectedColor: palette.accent.withValues(alpha: 0.12),
+      side: BorderSide(color: palette.borderHairline),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CatalystRadius.control),
+      ),
+      labelStyle: TextStyle(fontSize: 13, color: palette.textPrimary),
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: palette.surfaceCard,
       elevation: 0,
@@ -145,7 +168,7 @@ ThemeData buildCatalystTheme(
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: palette.surfaceRaised,
+      fillColor: palette.surfaceCard,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: CatalystSpacing.s12,

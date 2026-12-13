@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/offline/local_database.dart';
 import 'app.dart';
 import 'flavors.dart';
 
@@ -22,6 +23,11 @@ Future<void> bootstrapCatalyst(CatalystFlavor flavor) async {
     publishableKey: config.supabaseAnonKey,
   );
 
+  final localDb = await CatalystLocalDb.openIfSupported();
+  final overrides = [
+    catalystLocalDbProvider.overrideWithValue(localDb),
+  ];
+
   if (config.sentryDsn.isNotEmpty) {
     await SentryFlutter.init(
       (options) {
@@ -29,9 +35,13 @@ Future<void> bootstrapCatalyst(CatalystFlavor flavor) async {
         options.environment = flavor.name;
         options.sendDefaultPii = false;
       },
-      appRunner: () => runApp(const ProviderScope(child: CatalystApp())),
+      appRunner: () => runApp(
+        ProviderScope(overrides: overrides, child: const CatalystApp()),
+      ),
     );
   } else {
-    runApp(const ProviderScope(child: CatalystApp()));
+    runApp(
+      ProviderScope(overrides: overrides, child: const CatalystApp()),
+    );
   }
 }

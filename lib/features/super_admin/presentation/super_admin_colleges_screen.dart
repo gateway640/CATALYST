@@ -336,6 +336,229 @@ class _SuperAdminCollegesScreenState
     }
   }
 
+  Future<void> _openEditCollegeDialog(CollegeModel col) async {
+    final nameCtrl = TextEditingController(text: col.name);
+    final emailCtrl = TextEditingController(text: col.contactEmail ?? '');
+    final phoneCtrl = TextEditingController(text: col.contactPhone ?? '');
+    final addressCtrl = TextEditingController(text: col.address ?? '');
+    final pinLenCtrl = TextEditingController(text: '${col.pinLength}');
+    final threshCtrl = TextEditingController(text: '${col.attendanceThresholdPct}');
+    var subDaysCtrl = TextEditingController(text: '365');
+    var saving = false;
+
+    await showCatalystDialog<void>(
+      context: context,
+      title: 'Edit College — ${col.code}',
+      content: StatefulBuilder(
+        builder: (ctx, setD) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CatalystTextField(label: 'College Name', controller: nameCtrl),
+            const SizedBox(height: CatalystSpacing.s8),
+            CatalystTextField(label: 'Address', controller: addressCtrl),
+            const SizedBox(height: CatalystSpacing.s8),
+            Row(
+              children: [
+                Expanded(
+                  child: CatalystTextField(
+                      label: 'Contact Email', controller: emailCtrl),
+                ),
+                const SizedBox(width: CatalystSpacing.s8),
+                Expanded(
+                  child: CatalystTextField(
+                      label: 'Contact Phone', controller: phoneCtrl),
+                ),
+              ],
+            ),
+            const SizedBox(height: CatalystSpacing.s8),
+            Row(
+              children: [
+                Expanded(
+                  child: CatalystTextField(
+                    label: 'PIN Length',
+                    controller: pinLenCtrl,
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+                const SizedBox(width: CatalystSpacing.s8),
+                Expanded(
+                  child: CatalystTextField(
+                    label: 'Min Attendance %',
+                    controller: threshCtrl,
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: CatalystSpacing.s8),
+            CatalystTextField(
+              label: 'Extend Subscription (days from today)',
+              controller: subDaysCtrl,
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: CatalystSpacing.s16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                CatalystButton(
+                  label: 'Cancel',
+                  variant: CatalystButtonVariant.ghost,
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+                const SizedBox(width: CatalystSpacing.s8),
+                CatalystButton(
+                  label: 'Save College',
+                  isLoading: saving,
+                  onPressed: () async {
+                    setD(() => saving = true);
+                    try {
+                      final repo = ref.read(superAdminRepositoryProvider);
+                      await repo.updateCollege(
+                        collegeId: col.id,
+                        name: nameCtrl.text,
+                        address: addressCtrl.text,
+                        contactEmail: emailCtrl.text,
+                        contactPhone: phoneCtrl.text,
+                        pinLength: int.tryParse(pinLenCtrl.text) ?? col.pinLength,
+                        attendanceThresholdPct:
+                            double.tryParse(threshCtrl.text) ??
+                                col.attendanceThresholdPct,
+                      );
+                      final extDays = int.tryParse(subDaysCtrl.text);
+                      if (extDays != null && extDays > 0) {
+                        await repo.updateCollegePlanDates(
+                          collegeId: col.id,
+                          subscriptionEndsAt:
+                              DateTime.now().add(Duration(days: extDays)),
+                        );
+                      }
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      _refresh();
+                      if (mounted) {
+                        CatalystToast.show(context, 'College profile updated.',
+                            tone: CatalystToastTone.success);
+                      }
+                    } catch (e) {
+                      setD(() => saving = false);
+                      if (mounted) {
+                        CatalystToast.show(context, e.toString(),
+                            tone: CatalystToastTone.danger);
+                      }
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openManageAdminsDialog(CollegeModel college) async {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    var saving = false;
+    await showCatalystDialog<void>(
+      context: context,
+      title: 'Admins • ${college.name}',
+      content: StatefulBuilder(
+        builder: (ctx, setD) => FutureBuilder<List<Map<String, dynamic>>>(
+          future: ref.read(superAdminRepositoryProvider).fetchCollegeAdmins(college.id),
+          builder: (_, snap) {
+            final admins = snap.data ?? [];
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (snap.connectionState == ConnectionState.waiting)
+                  const CatalystSkeletonLoader(height: 60)
+                else if (admins.isEmpty)
+                  const Text('No college admins assigned yet.')
+                else
+                  for (final a in admins)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(a['full_name']?.toString() ?? ''),
+                      subtitle: Text(a['email']?.toString() ?? ''),
+                      trailing: CatalystButton(
+                        label: 'Reset Pass',
+                        size: CatalystButtonSize.compact,
+                        variant: CatalystButtonVariant.secondary,
+                        onPressed: () async {
+                          final temp = 'CatReset!${DateTime.now().millisecond + 100}';
+                          await ref.read(superAdminRepositoryProvider).resetUserPassword(
+                                targetUserId: a['id'].toString(),
+                                temporaryPassword: temp,
+                              );
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              'Temporary password set to: $temp',
+                              tone: CatalystToastTone.success,
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                const Divider(height: 24),
+                Text('Assign Additional / Replacement Admin',
+                    style: Theme.of(ctx).textTheme.titleSmall),
+                const SizedBox(height: CatalystSpacing.s8),
+                CatalystTextField(label: 'Full Name', controller: nameCtrl),
+                const SizedBox(height: CatalystSpacing.s8),
+                CatalystTextField(label: 'Email', controller: emailCtrl),
+                const SizedBox(height: CatalystSpacing.s8),
+                CatalystTextField(
+                  label: 'Temporary Password (8+ chars)',
+                  controller: passCtrl,
+                  obscureText: true,
+                ),
+                const SizedBox(height: CatalystSpacing.s16),
+                CatalystButton(
+                  label: 'Provision Admin',
+                  isLoading: saving,
+                  onPressed: () async {
+                    if (nameCtrl.text.trim().isEmpty ||
+                        !emailCtrl.text.contains('@') ||
+                        passCtrl.text.length < 8) {
+                      return;
+                    }
+                    setD(() => saving = true);
+                    try {
+                      await ref.read(superAdminRepositoryProvider).provisionCollegeAdmin(
+                            collegeId: college.id,
+                            fullName: nameCtrl.text,
+                            email: emailCtrl.text,
+                            temporaryPassword: passCtrl.text,
+                          );
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (mounted) {
+                        CatalystToast.show(context, 'Admin provisioned.',
+                            tone: CatalystToastTone.success);
+                      }
+                    } catch (e) {
+                      setD(() => saving = false);
+                      if (mounted) {
+                        CatalystToast.show(context, e.toString(),
+                            tone: CatalystToastTone.danger);
+                      }
+                    }
+                  },
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    passCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final collegesAsync = ref.watch(collegesListProvider(_showDeleted));
@@ -455,9 +678,19 @@ class _SuperAdminCollegesScreenState
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: 'Edit profile & expiry',
+                        icon: const Icon(LucideIcons.pencil, size: 16),
+                        onPressed: () => _openEditCollegeDialog(col),
+                      ),
+                      IconButton(
                         tooltip: 'Flags & limits',
                         icon: const Icon(LucideIcons.slidersHorizontal, size: 16),
                         onPressed: () => _openFlagsAndQuotasDialog(col),
+                      ),
+                      IconButton(
+                        tooltip: 'Assign / reset admin',
+                        icon: const Icon(LucideIcons.userCog, size: 16),
+                        onPressed: () => _openManageAdminsDialog(col),
                       ),
                       IconButton(
                         tooltip: 'View as College Admin (Read-only)',

@@ -55,12 +55,24 @@ abstract class BootStatus with _$BootStatus {
     @JsonKey(name: 'college_message') String? collegeMessage,
     @JsonKey(name: 'college_ends_at') DateTime? collegeEndsAt,
     @JsonKey(name: 'college_status') String? collegeStatus,
+    @JsonKey(name: 'college_flags') Map<String, dynamic>? collegeFlags,
     @JsonKey(name: 'min_app_version') @Default('1.0.0') String minAppVersion,
     @JsonKey(name: 'platform_announcement') String? platformAnnouncement,
   }) = _BootStatus;
 
   factory BootStatus.fromJson(Map<String, dynamic> json) =>
       _$BootStatusFromJson(json);
+
+  bool get omrEnabled => collegeFlags?['omr_enabled'] != false;
+  bool get aiEnabled => collegeFlags?['ai_enabled'] != false;
+  bool get quizzesEnabled => collegeFlags?['quizzes_enabled'] != false;
+  bool get feesEnabled => collegeFlags?['fees_enabled'] != false;
+  bool get certificatesEnabled => collegeFlags?['certificates_enabled'] != false;
+  bool get admissionsEnabled => collegeFlags?['admissions_enabled'] != false;
+  bool get hostelEnabled => collegeFlags?['hostel_enabled'] != false;
+  bool get transportEnabled => collegeFlags?['transport_enabled'] != false;
+  bool get libraryEnabled => collegeFlags?['library_enabled'] != false;
+  bool get placementsEnabled => collegeFlags?['placements_enabled'] != false;
 
   UserRole? get parsedRole => UserRole.fromDb(role);
 

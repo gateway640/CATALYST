@@ -56,5 +56,47 @@ void main() {
       );
       expect(suspendedBoot.isBlockedByMaintenance, isTrue);
     });
+
+    test('parses college_flags for module toggles with safe true defaults', () {
+      const defaults = BootStatus(authenticated: true, role: 'student');
+      expect(defaults.omrEnabled, isTrue);
+      expect(defaults.aiEnabled, isTrue);
+      expect(defaults.quizzesEnabled, isTrue);
+      expect(defaults.feesEnabled, isTrue);
+      expect(defaults.certificatesEnabled, isTrue);
+      expect(defaults.admissionsEnabled, isTrue);
+      expect(defaults.hostelEnabled, isTrue);
+      expect(defaults.transportEnabled, isTrue);
+      expect(defaults.libraryEnabled, isTrue);
+      expect(defaults.placementsEnabled, isTrue);
+
+      final parsed = BootStatus.fromJson({
+        'authenticated': true,
+        'role': 'faculty',
+        'college_id': 'col-1',
+        'college_flags': {
+          'omr_enabled': false,
+          'ai_enabled': false,
+          'quizzes_enabled': true,
+          'fees_enabled': false,
+          'certificates_enabled': true,
+          'admissions_enabled': false,
+          'hostel_enabled': true,
+          'transport_enabled': false,
+          'library_enabled': true,
+          'placements_enabled': false,
+        },
+      });
+      expect(parsed.omrEnabled, isFalse);
+      expect(parsed.aiEnabled, isFalse);
+      expect(parsed.quizzesEnabled, isTrue);
+      expect(parsed.feesEnabled, isFalse);
+      expect(parsed.certificatesEnabled, isTrue);
+      expect(parsed.admissionsEnabled, isFalse);
+      expect(parsed.hostelEnabled, isTrue);
+      expect(parsed.transportEnabled, isFalse);
+      expect(parsed.libraryEnabled, isTrue);
+      expect(parsed.placementsEnabled, isFalse);
+    });
   });
 }

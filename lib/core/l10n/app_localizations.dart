@@ -256,6 +256,48 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settingsNav;
 
+  /// No description provided for @overviewNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get overviewNav;
+
+  /// No description provided for @academicsNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Academics'**
+  String get academicsNav;
+
+  /// No description provided for @todayNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get todayNav;
+
+  /// No description provided for @attendanceNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Attendance'**
+  String get attendanceNav;
+
+  /// No description provided for @examsNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Exams'**
+  String get examsNav;
+
+  /// No description provided for @homeNav.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get homeNav;
+
+  /// No description provided for @aiPrepNav.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Prep'**
+  String get aiPrepNav;
+
   /// No description provided for @signOutAction.
   ///
   /// In en, this message translates to:

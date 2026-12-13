@@ -1,117 +1,147 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import {
+  authenticateCaller,
+  corsHeaders,
+  createAdminClient,
+  errorResponse,
+  jsonResponse,
+} from "../_shared/edge_utils.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-interface ImportUserPayload {
-  college_id: string;
-  target_type: "students" | "faculty";
-  rows: Array<{
-    full_name: string;
-    email?: string;
-    pin_number?: string;
-    employee_id?: string;
-    department_code?: string;
-    designation?: string;
-    phone?: string;
-    parent_name?: string;
-    parent_phone?: string;
-  }>;
+interface ImportRow {
+  full_name: string;
+  email?: string;
+  pin_number?: string;
+  employee_id?: string;
+  department_code?: string;
+  designation?: string;
+  phone?: string;
+  parent_name?: string;
+  parent_phone?: string;
 }
 
-serve(async (req) => {
+interface ImportUserPayload {
+  college_id?: string;
+  target_type: "students" | "faculty";
+  dry_run?: boolean;
+  section_id?: string;
+  academic_year_id?: string;
+  rows: ImportRow[];
+}
+
+function generateTempPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  let out = "Cat!";
+  for (const b of bytes) out += chars[b % chars.length];
+  return out;
+}
+
+Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+  if (req.method !== "POST") {
+    return errorResponse("Method not allowed", 405);
+  }
 
   try {
-    const supabaseAdmin = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
+    const adminClient = createAdminClient();
+    const { caller, error: authErr } = await authenticateCaller(req, adminClient);
+    if (authErr || !caller) return authErr!;
 
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing authorization header" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (caller.role !== "super_admin" && caller.role !== "college_admin") {
+      return errorResponse("Admin privileges required", 403, "FORBIDDEN");
     }
 
-    const token = authHeader.replace("Bearer ", "");
-    const { data: { user }, error: authErr } = await supabaseAdmin.auth.getUser(token);
-    if (authErr || !user) {
-      return new Response(JSON.stringify({ error: "Invalid token" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const body = (await req.json()) as ImportUserPayload;
+    const collegeId = (body.college_id || caller.college_id || "").trim();
+    if (!collegeId || !Array.isArray(body.rows)) {
+      return errorResponse("college_id and rows[] are required", 400, "INVALID_INPUT");
+    }
+    if (caller.role === "college_admin" && caller.college_id !== collegeId) {
+      return errorResponse("Cannot import into another college", 403, "FORBIDDEN");
     }
 
-    // Verify caller role (Must be Super Admin or College Admin)
-    const { data: callerProfile } = await supabaseAdmin
-      .from("profiles")
-      .select("role, college_id")
-      .eq("id", user.id)
-      .single();
-
-    if (!callerProfile || (callerProfile.role !== "super_admin" && callerProfile.role !== "college_admin")) {
-      return new Response(JSON.stringify({ error: "Unauthorized: Admin privileges required" }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const body: ImportUserPayload = await req.json();
-    const collegeId = body.college_id || callerProfile.college_id;
-
-    if (!collegeId) {
-      return new Response(JSON.stringify({ error: "Target college_id required" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Verify college admin matches target college
-    if (callerProfile.role === "college_admin" && callerProfile.college_id !== collegeId) {
-      return new Response(JSON.stringify({ error: "Cannot import into another college" }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Get College Code for student synthetic email generation
-    const { data: college } = await supabaseAdmin
+    const { data: college } = await adminClient
       .from("colleges")
-      .select("code")
+      .select("id, code")
       .eq("id", collegeId)
-      .single();
-
+      .is("deleted_at", null)
+      .maybeSingle();
     if (!college) {
-      return new Response(JSON.stringify({ error: "College not found" }), {
-        status: 404,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return errorResponse("College not found", 404, "NOT_FOUND");
     }
 
-    // Fetch department mapping
-    const { data: depts } = await supabaseAdmin
+    const { data: cs } = await adminClient
+      .from("college_settings")
+      .select("status, maintenance_enabled, max_students, max_faculty")
+      .eq("college_id", collegeId)
+      .single();
+    if (caller.role !== "super_admin" && (cs?.maintenance_enabled || cs?.status !== "active")) {
+      return errorResponse("College is suspended or in maintenance mode", 403, "MAINTENANCE_BLOCKED");
+    }
+
+    const { data: depts } = await adminClient
       .from("departments")
       .select("id, code")
       .eq("college_id", collegeId);
-
     const deptMap = new Map<string, string>();
     depts?.forEach((d) => deptMap.set(d.code.toUpperCase(), d.id));
 
-    // Audit job creation
-    const { data: importJob, error: jobErr } = await supabaseAdmin
+    const errors: Array<{ row: number; identifier?: string; reason: string }> = [];
+    const previewValid: Array<Record<string, unknown>> = [];
+    const seenIds = new Set<string>();
+
+    // Pre-validate rows
+    for (let i = 0; i < body.rows.length; i++) {
+      const r = body.rows[i];
+      if (body.target_type === "students") {
+        const pin = (r.pin_number ?? "").trim().toUpperCase();
+        const name = (r.full_name ?? "").trim();
+        if (!pin || !name) {
+          errors.push({ row: i + 1, identifier: pin || name, reason: "Missing pin_number or full_name" });
+          continue;
+        }
+        if (seenIds.has(pin)) {
+          errors.push({ row: i + 1, identifier: pin, reason: "Duplicate PIN inside CSV batch" });
+          continue;
+        }
+        seenIds.add(pin);
+        previewValid.push({ row: i + 1, pin_number: pin, full_name: name });
+      } else {
+        const emp = (r.employee_id ?? "").trim().toUpperCase();
+        const name = (r.full_name ?? "").trim();
+        const email = (r.email ?? "").trim().toLowerCase();
+        if (!emp || !name || !email.includes("@")) {
+          errors.push({ row: i + 1, identifier: emp || email, reason: "Missing employee_id, full_name, or valid email" });
+          continue;
+        }
+        if (seenIds.has(emp)) {
+          errors.push({ row: i + 1, identifier: emp, reason: "Duplicate employee_id inside CSV batch" });
+          continue;
+        }
+        seenIds.add(emp);
+        previewValid.push({ row: i + 1, employee_id: emp, full_name: name, email });
+      }
+    }
+
+    if (body.dry_run) {
+      return jsonResponse({
+        dry_run: true,
+        total: body.rows.length,
+        valid_count: previewValid.length,
+        errors: errors.length,
+        error_details: errors,
+        preview: previewValid.slice(0, 50),
+      });
+    }
+
+    const { data: importJob, error: jobErr } = await adminClient
       .from("import_jobs")
       .insert({
         college_id: collegeId,
-        created_by: user.id,
+        created_by: caller.id,
         target_type: body.target_type,
         status: "processing",
         total_rows: body.rows.length,
@@ -119,156 +149,157 @@ serve(async (req) => {
       .select()
       .single();
 
-    if (jobErr) {
-      return new Response(JSON.stringify({ error: "Failed to create import job audit" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (jobErr || !importJob) {
+      return errorResponse("Failed to create import job record", 500);
     }
 
     let successCount = 0;
-    let errorCount = 0;
-    const errors: Array<{ row: number; identifier?: string; reason: string }> = [];
+    const createdCredentials: Array<{ identifier: string; full_name: string; temporary_password: string }> = [];
 
     for (let i = 0; i < body.rows.length; i++) {
       const row = body.rows[i];
+      if (errors.some((e) => e.row === i + 1)) continue;
+
+      let createdUid: string | null = null;
       try {
+        const tempPassword = generateTempPassword();
         if (body.target_type === "faculty") {
-          if (!row.full_name || !row.email || !row.employee_id) {
-            throw new Error("Missing required fields: full_name, email, or employee_id");
-          }
+          const empId = row.employee_id!.trim().toUpperCase();
+          const email = row.email!.trim().toLowerCase();
+          let deptId = row.department_code ? deptMap.get(row.department_code.trim().toUpperCase()) : undefined;
+          if (!deptId && depts && depts.length > 0) deptId = depts[0].id;
+          if (!deptId) throw new Error("Create at least one department first");
 
-          let deptId = row.department_code ? deptMap.get(row.department_code.toUpperCase()) : null;
-          if (!deptId && depts && depts.length > 0) {
-            deptId = depts[0].id; // Fallback to first department
-          }
-
-          if (!deptId) {
-            throw new Error("No valid department found. Please create departments first.");
-          }
-
-          // Create Auth User
-          const tempPassword = "TempFaculty123!";
-          const { data: authData, error: createAuthErr } = await supabaseAdmin.auth.admin.createUser({
-            email: row.email.trim().toLowerCase(),
+          const { data: authData, error: authCreateErr } = await adminClient.auth.admin.createUser({
+            email,
             password: tempPassword,
             email_confirm: true,
-            user_metadata: { full_name: row.full_name, role: "faculty", college_id: collegeId },
+            app_metadata: { role: "faculty", college_id: collegeId },
+            user_metadata: { full_name: row.full_name.trim() },
           });
+          if (authCreateErr || !authData.user) throw new Error(authCreateErr?.message ?? "Auth user creation failed");
+          createdUid = authData.user.id;
 
-          if (createAuthErr || !authData.user) {
-            throw new Error(createAuthErr?.message || "Auth user creation failed");
-          }
-
-          // Upsert Profile
-          await supabaseAdmin.from("profiles").upsert({
-            id: authData.user.id,
+          const { error: profErr } = await adminClient.from("profiles").insert({
+            id: createdUid,
             college_id: collegeId,
             role: "faculty",
             full_name: row.full_name.trim(),
-            email: row.email.trim().toLowerCase(),
-            phone: row.phone || null,
+            email,
+            phone: row.phone?.trim() || null,
+            status: "invited",
             must_change_password: true,
           });
+          if (profErr) throw new Error(profErr.message);
 
-          // Insert Faculty Record
-          const { error: facErr } = await supabaseAdmin.from("faculty").insert({
-            profile_id: authData.user.id,
+          const { data: facRow, error: facErr } = await adminClient
+            .from("faculty")
+            .insert({
+              profile_id: createdUid,
+              college_id: collegeId,
+              department_id: deptId,
+              employee_id: empId,
+              designation: row.designation?.trim() || "Assistant Professor",
+            })
+            .select("id")
+            .single();
+          if (facErr || !facRow) throw new Error(facErr?.message ?? "Faculty insert failed");
+
+          await adminClient.from("faculty_permissions").insert({
+            faculty_id: facRow.id,
             college_id: collegeId,
-            department_id: deptId,
-            employee_id: row.employee_id.trim().toUpperCase(),
-            designation: row.designation || "Assistant Professor",
           });
 
-          if (facErr) throw new Error(facErr.message);
-
-          // Create default faculty permissions
-          await supabaseAdmin.from("faculty_permissions").insert({
-            faculty_id: (await supabaseAdmin.from("faculty").select("id").eq("profile_id", authData.user.id).single()).data?.id,
-            college_id: collegeId,
-          });
-
+          createdCredentials.push({ identifier: email, full_name: row.full_name.trim(), temporary_password: tempPassword });
           successCount++;
-        } else if (body.target_type === "students") {
-          if (!row.full_name || !row.pin_number) {
-            throw new Error("Missing required fields: full_name or pin_number");
-          }
-
-          const cleanPin = row.pin_number.trim().toUpperCase();
+        } else {
+          const cleanPin = row.pin_number!.trim().toUpperCase();
           const syntheticEmail = `${cleanPin.toLowerCase()}@${college.code.toLowerCase()}.catalyst.app`;
-          const tempPassword = `Pin${cleanPin}!`;
 
-          // Create Auth User
-          const { data: authData, error: createAuthErr } = await supabaseAdmin.auth.admin.createUser({
+          const { data: authData, error: authCreateErr } = await adminClient.auth.admin.createUser({
             email: syntheticEmail,
             password: tempPassword,
             email_confirm: true,
-            user_metadata: { full_name: row.full_name, role: "student", college_id: collegeId, pin_number: cleanPin },
+            app_metadata: { role: "student", college_id: collegeId },
+            user_metadata: { full_name: row.full_name.trim(), pin_number: cleanPin },
           });
+          if (authCreateErr || !authData.user) throw new Error(authCreateErr?.message ?? "Auth user creation failed");
+          createdUid = authData.user.id;
 
-          if (createAuthErr || !authData.user) {
-            throw new Error(createAuthErr?.message || "Auth user creation failed");
-          }
-
-          // Upsert Profile
-          await supabaseAdmin.from("profiles").upsert({
-            id: authData.user.id,
+          const { error: profErr } = await adminClient.from("profiles").insert({
+            id: createdUid,
             college_id: collegeId,
             role: "student",
             full_name: row.full_name.trim(),
             email: syntheticEmail,
-            phone: row.phone || null,
+            phone: row.phone?.trim() || null,
+            status: "invited",
             must_change_password: true,
           });
+          if (profErr) throw new Error(profErr.message);
 
-          // Insert Student Record
-          const { error: stuErr } = await supabaseAdmin.from("students").insert({
-            profile_id: authData.user.id,
-            college_id: collegeId,
-            pin_number: cleanPin,
-            parent_name: row.parent_name || null,
-            parent_phone: row.parent_phone || null,
-          });
+          const { data: stuRow, error: stuErr } = await adminClient
+            .from("students")
+            .insert({
+              profile_id: createdUid,
+              college_id: collegeId,
+              pin_number: cleanPin,
+              parent_name: row.parent_name?.trim() || null,
+              parent_phone: row.parent_phone?.trim() || null,
+            })
+            .select("id")
+            .single();
+          if (stuErr || !stuRow) throw new Error(stuErr?.message ?? "Student insert failed");
 
-          if (stuErr) throw new Error(stuErr.message);
+          if (body.section_id && body.academic_year_id) {
+            await adminClient.from("class_enrollments").insert({
+              student_id: stuRow.id,
+              section_id: body.section_id,
+              academic_year_id: body.academic_year_id,
+              college_id: collegeId,
+              status: "active",
+            });
+          }
 
+          createdCredentials.push({ identifier: cleanPin, full_name: row.full_name.trim(), temporary_password: tempPassword });
           successCount++;
         }
-      } catch (err: any) {
-        errorCount++;
+      } catch (err) {
+        if (createdUid) {
+          await adminClient.auth.admin.deleteUser(createdUid);
+        }
         errors.push({
           row: i + 1,
           identifier: row.email || row.pin_number || row.full_name,
-          reason: err.message || "Unknown error",
+          reason: err instanceof Error ? err.message : "Unknown error",
         });
       }
     }
 
-    // Update Import Job Audit Status
+    const errorCount = errors.length;
     const finalStatus = errorCount === 0 ? "completed" : successCount > 0 ? "partial" : "failed";
-    await supabaseAdmin.from("import_jobs").update({
-      status: finalStatus,
-      success_rows: successCount,
-      error_rows: errorCount,
-      errors_json: errors,
-      updated_at: new Date().toISOString(),
-    }).eq("id", importJob.id);
 
-    return new Response(
-      JSON.stringify({
-        job_id: importJob.id,
+    await adminClient
+      .from("import_jobs")
+      .update({
         status: finalStatus,
-        total: body.rows.length,
-        success: successCount,
-        errors: errorCount,
-        error_details: errors,
-      }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+        success_rows: successCount,
+        error_rows: errorCount,
+        errors_json: errors,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", importJob.id);
+
+    return jsonResponse({
+      job_id: importJob.id,
+      status: finalStatus,
+      total: body.rows.length,
+      success: successCount,
+      errors: errorCount,
+      error_details: errors,
+      credentials: createdCredentials,
     });
+  } catch (err) {
+    return errorResponse(err instanceof Error ? err.message : "Internal error", 500);
   }
 });

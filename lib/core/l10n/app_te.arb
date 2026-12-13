@@ -26,6 +26,13 @@
   "maintenanceNav": "నిర్వహణ",
   "auditNav": "ఆడిట్ లాగ్‌లు",
   "settingsNav": "సెట్టింగ్‌లు",
+  "overviewNav": "సారాంశం",
+  "academicsNav": "విద్యా విభాగం",
+  "todayNav": "ఈరోజు",
+  "attendanceNav": "హాజరు",
+  "examsNav": "పరీక్షలు",
+  "homeNav": "హోమ్",
+  "aiPrepNav": "AI సాధన",
   "signOutAction": "సైన్ అవుట్",
   "retryAction": "మళ్లీ ప్రయత్నించండి",
   "offlineBannerText": "మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. కనెక్ట్ అయిన తర్వాత మార్పులు సింక్ అవుతాయి."

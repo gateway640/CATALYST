@@ -61,6 +61,7 @@ class _SuperAdminSettingsScreenState
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(platformSettingsProvider);
+    final templatesAsync = ref.watch(_globalOmrTemplatesProvider);
 
     return ListView(
       padding: const EdgeInsets.all(CatalystSpacing.s24),
@@ -108,7 +109,49 @@ class _SuperAdminSettingsScreenState
             );
           },
         ),
+        const SizedBox(height: CatalystSpacing.s24),
+        CatalystCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Global Catalyst OMR Sheet Templates',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: CatalystSpacing.s8),
+              Text(
+                'Canonical printable layouts synchronized across Flutter PDF and Python OpenCV OMR evaluation.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: CatalystSpacing.s12),
+              templatesAsync.when(
+                loading: () => const CatalystSkeletonLoader(height: 80),
+                error: (e, _) => Text('Error loading templates: $e'),
+                data: (tpls) => Column(
+                  children: tpls
+                      .map((t) => ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(t['name']?.toString() ?? 'Template'),
+                            subtitle: Text(
+                              '${t['question_count']} Questions • ${t['option_count']} Options • ${t['pin_digits']}-digit PIN grid',
+                            ),
+                            trailing: const CatalystBadge(
+                              label: 'GLOBAL',
+                              tone: CatalystBadgeTone.accent,
+                            ),
+                          ))
+                      .toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 }
+
+final _globalOmrTemplatesProvider = FutureProvider<List<Map<String, dynamic>>>(
+  (ref) => ref.watch(superAdminRepositoryProvider).fetchGlobalOmrTemplates(),
+);

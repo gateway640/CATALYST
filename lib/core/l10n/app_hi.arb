@@ -26,6 +26,13 @@
   "maintenanceNav": "रखरखाव",
   "auditNav": "ऑडिट लॉग",
   "settingsNav": "सेटिंग्स",
+  "overviewNav": "सारांश",
+  "academicsNav": "शैक्षणिक",
+  "todayNav": "आज",
+  "attendanceNav": "उपस्थिति",
+  "examsNav": "परीक्षाएं",
+  "homeNav": "होम",
+  "aiPrepNav": "AI तैयारी",
   "signOutAction": "साइन आउट",
   "retryAction": "पुनः प्रयास करें",
   "offlineBannerText": "आप ऑफ़लाइन हैं। कनेक्शन वापस आने पर बदलाव सिंक हो जाएंगे।"

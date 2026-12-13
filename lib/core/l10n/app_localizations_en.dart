@@ -89,6 +89,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsNav => 'Settings';
 
   @override
+  String get overviewNav => 'Overview';
+
+  @override
+  String get academicsNav => 'Academics';
+
+  @override
+  String get todayNav => 'Today';
+
+  @override
+  String get attendanceNav => 'Attendance';
+
+  @override
+  String get examsNav => 'Exams';
+
+  @override
+  String get homeNav => 'Home';
+
+  @override
+  String get aiPrepNav => 'AI Prep';
+
+  @override
   String get signOutAction => 'Sign out';
 
   @override

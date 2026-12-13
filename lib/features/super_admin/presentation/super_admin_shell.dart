@@ -4,9 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/l10n/app_localizations.dart';
+import '../../../core/offline/local_database.dart';
 import '../../../core/ui/catalyst_ui.dart';
-import '../../../core/ui/theme_controller.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../shared/data/shared_repository.dart';
 
 class SuperAdminShell extends ConsumerWidget {
   const SuperAdminShell({
@@ -22,33 +23,51 @@ class SuperAdminShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final boot = ref.watch(bootControllerProvider).value;
-    final brightness = Theme.of(context).brightness;
+    final unread = ref.watch(unreadNotificationCountProvider);
+    final pendingSync = ref.watch(pendingOfflineCountProvider).value ?? 0;
 
     final destinations = [
       CatalystNavDestination(
         label: l10n.dashboardNav,
         icon: LucideIcons.layoutDashboard,
         route: '/super-admin',
+        group: 'Platform',
+        accentColor: ShadcnColors.blue,
       ),
       CatalystNavDestination(
         label: l10n.collegesNav,
         icon: LucideIcons.building2,
         route: '/super-admin/colleges',
+        group: 'Platform',
+        accentColor: ShadcnColors.indigo,
+      ),
+      const CatalystNavDestination(
+        label: 'Platform Users',
+        icon: LucideIcons.users,
+        route: '/super-admin/users',
+        group: 'Platform',
+        accentColor: ShadcnColors.violet,
       ),
       CatalystNavDestination(
         label: l10n.maintenanceNav,
         icon: LucideIcons.wrench,
         route: '/super-admin/maintenance',
+        group: 'Operations',
+        accentColor: ShadcnColors.amber,
       ),
       CatalystNavDestination(
         label: l10n.auditNav,
         icon: LucideIcons.fileText,
         route: '/super-admin/audit',
+        group: 'Operations',
+        accentColor: ShadcnColors.rose,
       ),
       CatalystNavDestination(
         label: l10n.settingsNav,
         icon: LucideIcons.settings,
         route: '/super-admin/settings',
+        group: 'Operations',
+        accentColor: ShadcnColors.slate,
       ),
     ];
 
@@ -62,10 +81,10 @@ class SuperAdminShell extends ConsumerWidget {
       onSelectIndex: (idx) => context.go(destinations[idx].route),
       userName: boot?.fullName ?? 'Super Admin',
       userRoleLabel: 'super_admin',
-      isDark: brightness == Brightness.dark,
-      onToggleTheme: () =>
-          ref.read(themeModeProvider.notifier).toggle(brightness),
+      isOffline: pendingSync > 0,
       onSignOut: () => ref.read(bootControllerProvider.notifier).signOut(),
+      unreadNotificationCount: unread,
+      onOpenNotifications: () => context.push('/notifications'),
       body: child,
     );
   }

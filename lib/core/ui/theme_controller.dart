@@ -1,33 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Strict Light Theme controller for Catalyst shadcn/ui design system.
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override
-  ThemeMode build() => ThemeMode.system;
+  ThemeMode build() => ThemeMode.light;
 
-  void toggle(Brightness currentBrightness) {
-    state = currentBrightness == Brightness.dark
-        ? ThemeMode.light
-        : ThemeMode.dark;
-  }
+  void setMode(ThemeMode mode) => state = ThemeMode.light;
 
-  void setMode(ThemeMode mode) {
-    state = mode;
-  }
+  void toggle(Brightness current) => state = ThemeMode.light;
 }
-
-final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
-  ThemeModeNotifier.new,
-);
 
 class LocaleNotifier extends Notifier<Locale> {
   @override
   Locale build() => const Locale('en');
 
-  void setLocale(Locale locale) {
-    state = locale;
-  }
+  void setLocale(Locale locale) => state = locale;
 }
+
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
 
 final localeProvider = NotifierProvider<LocaleNotifier, Locale>(
   LocaleNotifier.new,

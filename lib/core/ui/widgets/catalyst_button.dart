@@ -45,7 +45,7 @@ class CatalystButton extends StatelessWidget {
           Colors.transparent,
         ),
       CatalystButtonVariant.secondary => (
-          c.surfaceRaised,
+          c.surfaceCard,
           c.textPrimary,
           c.borderHairline,
         ),
