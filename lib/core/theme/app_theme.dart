@@ -8,6 +8,7 @@ class AppTheme {
   static const double radiusMd = 8.0;
   static const double radiusLg = 12.0;
   static const double radiusXl = 16.0;
+  static const double radiusPill = 999.0;
 
   static const TextStyle tabularStyle = TextStyle(
     fontFeatures: [FontFeature.tabularFigures()],
@@ -25,83 +26,84 @@ class AppTheme {
 
     final textTheme = baseText.copyWith(
       headlineLarge: baseText.headlineLarge?.copyWith(
-        fontSize: 24,
+        fontSize: 22,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.5,
-        color: c.foreground,
+        letterSpacing: -0.4,
+        color: c.textPrimary,
         height: 1.25,
       ),
       headlineMedium: baseText.headlineMedium?.copyWith(
         fontSize: 20,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.4,
-        color: c.foreground,
+        color: c.textPrimary,
         height: 1.3,
       ),
       headlineSmall: baseText.headlineSmall?.copyWith(
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.3,
-        color: c.foreground,
+        letterSpacing: -0.2,
+        color: c.textPrimary,
         height: 1.35,
       ),
       titleLarge: baseText.titleLarge?.copyWith(
         fontSize: 16,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.25,
-        color: c.foreground,
+        letterSpacing: -0.2,
+        color: c.textPrimary,
       ),
       titleMedium: baseText.titleMedium?.copyWith(
         fontSize: 14,
         fontWeight: FontWeight.w600,
-        color: c.foreground,
+        color: c.textPrimary,
       ),
       titleSmall: baseText.titleSmall?.copyWith(
-        fontSize: 13,
+        fontSize: 13.5,
         fontWeight: FontWeight.w500,
-        color: c.foreground,
+        color: c.textPrimary,
       ),
       bodyLarge: baseText.bodyLarge?.copyWith(
         fontSize: 14,
         fontWeight: FontWeight.w400,
         height: 1.45,
-        color: c.foreground,
+        color: c.textPrimary,
       ),
       bodyMedium: baseText.bodyMedium?.copyWith(
-        fontSize: 14,
+        fontSize: 13.5,
         fontWeight: FontWeight.w400,
         height: 1.45,
-        color: c.foreground,
+        color: c.textSecondary,
       ),
       bodySmall: baseText.bodySmall?.copyWith(
-        fontSize: 12,
+        fontSize: 12.5,
         fontWeight: FontWeight.w400,
         height: 1.4,
-        color: c.mutedForeground,
+        color: c.textMuted,
       ),
       labelLarge: baseText.labelLarge?.copyWith(
         fontSize: 13,
         fontWeight: FontWeight.w500,
-        color: c.foreground,
+        color: c.textPrimary,
       ),
       labelMedium: baseText.labelMedium?.copyWith(
         fontSize: 12,
         fontWeight: FontWeight.w500,
-        color: c.mutedForeground,
+        color: c.textSecondary,
       ),
       labelSmall: baseText.labelSmall?.copyWith(
         fontSize: 11,
-        fontWeight: FontWeight.w500,
-        color: c.mutedForeground,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.8,
+        color: c.textMuted,
       ),
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      scaffoldBackgroundColor: c.background,
-      canvasColor: c.background,
-      dividerColor: c.border,
+      scaffoldBackgroundColor: c.canvasBackground,
+      canvasColor: c.canvasBackground,
+      dividerColor: c.borderLight,
       colorScheme: ColorScheme(
         brightness: brightness,
         primary: c.primary,
@@ -110,43 +112,48 @@ class AppTheme {
         onSecondary: c.secondaryForeground,
         error: c.destructive,
         onError: c.destructiveForeground,
-        surface: c.card,
-        onSurface: c.foreground,
-        outline: c.border,
+        surface: c.surfaceWhite,
+        onSurface: c.textPrimary,
+        outline: c.borderLight,
       ),
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: c.background,
-        foregroundColor: c.foreground,
+        backgroundColor: c.surfaceWhite,
+        foregroundColor: c.textPrimary,
         surfaceTintColor: Colors.transparent,
         toolbarHeight: 56,
-        shape: Border(bottom: BorderSide(color: c.border, width: 1)),
+        shape: Border(bottom: BorderSide(color: c.borderLight, width: 1)),
         titleTextStyle: textTheme.titleLarge,
+      ),
+      drawerTheme: DrawerThemeData(
+        elevation: 0,
+        backgroundColor: c.surfaceWhite,
+        surfaceTintColor: Colors.transparent,
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        color: c.card,
+        color: c.surfaceWhite,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
-          side: BorderSide(color: c.border, width: 1),
+          side: BorderSide(color: c.borderLight, width: 1),
         ),
       ),
       dialogTheme: DialogThemeData(
         elevation: 0,
-        backgroundColor: c.card,
+        backgroundColor: c.surfaceWhite,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
-          side: BorderSide(color: c.border, width: 1),
+          side: BorderSide(color: c.borderLight, width: 1),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         elevation: 0,
-        backgroundColor: c.card,
+        backgroundColor: c.surfaceWhite,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(radiusXl)),
@@ -155,47 +162,52 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         elevation: 0,
         height: 64,
-        backgroundColor: c.background,
+        backgroundColor: c.surfaceWhite,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: c.secondary,
+        indicatorColor: c.surfaceMuted,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? c.foreground : c.mutedForeground,
+            color: selected ? c.textPrimary : c.textSecondary,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 20,
-            color: selected ? c.foreground : c.mutedForeground,
+            color: selected ? c.textPrimary : c.textSecondary,
           );
         }),
       ),
       dividerTheme: DividerThemeData(
-        color: c.border,
+        color: c.borderSubtle,
         thickness: 1,
         space: 1,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: c.background,
+        fillColor: c.surfaceWhite,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        hintStyle: TextStyle(fontSize: 14, color: c.mutedForeground),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        hintStyle: TextStyle(fontSize: 13.5, color: c.textMuted),
+        labelStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: c.textSecondary,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: c.border, width: 1),
+          borderSide: BorderSide(color: c.borderLight, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: c.border, width: 1),
+          borderSide: BorderSide(color: c.borderLight, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: c.ring, width: 2),
+          borderSide: BorderSide(color: c.ring, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
@@ -203,7 +215,48 @@ class AppTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
-          borderSide: BorderSide(color: c.destructive, width: 2),
+          borderSide: BorderSide(color: c.destructive, width: 1.5),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: c.textPrimary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          elevation: 0,
+          backgroundColor: c.primary,
+          foregroundColor: c.primaryForeground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          elevation: 0,
+          backgroundColor: c.surfaceWhite,
+          foregroundColor: c.textPrimary,
+          side: BorderSide(color: c.borderLight, width: 1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusMd),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
       extensions: [c],

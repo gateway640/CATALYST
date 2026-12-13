@@ -50,35 +50,55 @@ class _ForcePasswordChangeScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final c = context.colors;
+    final c = context.clean;
 
     return Scaffold(
+      backgroundColor: c.canvasBackground,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(CatalystSpacing.s24),
+            padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: CatalystCard(
-                padding: const EdgeInsets.all(CatalystSpacing.s24),
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: CleanCard(
+                padding: const EdgeInsets.all(28),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(LucideIcons.shieldCheck, size: 28, color: c.accent),
-                      const SizedBox(height: CatalystSpacing.s16),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: c.surfaceMuted,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.borderLight),
+                          ),
+                          child: Icon(
+                            LucideIcons.shieldCheck,
+                            size: 20,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       Text(
                         l10n.changePasswordTitle,
-                        style: Theme.of(context).textTheme.headlineMedium,
+                        style: Theme.of(context).textTheme.headlineLarge,
                       ),
-                      const SizedBox(height: CatalystSpacing.s8),
+                      const SizedBox(height: 4),
                       Text(
                         l10n.changePasswordSubtitle,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
-                      const SizedBox(height: CatalystSpacing.s20),
+                      const SizedBox(height: 20),
+                      const ShadDivider(),
+                      const SizedBox(height: 20),
                       CatalystTextField(
                         label: l10n.newPasswordLabel,
                         controller: _newPassCtrl,
@@ -88,6 +108,7 @@ class _ForcePasswordChangeScreenState
                           icon: Icon(
                             _obscure ? LucideIcons.eye : LucideIcons.eyeOff,
                             size: 16,
+                            color: c.textMuted,
                           ),
                           onPressed: () =>
                               setState(() => _obscure = !_obscure),
@@ -105,7 +126,7 @@ class _ForcePasswordChangeScreenState
                           return null;
                         },
                       ),
-                      const SizedBox(height: CatalystSpacing.s16),
+                      const SizedBox(height: 14),
                       CatalystTextField(
                         label: l10n.confirmPasswordLabel,
                         controller: _confirmPassCtrl,
@@ -116,23 +137,32 @@ class _ForcePasswordChangeScreenState
                             : null,
                       ),
                       if (_error != null) ...[
-                        const SizedBox(height: CatalystSpacing.s12),
-                        Text(
-                          _error!,
-                          style: TextStyle(fontSize: 13, color: c.danger),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: c.destructiveBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.destructiveBorder),
+                          ),
+                          child: Text(
+                            _error!,
+                            style: TextStyle(fontSize: 13, color: c.destructive),
+                          ),
                         ),
                       ],
-                      const SizedBox(height: CatalystSpacing.s20),
-                      CatalystButton(
+                      const SizedBox(height: 20),
+                      CleanButton(
                         label: l10n.updatePasswordAction,
                         fullWidth: true,
+                        size: CleanButtonSize.large,
                         isLoading: _isSaving,
                         onPressed: _submit,
                       ),
-                      const SizedBox(height: CatalystSpacing.s8),
-                      CatalystButton(
+                      const SizedBox(height: 8),
+                      CleanButton(
                         label: l10n.signOutAction,
-                        variant: CatalystButtonVariant.ghost,
+                        variant: CleanButtonVariant.ghost,
                         fullWidth: true,
                         onPressed: () =>
                             ref.read(bootControllerProvider.notifier).signOut(),

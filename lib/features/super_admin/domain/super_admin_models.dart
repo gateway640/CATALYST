@@ -113,3 +113,88 @@ abstract class ImpersonationState with _$ImpersonationState {
     required List<Map<String, dynamic>> admins,
   }) = _ImpersonationState;
 }
+
+class DailyPlatformActivity {
+  const DailyPlatformActivity({
+    required this.label,
+    required this.dateKey,
+    required this.auditActions,
+    required this.newUsers,
+  });
+
+  final String label;
+  final String dateKey;
+  final int auditActions;
+  final int newUsers;
+}
+
+class TenantUsageSummary {
+  const TenantUsageSummary({
+    required this.college,
+    required this.studentCount,
+    required this.facultyCount,
+    required this.adminCount,
+    required this.activeUsers7d,
+  });
+
+  final CollegeModel college;
+  final int studentCount;
+  final int facultyCount;
+  final int adminCount;
+  final int activeUsers7d;
+
+  int get totalUsers => studentCount + facultyCount + adminCount;
+  int get maxStudents => college.settings?.maxStudents ?? 500;
+  int get maxFaculty => college.settings?.maxFaculty ?? 50;
+  String get status => college.settings?.status ?? 'active';
+  String get plan => college.settings?.plan ?? 'trial';
+  int get enabledModulesCount {
+    final s = college.settings;
+    if (s == null) return 0;
+    return [
+      s.omrEnabled,
+      s.aiEnabled,
+      s.quizzesEnabled,
+      s.feesEnabled,
+      s.certificatesEnabled,
+    ].where((e) => e).length;
+  }
+}
+
+class PlatformAnalytics {
+  const PlatformAnalytics({
+    required this.metrics,
+    required this.trialColleges,
+    required this.activeUsers24h,
+    required this.activeUsers7d,
+    required this.newUsers7d,
+    required this.newUsersPrev7d,
+    required this.omrEnabledColleges,
+    required this.aiEnabledColleges,
+    required this.quizzesEnabledColleges,
+    required this.feesEnabledColleges,
+    required this.certificatesEnabledColleges,
+    required this.outboxProcessed,
+    required this.outboxPending,
+    required this.outboxFailed,
+    required this.dailyActivity,
+    required this.tenants,
+  });
+
+  final PlatformMetrics metrics;
+  final int trialColleges;
+  final int activeUsers24h;
+  final int activeUsers7d;
+  final int newUsers7d;
+  final int newUsersPrev7d;
+  final int omrEnabledColleges;
+  final int aiEnabledColleges;
+  final int quizzesEnabledColleges;
+  final int feesEnabledColleges;
+  final int certificatesEnabledColleges;
+  final int outboxProcessed;
+  final int outboxPending;
+  final int outboxFailed;
+  final List<DailyPlatformActivity> dailyActivity;
+  final List<TenantUsageSummary> tenants;
+}

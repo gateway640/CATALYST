@@ -1,6 +1,6 @@
 export 'package:iconsax_flutter/iconsax_flutter.dart';
 
-export '../widgets/shad_widgets.dart';
+export '../widgets/clean_widgets.dart';
 export 'catalyst_theme.dart';
 export 'catalyst_tokens.dart';
 export 'widgets/catalyst_adaptive_shell.dart';

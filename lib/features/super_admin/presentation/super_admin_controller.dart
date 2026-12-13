@@ -16,6 +16,10 @@ final platformMetricsProvider = FutureProvider<PlatformMetrics>(
   (ref) => ref.watch(superAdminRepositoryProvider).fetchMetrics(),
 );
 
+final platformAnalyticsProvider = FutureProvider<PlatformAnalytics>(
+  (ref) => ref.watch(superAdminRepositoryProvider).fetchPlatformAnalytics(),
+);
+
 final collegesListProvider =
     FutureProvider.family<List<CollegeModel>, bool>((ref, includeDeleted) {
   return ref

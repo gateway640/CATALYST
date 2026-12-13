@@ -23,6 +23,7 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
   bool _loading = true;
   bool _savingContact = false;
   bool _savingPass = false;
+  bool _obscurePass = true;
 
   @override
   void initState() {
@@ -95,181 +96,320 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     final locale = ref.watch(localeProvider);
     final college = _profile?['colleges'] as Map<String, dynamic>?;
 
     if (_loading) {
       return const Padding(
-        padding: EdgeInsets.all(CatalystSpacing.s24),
-        child: CatalystSkeletonLoader(height: 260),
+        padding: EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ShadSkeleton(height: 28, width: 220),
+            SizedBox(height: 16),
+            ShadSkeleton(height: 180),
+            SizedBox(height: 16),
+            ShadSkeleton(height: 140),
+          ],
+        ),
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Text('Account & Preferences',
-            style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: CatalystSpacing.s4),
-        Text(
-          'Manage your contact info, theme, language, and session security.',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: CatalystSpacing.s20),
-        CatalystCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 780),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Account & Preferences',
+              style: Theme.of(context).textTheme.headlineLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Manage your profile identity, contact info, language, and account security.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 20),
+            CleanCard(
+              padding: const EdgeInsets.all(20),
+              title: 'Profile & Contact',
+              subtitle: 'Your institutional identity and phone number',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CatalystAvatar(name: boot?.fullName ?? 'User', size: 44),
-                  const SizedBox(width: CatalystSpacing.s16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _profile?['full_name']?.toString() ??
-                              boot?.fullName ??
-                              'Catalyst User',
-                          style: Theme.of(context).textTheme.titleLarge,
+                  Row(
+                    children: [
+                      CatalystAvatar(name: boot?.fullName ?? 'User', size: 46),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _profile?['full_name']?.toString() ??
+                                  boot?.fullName ??
+                                  'Catalyst User',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_profile?['email'] ?? '—'}  •  ${college?['name'] ?? 'Platform'}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${_profile?['email'] ?? ''}  •  ${college?['name'] ?? 'Platform'}',
-                          style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      CleanStatusBadge(
+                        label: boot?.parsedRole?.displayLabel ?? 'User',
+                        tone: CleanStatusTone.neutral,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  const ShadDivider(),
+                  const SizedBox(height: 20),
+                  LayoutBuilder(
+                    builder: (_, box) {
+                      final wide = box.maxWidth >= 480;
+                      if (!wide) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            CatalystTextField(
+                              label: 'Contact Phone',
+                              controller: _phoneCtrl,
+                              hint: '+91 9876543210',
+                              keyboardType: TextInputType.phone,
+                              prefixIcon: LucideIcons.phone,
+                            ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: CleanButton(
+                                label: 'Save Contact',
+                                variant: CleanButtonVariant.outline,
+                                isLoading: _savingContact,
+                                onPressed: _savePhone,
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: CatalystTextField(
+                              label: 'Contact Phone',
+                              controller: _phoneCtrl,
+                              hint: '+91 9876543210',
+                              keyboardType: TextInputType.phone,
+                              prefixIcon: LucideIcons.phone,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          CleanButton(
+                            label: 'Save Contact',
+                            variant: CleanButtonVariant.outline,
+                            isLoading: _savingContact,
+                            onPressed: _savePhone,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            CleanCard(
+              padding: const EdgeInsets.all(20),
+              title: 'Workspace Preferences',
+              subtitle: 'Interface language and visual display mode',
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Workspace Appearance',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Clean high-clarity light surface theme enabled workspace-wide',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 12),
+                      const CleanStatusBadge(
+                        label: 'Clean Light Mode',
+                        tone: CleanStatusTone.success,
+                      ),
+                    ],
                   ),
-                  CatalystBadge(label: boot?.parsedRole?.displayLabel ?? 'User'),
+                  const SizedBox(height: 16),
+                  const ShadDivider(),
+                  const SizedBox(height: 16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Display Language',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Localized dates, labels & academic modules',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 210,
+                        child: DropdownButtonFormField<String>(
+                          initialValue: locale.languageCode,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'en', child: Text('English')),
+                            DropdownMenuItem(
+                                value: 'te', child: Text('తెలుగు (Telugu)')),
+                            DropdownMenuItem(
+                                value: 'hi', child: Text('हिन्दी (Hindi)')),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              ref
+                                  .read(localeProvider.notifier)
+                                  .setLocale(Locale(v));
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-              const Divider(height: 28),
-              Row(
+            ),
+            const SizedBox(height: 16),
+            CleanCard(
+              padding: const EdgeInsets.all(20),
+              title: 'Password & Security',
+              subtitle: 'Update password and access institutional tools',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: CatalystTextField(
-                      label: 'Contact Phone',
-                      controller: _phoneCtrl,
-                      hint: '+91 9876543210',
-                      keyboardType: TextInputType.phone,
-                    ),
+                  LayoutBuilder(
+                    builder: (_, box) {
+                      final wide = box.maxWidth >= 480;
+                      final field = CatalystTextField(
+                        label: 'New Password (minimum 8 characters)',
+                        controller: _newPassCtrl,
+                        obscureText: _obscurePass,
+                        prefixIcon: LucideIcons.lock,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePass
+                                ? LucideIcons.eye
+                                : LucideIcons.eyeOff,
+                            size: 16,
+                            color: c.textMuted,
+                          ),
+                          onPressed: () =>
+                              setState(() => _obscurePass = !_obscurePass),
+                        ),
+                      );
+                      final btn = CleanButton(
+                        label: 'Update Password',
+                        isLoading: _savingPass,
+                        onPressed: _changePassword,
+                      );
+                      if (!wide) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            field,
+                            const SizedBox(height: 12),
+                            Align(alignment: Alignment.centerRight, child: btn),
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(child: field),
+                          const SizedBox(width: 12),
+                          btn,
+                        ],
+                      );
+                    },
                   ),
-                  const SizedBox(width: CatalystSpacing.s12),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 20),
-                    child: CatalystButton(
-                      label: 'Update',
-                      isLoading: _savingContact,
-                      onPressed: _savePhone,
-                    ),
+                  const SizedBox(height: 20),
+                  const ShadDivider(),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          CleanButton(
+                            label: 'Privacy Policy & Terms',
+                            icon: LucideIcons.shield,
+                            variant: CleanButtonVariant.outline,
+                            size: CleanButtonSize.compact,
+                            onPressed: () => context.push('/privacy'),
+                          ),
+                          CleanButton(
+                            label: 'Verify Certificate',
+                            icon: LucideIcons.qrCode,
+                            variant: CleanButtonVariant.outline,
+                            size: CleanButtonSize.compact,
+                            onPressed: () => context.push('/verify-certificate'),
+                          ),
+                        ],
+                      ),
+                      CleanButton(
+                        label: 'Sign out',
+                        icon: LucideIcons.logOut,
+                        variant: CleanButtonVariant.destructive,
+                        size: CleanButtonSize.compact,
+                        onPressed: () =>
+                            ref.read(bootControllerProvider.notifier).signOut(),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        const SizedBox(height: CatalystSpacing.s16),
-        CatalystCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Appearance & Language',
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: CatalystSpacing.s12),
-              Wrap(
-                spacing: CatalystSpacing.s16,
-                runSpacing: CatalystSpacing.s12,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: CatalystBadge(
-                      label: 'THEME: SHADCN LIGHT ONLY',
-                      tone: CatalystBadgeTone.accent,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 220,
-                    child: DropdownButtonFormField<String>(
-                      initialValue: locale.languageCode,
-                      decoration: const InputDecoration(labelText: 'Language'),
-                      items: const [
-                        DropdownMenuItem(value: 'en', child: Text('English')),
-                        DropdownMenuItem(value: 'te', child: Text('తెలుగు (Telugu)')),
-                        DropdownMenuItem(value: 'hi', child: Text('हिन्दी (Hindi)')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          ref.read(localeProvider.notifier).setLocale(Locale(v));
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        CatalystCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Password & Security',
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: CatalystSpacing.s12),
-              Row(
-                children: [
-                  Expanded(
-                    child: CatalystTextField(
-                      label: 'New Password (min 8 chars)',
-                      controller: _newPassCtrl,
-                      obscureText: true,
-                    ),
-                  ),
-                  const SizedBox(width: CatalystSpacing.s12),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 20),
-                    child: CatalystButton(
-                      label: 'Change Password',
-                      variant: CatalystButtonVariant.secondary,
-                      isLoading: _savingPass,
-                      onPressed: _changePassword,
-                    ),
-                  ),
-                ],
-              ),
-              const Divider(height: 28),
-              Wrap(
-                spacing: CatalystSpacing.s12,
-                runSpacing: CatalystSpacing.s12,
-                children: [
-                  CatalystButton(
-                    label: 'Privacy Policy & Terms',
-                    icon: LucideIcons.shield,
-                    variant: CatalystButtonVariant.secondary,
-                    onPressed: () => context.push('/privacy'),
-                  ),
-                  CatalystButton(
-                    label: 'Verify a Certificate',
-                    icon: LucideIcons.qrCode,
-                    variant: CatalystButtonVariant.secondary,
-                    onPressed: () => context.push('/verify-certificate'),
-                  ),
-                  CatalystButton(
-                    label: 'Sign out',
-                    icon: LucideIcons.logOut,
-                    variant: CatalystButtonVariant.destructive,
-                    onPressed: () =>
-                        ref.read(bootControllerProvider.notifier).signOut(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/ui/catalyst_ui.dart';
@@ -12,6 +13,7 @@ import '../../academic/data/academic_repository.dart';
 import '../../attendance/data/attendance_repository.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../shared/data/shared_repository.dart';
+import '../../shared/presentation/notifications_screen.dart';
 import '../../super_admin/presentation/super_admin_controller.dart';
 import '../../../core/offline/local_database.dart';
 
@@ -37,296 +39,338 @@ class CollegeAdminShell extends ConsumerWidget {
     final destinations = [
       CatalystNavDestination(
         label: l10n.overviewNav,
-        icon: Iconsax.element_4_copy,
+        icon: LucideIcons.pieChart,
         route: '/college-admin',
-        group: 'Overview',
+        group: 'Dashboard',
+        groupIcon: LucideIcons.layoutDashboard,
         accentColor: ShadcnColors.blue,
       ),
       const CatalystNavDestination(
         label: 'Announcements',
-        icon: Iconsax.sms_notification_copy,
+        icon: LucideIcons.megaphone,
         route: '/college-admin/announcements',
-        group: 'Overview',
+        group: 'Dashboard',
+        groupIcon: LucideIcons.layoutDashboard,
         accentColor: ShadcnColors.orange,
       ),
       const CatalystNavDestination(
-        label: 'Leave Approvals',
-        icon: Iconsax.calendar_remove_copy,
-        route: '/college-admin/leaves',
-        group: 'Overview',
-        accentColor: ShadcnColors.amber,
-      ),
-      const CatalystNavDestination(
         label: 'Online Admissions',
-        icon: Iconsax.user_add_copy,
+        icon: LucideIcons.userPlus,
         route: '/college-admin/admissions',
         group: 'Admissions & People',
+        groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.emerald,
       ),
       const CatalystNavDestination(
         label: 'Students Directory',
-        icon: Iconsax.teacher_copy,
+        icon: LucideIcons.graduationCap,
         route: '/college-admin/people',
         group: 'Admissions & People',
+        groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Faculty & Roles',
-        icon: Iconsax.briefcase_copy,
+        icon: LucideIcons.briefcase,
         route: '/college-admin/faculty',
         group: 'Admissions & People',
+        groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.violet,
       ),
       const CatalystNavDestination(
         label: 'Bulk CSV Import',
-        icon: Iconsax.import_2_copy,
+        icon: LucideIcons.fileUp,
         route: '/college-admin/import',
         group: 'Admissions & People',
+        groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.cyan,
       ),
       const CatalystNavDestination(
         label: 'Promote & Audit',
-        icon: Iconsax.arrow_up_2_copy,
+        icon: LucideIcons.trendingUp,
         route: '/college-admin/promotion',
         group: 'Admissions & People',
+        groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.teal,
       ),
       const CatalystNavDestination(
         label: 'Years & Terms',
-        icon: Iconsax.calendar_1_copy,
+        icon: LucideIcons.calendarRange,
         route: '/college-admin/academics',
-        group: 'Academics & Schedule',
+        group: 'Academic Structure',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.blue,
       ),
       const CatalystNavDestination(
         label: 'Depts & Programs',
-        icon: Iconsax.layer_copy,
+        icon: LucideIcons.gitBranch,
         route: '/college-admin/departments',
-        group: 'Academics & Schedule',
+        group: 'Academic Structure',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Classes & Rooms',
-        icon: Iconsax.building_3_copy,
+        icon: LucideIcons.doorOpen,
         route: '/college-admin/classes',
-        group: 'Academics & Schedule',
+        group: 'Academic Structure',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.violet,
       ),
       const CatalystNavDestination(
         label: 'Subjects & Syllabus',
-        icon: Iconsax.book_1_copy,
+        icon: LucideIcons.bookMarked,
         route: '/college-admin/subjects',
-        group: 'Academics & Schedule',
+        group: 'Academic Structure',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.cyan,
       ),
       const CatalystNavDestination(
         label: 'Program Curriculum',
-        icon: Iconsax.hierarchy_2_copy,
+        icon: LucideIcons.listTree,
         route: '/college-admin/curriculum',
-        group: 'Academics & Schedule',
+        group: 'Academic Structure',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Teaching Assignments',
-        icon: Iconsax.clipboard_tick_copy,
+        icon: LucideIcons.userCheck,
         route: '/college-admin/teaching-map',
-        group: 'Academics & Schedule',
+        group: 'Academic Structure',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.teal,
       ),
       const CatalystNavDestination(
         label: 'Timetable Builder',
-        icon: Iconsax.calendar_2_copy,
+        icon: LucideIcons.calendarDays,
         route: '/college-admin/timetable-attendance',
-        group: 'Academics & Schedule',
+        group: 'Timetable & Attendance',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.blue,
       ),
       const CatalystNavDestination(
-        label: 'Substitutions',
-        icon: Iconsax.arrow_swap_horizontal_copy,
-        route: '/college-admin/substitutions',
-        group: 'Academics & Schedule',
-        accentColor: ShadcnColors.orange,
-      ),
-      const CatalystNavDestination(
         label: 'Period Slots',
-        icon: Iconsax.clock_copy,
+        icon: LucideIcons.clock,
         route: '/college-admin/period-slots',
-        group: 'Academics & Schedule',
+        group: 'Timetable & Attendance',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.violet,
       ),
       const CatalystNavDestination(
+        label: 'Substitutions',
+        icon: LucideIcons.arrowLeftRight,
+        route: '/college-admin/substitutions',
+        group: 'Timetable & Attendance',
+        groupIcon: LucideIcons.calendarClock,
+        accentColor: ShadcnColors.orange,
+      ),
+      const CatalystNavDestination(
         label: 'Attendance & Defaulters',
-        icon: Iconsax.user_tick_copy,
+        icon: LucideIcons.checkSquare,
         route: '/college-admin/attendance-overview',
-        group: 'Academics & Schedule',
+        group: 'Timetable & Attendance',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.emerald,
       ),
       const CatalystNavDestination(
         label: 'Corrections Queue',
-        icon: Iconsax.edit_2_copy,
+        icon: LucideIcons.fileEdit,
         route: '/college-admin/attendance-corrections',
-        group: 'Academics & Schedule',
+        group: 'Timetable & Attendance',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.rose,
       ),
       const CatalystNavDestination(
+        label: 'Leave Approvals',
+        icon: LucideIcons.calendarCheck2,
+        route: '/college-admin/leaves',
+        group: 'Timetable & Attendance',
+        groupIcon: LucideIcons.calendarClock,
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
         label: 'Calendar & Holidays',
-        icon: Iconsax.calendar_tick_copy,
+        icon: LucideIcons.calendarHeart,
         route: '/college-admin/calendar',
-        group: 'Academics & Schedule',
+        group: 'Timetable & Attendance',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.amber,
       ),
       const CatalystNavDestination(
         label: 'Exams & Validation',
-        icon: Iconsax.clipboard_text_copy,
+        icon: LucideIcons.fileCheck2,
         route: '/college-admin/exams-ops',
-        group: 'Exams, Fees & Certs',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Results & Revaluation',
-        icon: Iconsax.chart_21_copy,
+        icon: LucideIcons.barChart3,
         route: '/college-admin/results',
-        group: 'Exams, Fees & Certs',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.emerald,
       ),
       const CatalystNavDestination(
         label: 'Seating & Backlogs',
-        icon: Iconsax.category_2_copy,
+        icon: LucideIcons.layoutGrid,
         route: '/college-admin/seating',
-        group: 'Exams, Fees & Certs',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.violet,
       ),
       const CatalystNavDestination(
-        label: 'Fees & Receipts',
-        icon: Iconsax.wallet_money_copy,
-        route: '/college-admin/fees',
-        group: 'Exams, Fees & Certs',
-        accentColor: ShadcnColors.teal,
-      ),
-      const CatalystNavDestination(
-        label: 'Certificates',
-        icon: Iconsax.award_copy,
-        route: '/college-admin/certificates',
-        group: 'Exams, Fees & Certs',
-        accentColor: ShadcnColors.amber,
-      ),
-      const CatalystNavDestination(
         label: 'Assignments',
-        icon: Iconsax.task_square_copy,
+        icon: LucideIcons.clipboardList,
         route: '/college-admin/lms',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.blue,
       ),
       const CatalystNavDestination(
         label: 'Study Materials',
-        icon: Iconsax.folder_open_copy,
+        icon: LucideIcons.folderOpen,
         route: '/college-admin/materials',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.cyan,
       ),
       const CatalystNavDestination(
         label: 'Syllabus Progress',
-        icon: Iconsax.book_saved_copy,
+        icon: LucideIcons.bookOpenCheck,
         route: '/college-admin/syllabus-progress',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.emerald,
       ),
       const CatalystNavDestination(
         label: 'Course Registrations',
-        icon: Iconsax.book_copy,
+        icon: LucideIcons.listChecks,
         route: '/college-admin/course-reg',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Mentor Groups',
-        icon: Iconsax.heart_tick_copy,
+        icon: LucideIcons.heartHandshake,
         route: '/college-admin/mentoring',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.rose,
-      ),
-      const CatalystNavDestination(
-        label: 'Document Requests',
-        icon: Iconsax.document_text_copy,
-        route: '/college-admin/services',
-        group: 'Campus Ecosystem',
-        accentColor: ShadcnColors.blue,
-      ),
-      const CatalystNavDestination(
-        label: 'Feedback Surveys',
-        icon: Iconsax.message_favorite_copy,
-        route: '/college-admin/surveys',
-        group: 'Campus Ecosystem',
-        accentColor: ShadcnColors.rose,
-      ),
-      const CatalystNavDestination(
-        label: 'Grievance Helpdesk',
-        icon: Iconsax.message_question_copy,
-        route: '/college-admin/helpdesk',
-        group: 'Campus Ecosystem',
-        accentColor: ShadcnColors.orange,
       ),
       const CatalystNavDestination(
         label: 'Hostel & Mess',
-        icon: Iconsax.house_2_copy,
+        icon: LucideIcons.utensils,
         route: '/college-admin/hostel',
-        group: 'Campus Ecosystem',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
         accentColor: ShadcnColors.amber,
       ),
       const CatalystNavDestination(
         label: 'Hostel Gate Passes',
-        icon: Iconsax.scan_copy,
+        icon: LucideIcons.qrCode,
         route: '/college-admin/gate-pass',
-        group: 'Campus Ecosystem',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
         accentColor: ShadcnColors.orange,
       ),
       const CatalystNavDestination(
         label: 'Hostel Feedback',
-        icon: Iconsax.star_1_copy,
+        icon: LucideIcons.messageSquare,
         route: '/college-admin/hostel-feedback',
-        group: 'Campus Ecosystem',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
         accentColor: ShadcnColors.rose,
       ),
       const CatalystNavDestination(
         label: 'Bus & Fleet Routes',
-        icon: Iconsax.bus_copy,
+        icon: LucideIcons.busFront,
         route: '/college-admin/transport',
-        group: 'Campus Ecosystem',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.cyan,
       ),
       const CatalystNavDestination(
         label: 'Library & Books',
-        icon: Iconsax.archive_book_copy,
+        icon: LucideIcons.bookCopy,
         route: '/college-admin/library',
-        group: 'Campus Ecosystem',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Clubs & Events',
-        icon: Iconsax.flash_1_copy,
+        icon: LucideIcons.sparkles,
         route: '/college-admin/clubs-events',
-        group: 'Campus Ecosystem',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.violet,
       ),
       const CatalystNavDestination(
         label: 'Placement Cell',
-        icon: Iconsax.briefcase_copy,
+        icon: LucideIcons.building,
         route: '/college-admin/placements',
-        group: 'Campus Ecosystem',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.emerald,
       ),
       const CatalystNavDestination(
         label: 'Scholarships',
-        icon: Iconsax.medal_star_copy,
+        icon: LucideIcons.award,
         route: '/college-admin/scholarships',
-        group: 'Campus Ecosystem',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.teal,
+      ),
+      const CatalystNavDestination(
+        label: 'Fees & Receipts',
+        icon: LucideIcons.receipt,
+        route: '/college-admin/fees',
+        group: 'Fees & Certificates',
+        groupIcon: LucideIcons.wallet,
+        accentColor: ShadcnColors.teal,
+      ),
+      const CatalystNavDestination(
+        label: 'Certificates',
+        icon: LucideIcons.badgeCheck,
+        route: '/college-admin/certificates',
+        group: 'Fees & Certificates',
+        groupIcon: LucideIcons.wallet,
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
+        label: 'Document Requests',
+        icon: LucideIcons.fileText,
+        route: '/college-admin/services',
+        group: 'Services & System',
+        groupIcon: LucideIcons.lifeBuoy,
+        accentColor: ShadcnColors.blue,
+      ),
+      const CatalystNavDestination(
+        label: 'Feedback Surveys',
+        icon: LucideIcons.clipboardType,
+        route: '/college-admin/surveys',
+        group: 'Services & System',
+        groupIcon: LucideIcons.lifeBuoy,
+        accentColor: ShadcnColors.rose,
+      ),
+      const CatalystNavDestination(
+        label: 'Grievance Helpdesk',
+        icon: LucideIcons.headphones,
+        route: '/college-admin/helpdesk',
+        group: 'Services & System',
+        groupIcon: LucideIcons.lifeBuoy,
+        accentColor: ShadcnColors.orange,
       ),
       CatalystNavDestination(
         label: l10n.settingsNav,
-        icon: Iconsax.setting_2_copy,
+        icon: LucideIcons.settings,
         route: '/college-admin/settings',
-        group: 'System',
+        group: 'Services & System',
+        groupIcon: LucideIcons.lifeBuoy,
         accentColor: ShadcnColors.slate,
       ),
     ];
@@ -337,11 +381,17 @@ class CollegeAdminShell extends ConsumerWidget {
 
     return CatalystAdaptiveShell(
       title: destinations[safeIdx].label,
+      subtitle:
+          '${destinations[safeIdx].group ?? 'Campus Workspace'} • ${collegeProfile?['name'] ?? 'College Admin Portal'}',
+      brandTitle: CatalystAdaptiveShell.formatBrandTitle(collegeProfile),
+      brandTooltip: collegeProfile?['name']?.toString(),
       destinations: destinations,
       selectedIndex: safeIdx,
       onSelectIndex: (index) => context.go(destinations[index].route),
       userName: boot?.fullName ?? 'College Admin',
-      userRoleLabel: collegeProfile?['code']?.toString() ?? 'college_admin',
+      userRoleLabel: collegeProfile?['code'] != null
+          ? '${collegeProfile!['code'].toString().toUpperCase()} • College Admin'
+          : 'College Admin',
       isOffline: pendingSync > 0,
       impersonatingCollegeName: impersonation?.collegeName,
       onExitImpersonation: impersonation != null
@@ -352,7 +402,11 @@ class CollegeAdminShell extends ConsumerWidget {
           : null,
       onSignOut: () => ref.read(bootControllerProvider.notifier).signOut(),
       unreadNotificationCount: unread,
-      onOpenNotifications: () => context.push('/notifications'),
+      onOpenNotifications: () => openNotificationsSidePanel(
+        context,
+        ref,
+        onOpenFullInbox: () => context.push('/notifications'),
+      ),
       onOpenSettings: () => context.go('/college-admin/settings'),
       body: child,
     );
@@ -741,7 +795,7 @@ class _CollegeAdminDashboardScreenState
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final profileAsync = ref.watch(collegeProfileProvider);
     final summaryAsync = ref.watch(dashboardSummaryProvider);
     final depts = ref.watch(departmentsProvider).value ?? [];
@@ -771,13 +825,13 @@ class _CollegeAdminDashboardScreenState
         (stats['total_fee_dues'] as num?)?.toDouble() ?? 0.0;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
-            spacing: CatalystSpacing.s16,
-            runSpacing: CatalystSpacing.s12,
+            spacing: 16,
+            runSpacing: 12,
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -787,39 +841,40 @@ class _CollegeAdminDashboardScreenState
                   Text(
                     profileAsync.value?['name']?.toString() ??
                         'Institution Dashboard',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.headlineLarge,
                   ),
-                  const SizedBox(height: CatalystSpacing.s4),
+                  const SizedBox(height: 2),
                   Text(
-                    'Code: ${profileAsync.value?['code'] ?? '—'}  |  Attendance Threshold: ${profileAsync.value?['attendance_threshold_pct'] ?? 75}%',
+                    'Code: ${profileAsync.value?['code'] ?? '—'}  •  Attendance Threshold: ${profileAsync.value?['attendance_threshold_pct'] ?? 75}%',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
               ),
               Wrap(
-                spacing: CatalystSpacing.s8,
-                runSpacing: CatalystSpacing.s8,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  CatalystButton(
+                  CleanButton(
                     label: 'Setup Wizard',
-                    variant: CatalystButtonVariant.secondary,
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
                     icon: Iconsax.magic_star_copy,
                     onPressed: profileAsync.hasValue
                         ? () => _openSetupWizard(profileAsync.value!)
                         : null,
                   ),
-                  CatalystButton(
+                  CleanButton(
                     label: 'Export Data',
-                    variant: CatalystButtonVariant.secondary,
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
                     icon: Iconsax.export_2_copy,
                     isLoading: _exporting,
                     onPressed: _exportAllData,
                   ),
-                  CatalystButton(
+                  CleanButton(
                     label: 'Refresh',
-                    variant: CatalystButtonVariant.ghost,
+                    variant: CleanButtonVariant.ghost,
+                    size: CleanButtonSize.compact,
                     icon: Iconsax.global_refresh_copy,
                     onPressed: () {
                       ref.invalidate(collegeProfileProvider);
@@ -831,10 +886,10 @@ class _CollegeAdminDashboardScreenState
               ),
             ],
           ),
-          const SizedBox(height: CatalystSpacing.s20),
+          const SizedBox(height: 20),
           if (summaryAsync.hasError)
             Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s16),
+              padding: const EdgeInsets.only(bottom: 16),
               child: CatalystErrorState(
                 message: 'Live metrics error: ${summaryAsync.error}',
                 onRetry: () => ref.invalidate(dashboardSummaryProvider),
@@ -843,12 +898,12 @@ class _CollegeAdminDashboardScreenState
           if (profileAsync.hasValue &&
               profileAsync.value?['setup_completed_at'] == null)
             Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s20),
-              child: CatalystCard(
-                accentStripColor: ShadcnColors.blue,
+              padding: const EdgeInsets.only(bottom: 20),
+              child: CleanCard(
+                padding: const EdgeInsets.all(16),
                 child: Wrap(
-                  spacing: CatalystSpacing.s16,
-                  runSpacing: CatalystSpacing.s12,
+                  spacing: 16,
+                  runSpacing: 12,
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
@@ -856,29 +911,26 @@ class _CollegeAdminDashboardScreenState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          width: 40,
-                          height: 40,
+                          width: 36,
+                          height: 36,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: ShadcnColors.blue.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
+                            color: c.surfaceMuted,
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Iconsax.magic_star_copy,
-                            color: ShadcnColors.blue,
-                            size: 20,
+                            color: c.textPrimary,
+                            size: 18,
                           ),
                         ),
-                        const SizedBox(width: CatalystSpacing.s12),
+                        const SizedBox(width: 12),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'Finish your college initial setup',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w600),
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
                             Text(
                               'Configure academic year, department, program, and attendance policy.',
@@ -888,8 +940,9 @@ class _CollegeAdminDashboardScreenState
                         ),
                       ],
                     ),
-                    CatalystButton(
+                    CleanButton(
                       label: 'Launch Wizard',
+                      size: CleanButtonSize.compact,
                       onPressed: () => _openSetupWizard(profileAsync.value!),
                     ),
                   ],
@@ -900,64 +953,59 @@ class _CollegeAdminDashboardScreenState
             builder: (ctx, constraints) {
               final cols = constraints.maxWidth >= 1000
                   ? 4
-                  : (constraints.maxWidth >= 600 ? 2 : 1);
+                  : (constraints.maxWidth >= 560 ? 2 : 1);
               final cardWidth =
-                  (constraints.maxWidth - CatalystSpacing.s16 * (cols - 1)) /
-                      cols;
+                  (constraints.maxWidth - 16 * (cols - 1)) / cols;
               return Wrap(
-                spacing: CatalystSpacing.s16,
-                runSpacing: CatalystSpacing.s16,
+                spacing: 16,
+                runSpacing: 16,
                 children: [
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Active Students',
-                      value: '$totalStudents',
-                      subtitle: '${sections.length} active sections',
-                      chipLabel: 'Enrollment',
-                      gradient: ShadcnColors.purpleGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.teacher_copy,
-                      progress: 0.78,
+                      value: '$totalStudents',
+                      label: 'Active Students',
+                      trendText: '${sections.length} sections',
+                      trendPositive: true,
+                      comparisonText: 'enrolled',
                       onTap: () => context.go('/college-admin/people'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Faculty & Workload',
-                      value: '$totalFaculty',
-                      subtitle: '${assignments.length} mapped subject pairs',
-                      chipLabel: 'Teaching',
-                      gradient: ShadcnColors.blueGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.briefcase_copy,
-                      progress: 0.68,
+                      value: '$totalFaculty',
+                      label: 'Faculty & Workload',
+                      trendText: '${assignments.length} maps',
+                      comparisonText: 'active subjects',
                       onTap: () => context.go('/college-admin/faculty'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Pending Approvals',
-                      value: '$pendingTotal',
-                      subtitle:
-                          '$pendingLeaves leaves • $pendingMarks marks • $pendingCorrections corr',
-                      chipLabel: 'Action Queue',
-                      gradient: ShadcnColors.amberGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.calendar_remove_copy,
-                      progress: pendingTotal > 0 ? 0.85 : 0.25,
+                      value: '$pendingTotal',
+                      label: 'Pending Approvals',
+                      trendText: pendingTotal == 0
+                          ? 'All clear'
+                          : '$pendingLeaves leaves • $pendingMarks marks',
+                      trendPositive: pendingTotal == 0,
+                      comparisonText: '$pendingCorrections corr',
                       onTap: () => context.go('/college-admin/leaves'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Fee Balance Due',
-                      value: 'INR ${totalFeeDues.toStringAsFixed(0)}',
-                      subtitle: '$publishedExams published exams active',
-                      chipLabel: 'Finance',
-                      gradient: ShadcnColors.pinkGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.wallet_money_copy,
-                      progress: totalFeeDues > 0 ? 0.64 : 0.95,
+                      value: 'INR ${totalFeeDues.toStringAsFixed(0)}',
+                      label: 'Fee Balance Due',
+                      trendText: '$publishedExams published',
+                      trendPositive: totalFeeDues == 0,
+                      comparisonText: 'active exams',
                       onTap: () => context.go('/college-admin/fees'),
                     ),
                   ),
@@ -965,7 +1013,7 @@ class _CollegeAdminDashboardScreenState
               );
             },
           ),
-          const SizedBox(height: CatalystSpacing.s20),
+          const SizedBox(height: 20),
           LayoutBuilder(
             builder: (ctx, constraints) {
               final cols = constraints.maxWidth >= 1000

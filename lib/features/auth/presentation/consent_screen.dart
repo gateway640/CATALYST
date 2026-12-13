@@ -34,34 +34,53 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final c = context.colors;
+    final c = context.clean;
 
     return Scaffold(
+      backgroundColor: c.canvasBackground,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(CatalystSpacing.s24),
+            padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: CatalystCard(
-                padding: const EdgeInsets.all(CatalystSpacing.s24),
+              child: CleanCard(
+                padding: const EdgeInsets.all(28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
                       children: [
-                        Icon(LucideIcons.fileCheck, size: 22, color: c.accent),
-                        const SizedBox(width: CatalystSpacing.s12),
-                        Text(
-                          l10n.consentTitle,
-                          style: Theme.of(context).textTheme.headlineMedium,
+                        Container(
+                          width: 38,
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: c.surfaceMuted,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.borderLight),
+                          ),
+                          child: Icon(
+                            LucideIcons.fileCheck,
+                            size: 18,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            l10n.consentTitle,
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: CatalystSpacing.s16),
+                    const SizedBox(height: 16),
+                    const ShadDivider(),
+                    const SizedBox(height: 16),
                     const _PrivacyCopyBlock(),
-                    const SizedBox(height: CatalystSpacing.s16),
+                    const SizedBox(height: 16),
                     CheckboxListTile(
                       value: _checked,
                       contentPadding: EdgeInsets.zero,
@@ -69,24 +88,24 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                       onChanged: (v) => setState(() => _checked = v ?? false),
                       title: const Text(
                         'I acknowledge and accept the Catalyst institutional data privacy terms.',
-                        style: TextStyle(fontSize: 13),
+                        style: TextStyle(fontSize: 13.5),
                       ),
                     ),
-                    const SizedBox(height: CatalystSpacing.s16),
+                    const SizedBox(height: 16),
                     Row(
                       children: [
                         Expanded(
-                          child: CatalystButton(
+                          child: CleanButton(
                             label: l10n.signOutAction,
-                            variant: CatalystButtonVariant.secondary,
+                            variant: CleanButtonVariant.outline,
                             onPressed: () => ref
                                 .read(bootControllerProvider.notifier)
                                 .signOut(),
                           ),
                         ),
-                        const SizedBox(width: CatalystSpacing.s12),
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: CatalystButton(
+                          child: CleanButton(
                             label: l10n.consentAcceptAction,
                             isLoading: _submitting,
                             onPressed: _checked ? _accept : null,
@@ -110,15 +129,17 @@ class PrivacyTermsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     return Scaffold(
+      backgroundColor: c.canvasBackground,
       appBar: AppBar(title: const Text('Privacy policy & terms')),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(CatalystSpacing.s24),
+          padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
-            child: const CatalystCard(
-              padding: EdgeInsets.all(CatalystSpacing.s24),
+            child: const CleanCard(
+              padding: EdgeInsets.all(28),
               child: _PrivacyCopyBlock(),
             ),
           ),
@@ -140,7 +161,7 @@ class _PrivacyCopyBlock extends StatelessWidget {
           'Institutional Data Isolation & Student Privacy',
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: CatalystSpacing.s8),
+        const SizedBox(height: 8),
         Text(
           '1. Multi-tenant isolation: Your academic records, attendance, examination scores, '
           'and uploaded documents are strictly scoped to your institution and protected by '

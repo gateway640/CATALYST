@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/offline/local_database.dart';
@@ -11,6 +12,7 @@ import '../../attendance/data/attendance_repository.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../ecosystem/data/ecosystem_repository.dart';
 import '../../shared/data/shared_repository.dart';
+import '../../shared/presentation/notifications_screen.dart';
 
 class StudentShell extends ConsumerWidget {
   const StudentShell({
@@ -27,224 +29,256 @@ class StudentShell extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final boot = ref.watch(bootControllerProvider).value;
     final unread = ref.watch(unreadNotificationCountProvider);
+    final collegeProfile = ref.watch(collegeProfileProvider).value;
     final pendingSync = ref.watch(pendingOfflineCountProvider).value ?? 0;
 
     final destinations = [
       CatalystNavDestination(
         label: l10n.homeNav,
-        icon: Iconsax.home_2_copy,
+        icon: LucideIcons.home,
         route: '/student',
-        group: 'Home & Schedule',
+        group: 'Dashboard',
+        groupIcon: LucideIcons.layoutDashboard,
         accentColor: ShadcnColors.blue,
       ),
       const CatalystNavDestination(
+        label: 'Announcements',
+        icon: LucideIcons.megaphone,
+        route: '/student/more',
+        group: 'Dashboard',
+        groupIcon: LucideIcons.layoutDashboard,
+        accentColor: ShadcnColors.orange,
+      ),
+      const CatalystNavDestination(
         label: 'Attendance & What-If',
-        icon: Iconsax.calendar_tick_copy,
+        icon: LucideIcons.calendarCheck,
         route: '/student/attendance',
-        group: 'Home & Schedule',
+        group: 'Attendance & Timetable',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.emerald,
       ),
       const CatalystNavDestination(
         label: 'Weekly Timetable',
-        icon: Iconsax.calendar_2_copy,
+        icon: LucideIcons.calendarDays,
         route: '/student/timetable',
-        group: 'Home & Schedule',
-        accentColor: ShadcnColors.indigo,
-      ),
-      const CatalystNavDestination(
-        label: 'Results & Report Cards',
-        icon: Iconsax.award_copy,
-        route: '/student/academics',
-        group: 'Exams & AI Prep',
-        accentColor: ShadcnColors.emerald,
-      ),
-      const CatalystNavDestination(
-        label: 'Schedule & Hall Ticket',
-        icon: Iconsax.ticket_copy,
-        route: '/student/hall-ticket',
-        group: 'Exams & AI Prep',
-        accentColor: ShadcnColors.indigo,
-      ),
-      const CatalystNavDestination(
-        label: 'Model Papers',
-        icon: Iconsax.document_text_copy,
-        route: '/student/model-papers',
-        group: 'Exams & AI Prep',
-        accentColor: ShadcnColors.cyan,
-      ),
-      const CatalystNavDestination(
-        label: 'Quizzes',
-        icon: Iconsax.flash_1_copy,
-        route: '/student/quizzes',
-        group: 'Exams & AI Prep',
-        accentColor: ShadcnColors.orange,
-      ),
-      CatalystNavDestination(
-        label: l10n.aiPrepNav,
-        icon: Iconsax.magic_star_copy,
-        route: '/student/ai-prep',
-        group: 'Exams & AI Prep',
-        accentColor: ShadcnColors.violet,
-      ),
-      const CatalystNavDestination(
-        label: 'Assignments',
-        icon: Iconsax.task_square_copy,
-        route: '/student/lms',
-        group: 'LMS & Academics',
-        accentColor: ShadcnColors.blue,
-      ),
-      const CatalystNavDestination(
-        label: 'Study Materials',
-        icon: Iconsax.folder_open_copy,
-        route: '/student/materials',
-        group: 'LMS & Academics',
-        accentColor: ShadcnColors.cyan,
-      ),
-      const CatalystNavDestination(
-        label: 'Syllabus Tracker',
-        icon: Iconsax.book_saved_copy,
-        route: '/student/syllabus',
-        group: 'LMS & Academics',
-        accentColor: ShadcnColors.teal,
-      ),
-      const CatalystNavDestination(
-        label: 'Course Registration',
-        icon: Iconsax.book_copy,
-        route: '/student/courses',
-        group: 'LMS & Academics',
-        accentColor: ShadcnColors.indigo,
-      ),
-      const CatalystNavDestination(
-        label: 'My Mentor',
-        icon: Iconsax.heart_tick_copy,
-        route: '/student/mentor',
-        group: 'LMS & Academics',
-        accentColor: ShadcnColors.rose,
-      ),
-      const CatalystNavDestination(
-        label: 'Hostel & Mess Menu',
-        icon: Iconsax.house_2_copy,
-        route: '/student/hostel',
-        group: 'Hostel, Bus & Campus',
-        accentColor: ShadcnColors.amber,
-      ),
-      const CatalystNavDestination(
-        label: 'Hostel Gate Pass',
-        icon: Iconsax.scan_copy,
-        route: '/student/gate-pass',
-        group: 'Hostel, Bus & Campus',
-        accentColor: ShadcnColors.orange,
-      ),
-      const CatalystNavDestination(
-        label: 'Hostel Feedback',
-        icon: Iconsax.star_1_copy,
-        route: '/student/hostel-feedback',
-        group: 'Hostel, Bus & Campus',
-        accentColor: ShadcnColors.rose,
-      ),
-      const CatalystNavDestination(
-        label: 'Live Bus Tracking',
-        icon: Iconsax.bus_copy,
-        route: '/student/transport',
-        group: 'Hostel, Bus & Campus',
-        accentColor: ShadcnColors.cyan,
-      ),
-      const CatalystNavDestination(
-        label: 'Library & Borrowed',
-        icon: Iconsax.archive_book_copy,
-        route: '/student/library',
-        group: 'Hostel, Bus & Campus',
-        accentColor: ShadcnColors.indigo,
-      ),
-      const CatalystNavDestination(
-        label: 'Clubs & Events',
-        icon: Iconsax.cup_copy,
-        route: '/student/clubs',
-        group: 'Hostel, Bus & Campus',
-        accentColor: ShadcnColors.violet,
-      ),
-      const CatalystNavDestination(
-        label: 'Placement Drives',
-        icon: Iconsax.briefcase_copy,
-        route: '/student/campus-life',
-        group: 'Hostel, Bus & Campus',
-        accentColor: ShadcnColors.emerald,
-      ),
-      const CatalystNavDestination(
-        label: 'Scholarships',
-        icon: Iconsax.medal_star_copy,
-        route: '/student/scholarships',
-        group: 'Hostel, Bus & Campus',
-        accentColor: ShadcnColors.emerald,
-      ),
-      const CatalystNavDestination(
-        label: 'Fees & Online Pay',
-        icon: Iconsax.wallet_money_copy,
-        route: '/student/operations',
-        group: 'Fees, Certs & Services',
-        accentColor: ShadcnColors.teal,
-      ),
-      const CatalystNavDestination(
-        label: 'Certificates',
-        icon: Iconsax.shield_tick_copy,
-        route: '/student/certificates',
-        group: 'Fees, Certs & Services',
-        accentColor: ShadcnColors.amber,
-      ),
-      const CatalystNavDestination(
-        label: 'Document Requests',
-        icon: Iconsax.note_2_copy,
-        route: '/student/documents-req',
-        group: 'Fees, Certs & Services',
-        accentColor: ShadcnColors.blue,
-      ),
-      const CatalystNavDestination(
-        label: 'Surveys & Feedback',
-        icon: Iconsax.message_favorite_copy,
-        route: '/student/surveys',
-        group: 'Fees, Certs & Services',
-        accentColor: ShadcnColors.rose,
-      ),
-      const CatalystNavDestination(
-        label: 'Grievance Helpdesk',
-        icon: Iconsax.message_question_copy,
-        route: '/student/helpdesk',
-        group: 'Fees, Certs & Services',
-        accentColor: ShadcnColors.orange,
-      ),
-      const CatalystNavDestination(
-        label: 'Seating & Backlogs',
-        icon: Iconsax.category_2_copy,
-        route: '/student/seating',
-        group: 'Fees, Certs & Services',
+        group: 'Attendance & Timetable',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Leave Requests',
-        icon: Iconsax.calendar_remove_copy,
+        icon: LucideIcons.calendarOff,
         route: '/student/leave',
-        group: 'Fees, Certs & Services',
+        group: 'Attendance & Timetable',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.amber,
       ),
       const CatalystNavDestination(
-        label: 'Announcements',
-        icon: Iconsax.sms_notification_copy,
-        route: '/student/more',
-        group: 'Fees, Certs & Services',
+        label: 'Assignments',
+        icon: LucideIcons.clipboardList,
+        route: '/student/lms',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
+        accentColor: ShadcnColors.blue,
+      ),
+      const CatalystNavDestination(
+        label: 'Study Materials',
+        icon: LucideIcons.folderOpen,
+        route: '/student/materials',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
+        accentColor: ShadcnColors.cyan,
+      ),
+      const CatalystNavDestination(
+        label: 'Syllabus Tracker',
+        icon: LucideIcons.bookOpenCheck,
+        route: '/student/syllabus',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
+        accentColor: ShadcnColors.teal,
+      ),
+      const CatalystNavDestination(
+        label: 'Course Registration',
+        icon: LucideIcons.listChecks,
+        route: '/student/courses',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
+        accentColor: ShadcnColors.indigo,
+      ),
+      const CatalystNavDestination(
+        label: 'My Mentor',
+        icon: LucideIcons.heartHandshake,
+        route: '/student/mentor',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
+        accentColor: ShadcnColors.rose,
+      ),
+      const CatalystNavDestination(
+        label: 'Results & Report Cards',
+        icon: LucideIcons.barChart3,
+        route: '/student/academics',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.award,
+        accentColor: ShadcnColors.emerald,
+      ),
+      const CatalystNavDestination(
+        label: 'Schedule & Hall Ticket',
+        icon: LucideIcons.ticket,
+        route: '/student/hall-ticket',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.award,
+        accentColor: ShadcnColors.indigo,
+      ),
+      const CatalystNavDestination(
+        label: 'Model Papers',
+        icon: LucideIcons.fileText,
+        route: '/student/model-papers',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.award,
+        accentColor: ShadcnColors.cyan,
+      ),
+      const CatalystNavDestination(
+        label: 'Seating & Backlogs',
+        icon: LucideIcons.layoutGrid,
+        route: '/student/seating',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.award,
+        accentColor: ShadcnColors.indigo,
+      ),
+      const CatalystNavDestination(
+        label: 'Quizzes',
+        icon: LucideIcons.zap,
+        route: '/student/quizzes',
+        group: 'Quizzes & AI Prep',
+        groupIcon: LucideIcons.sparkles,
+        accentColor: ShadcnColors.orange,
+      ),
+      CatalystNavDestination(
+        label: l10n.aiPrepNav,
+        icon: LucideIcons.bot,
+        route: '/student/ai-prep',
+        group: 'Quizzes & AI Prep',
+        groupIcon: LucideIcons.sparkles,
+        accentColor: ShadcnColors.violet,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel & Mess Menu',
+        icon: LucideIcons.utensils,
+        route: '/student/hostel',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel Gate Pass',
+        icon: LucideIcons.qrCode,
+        route: '/student/gate-pass',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
+        accentColor: ShadcnColors.orange,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel Feedback',
+        icon: LucideIcons.messageSquare,
+        route: '/student/hostel-feedback',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
+        accentColor: ShadcnColors.rose,
+      ),
+      const CatalystNavDestination(
+        label: 'Live Bus Tracking',
+        icon: LucideIcons.busFront,
+        route: '/student/transport',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
+        accentColor: ShadcnColors.cyan,
+      ),
+      const CatalystNavDestination(
+        label: 'Library & Borrowed',
+        icon: LucideIcons.bookCopy,
+        route: '/student/library',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
+        accentColor: ShadcnColors.indigo,
+      ),
+      const CatalystNavDestination(
+        label: 'Clubs & Events',
+        icon: LucideIcons.calendarHeart,
+        route: '/student/clubs',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
+        accentColor: ShadcnColors.violet,
+      ),
+      const CatalystNavDestination(
+        label: 'Placement Drives',
+        icon: LucideIcons.briefcase,
+        route: '/student/campus-life',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
+        accentColor: ShadcnColors.emerald,
+      ),
+      const CatalystNavDestination(
+        label: 'Scholarships',
+        icon: LucideIcons.graduationCap,
+        route: '/student/scholarships',
+        group: 'Transport & Campus',
+        groupIcon: LucideIcons.bus,
+        accentColor: ShadcnColors.emerald,
+      ),
+      const CatalystNavDestination(
+        label: 'Fees & Online Pay',
+        icon: LucideIcons.receipt,
+        route: '/student/operations',
+        group: 'Fees & Certificates',
+        groupIcon: LucideIcons.wallet,
+        accentColor: ShadcnColors.teal,
+      ),
+      const CatalystNavDestination(
+        label: 'Certificates',
+        icon: LucideIcons.badgeCheck,
+        route: '/student/certificates',
+        group: 'Fees & Certificates',
+        groupIcon: LucideIcons.wallet,
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
+        label: 'Document Requests',
+        icon: LucideIcons.filePlus2,
+        route: '/student/documents-req',
+        group: 'Services & Profile',
+        groupIcon: LucideIcons.userCircle,
+        accentColor: ShadcnColors.blue,
+      ),
+      const CatalystNavDestination(
+        label: 'Surveys & Feedback',
+        icon: LucideIcons.clipboardType,
+        route: '/student/surveys',
+        group: 'Services & Profile',
+        groupIcon: LucideIcons.userCircle,
+        accentColor: ShadcnColors.rose,
+      ),
+      const CatalystNavDestination(
+        label: 'Grievance Helpdesk',
+        icon: LucideIcons.headphones,
+        route: '/student/helpdesk',
+        group: 'Services & Profile',
+        groupIcon: LucideIcons.userCircle,
         accentColor: ShadcnColors.orange,
       ),
       const CatalystNavDestination(
         label: 'My Profile & Docs',
-        icon: Iconsax.user_copy,
+        icon: LucideIcons.user,
         route: '/student/profile',
-        group: 'Profile',
+        group: 'Services & Profile',
+        groupIcon: LucideIcons.userCircle,
         accentColor: ShadcnColors.blue,
       ),
       CatalystNavDestination(
         label: l10n.settingsNav,
-        icon: Iconsax.setting_2_copy,
+        icon: LucideIcons.settings,
         route: '/student/settings',
-        group: 'Profile',
+        group: 'Services & Profile',
+        groupIcon: LucideIcons.userCircle,
         accentColor: ShadcnColors.slate,
       ),
     ];
@@ -255,16 +289,26 @@ class StudentShell extends ConsumerWidget {
 
     return CatalystAdaptiveShell(
       title: destinations[safeIdx].label,
+      subtitle:
+          '${destinations[safeIdx].group ?? 'Academics'} • ${collegeProfile?['name'] ?? 'Student Portal'}',
+      brandTitle: CatalystAdaptiveShell.formatBrandTitle(collegeProfile),
+      brandTooltip: collegeProfile?['name']?.toString(),
       destinations: destinations,
       selectedIndex: safeIdx,
       onSelectIndex: (index) => context.go(destinations[index].route),
       userName: boot?.fullName ?? 'Student',
-      userRoleLabel: 'student',
+      userRoleLabel: collegeProfile?['code'] != null
+          ? '${collegeProfile!['code'].toString().toUpperCase()} • Student'
+          : 'Student',
       isOffline: pendingSync > 0,
       onSignOut: () => ref.read(bootControllerProvider.notifier).signOut(),
       pendingSyncCount: pendingSync,
       unreadNotificationCount: unread,
-      onOpenNotifications: () => context.push('/notifications'),
+      onOpenNotifications: () => openNotificationsSidePanel(
+        context,
+        ref,
+        onOpenFullInbox: () => context.push('/notifications'),
+      ),
       onOpenSettings: () => context.go('/student/settings'),
       body: child,
     );
@@ -350,7 +394,7 @@ class _StudentDashboardScreenState
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     final summaryAsync = ref.watch(dashboardSummaryProvider);
     final profile = ref.watch(collegeProfileProvider).value;
@@ -374,13 +418,13 @@ class _StudentDashboardScreenState
     final certsCount = (stats['certificates_count'] as num?)?.toInt() ?? 0;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
-            spacing: CatalystSpacing.s12,
-            runSpacing: CatalystSpacing.s8,
+            spacing: 12,
+            runSpacing: 12,
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -389,28 +433,36 @@ class _StudentDashboardScreenState
                 children: [
                   Text(
                     'Welcome, ${boot?.fullName ?? 'Student'}',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.headlineLarge,
                   ),
-                  const SizedBox(height: CatalystSpacing.s4),
+                  const SizedBox(height: 2),
                   Text(
-                    '${profile?['name'] ?? 'Campus Portal'}  |  Classes, Attendance, Exams & Services',
+                    '${profile?['name'] ?? 'Campus Portal'}  •  Classes, Attendance, Exams & Services',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
               ),
               Wrap(
-                spacing: CatalystSpacing.s8,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  CatalystButton(
+                  CleanButton(
+                    label: 'My Timetable',
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
+                    icon: Iconsax.calendar_2_copy,
+                    onPressed: () => context.go('/student/timetable'),
+                  ),
+                  CleanButton(
                     label: 'AI Exam Prep',
+                    size: CleanButtonSize.compact,
                     icon: Iconsax.magic_star_copy,
                     onPressed: () => context.go('/student/ai-prep'),
                   ),
-                  CatalystButton(
+                  CleanButton(
                     label: 'Refresh',
-                    variant: CatalystButtonVariant.ghost,
+                    variant: CleanButtonVariant.ghost,
+                    size: CleanButtonSize.compact,
                     icon: Iconsax.global_refresh_copy,
                     onPressed: () {
                       ref.invalidate(dashboardSummaryProvider);
@@ -421,10 +473,10 @@ class _StudentDashboardScreenState
               ),
             ],
           ),
-          const SizedBox(height: CatalystSpacing.s20),
+          const SizedBox(height: 20),
           if (summaryAsync.hasError || _loadError != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s16),
+              padding: const EdgeInsets.only(bottom: 16),
               child: CatalystErrorState(
                 message: _loadError ?? summaryAsync.error.toString(),
                 onRetry: () {
@@ -434,107 +486,92 @@ class _StudentDashboardScreenState
               ),
             ),
           if (shortageCount > 0 || attPct < threshold) ...[
-            CatalystCard(
-              accentStripColor: ShadcnColors.rose,
-              padding: const EdgeInsets.all(CatalystSpacing.s16),
+            CleanCard(
+              padding: const EdgeInsets.all(14),
+              accentBorderColor: c.destructiveBorder,
               child: Row(
                 children: [
-                  const Icon(
-                    Iconsax.info_circle_copy,
-                    size: 20,
-                    color: ShadcnColors.rose,
-                  ),
-                  const SizedBox(width: CatalystSpacing.s12),
+                  Icon(Iconsax.info_circle_copy, size: 18, color: c.destructive),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Attendance Shortage Warning: $shortageCount subject(s) below ${threshold.toStringAsFixed(0)}% threshold (overall ${attPct.toStringAsFixed(1)}%). Open Attendance & What-If to plan recovery.',
+                      'Attendance Shortage Warning: $shortageCount subject(s) below ${threshold.toStringAsFixed(0)}% threshold (overall ${attPct.toStringAsFixed(1)}%).',
                       style: TextStyle(
-                        color: c.danger,
+                        fontSize: 13.5,
+                        color: c.destructive,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
-                  const SizedBox(width: CatalystSpacing.s8),
-                  CatalystButton(
+                  const SizedBox(width: 8),
+                  CleanButton(
                     label: 'What-If Tool',
-                    variant: CatalystButtonVariant.secondary,
-                    size: CatalystButtonSize.compact,
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
                     onPressed: () => context.go('/student/attendance'),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: CatalystSpacing.s16),
+            const SizedBox(height: 16),
           ],
           LayoutBuilder(
             builder: (ctx, constraints) {
               final cols = constraints.maxWidth >= 1000
                   ? 4
-                  : (constraints.maxWidth >= 600 ? 2 : 1);
+                  : (constraints.maxWidth >= 560 ? 2 : 1);
               final cardWidth =
-                  (constraints.maxWidth - CatalystSpacing.s16 * (cols - 1)) /
-                      cols;
+                  (constraints.maxWidth - 16 * (cols - 1)) / cols;
               return Wrap(
-                spacing: CatalystSpacing.s16,
-                runSpacing: CatalystSpacing.s16,
+                spacing: 16,
+                runSpacing: 16,
                 children: [
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Overall Attendance',
-                      value: '${attPct.toStringAsFixed(1)}%',
-                      subtitle: attPct < threshold
-                          ? 'Below ${threshold.toStringAsFixed(0)}% threshold ($shortageCount alerts)'
-                          : 'On track above ${threshold.toStringAsFixed(0)}%',
-                      chipLabel: 'Attendance',
-                      gradient: attPct < threshold
-                          ? ShadcnColors.pinkGradient
-                          : ShadcnColors.emeraldGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.calendar_tick_copy,
-                      progress: (attPct / 100.0).clamp(0.1, 1.0),
+                      value: '${attPct.toStringAsFixed(1)}%',
+                      label: 'Overall Attendance',
+                      trendText: attPct < threshold
+                          ? '$shortageCount alerts'
+                          : 'On track',
+                      trendPositive: attPct >= threshold,
+                      comparisonText: 'min ${threshold.toStringAsFixed(0)}%',
                       onTap: () => context.go('/student/attendance'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Exams & Results',
-                      value: '$pubResults',
-                      subtitle:
-                          'Latest SGPA: ${stats['latest_sgpa'] ?? 'Pending'}',
-                      chipLabel: 'Performance',
-                      gradient: ShadcnColors.purpleGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.award_copy,
-                      progress: pubResults > 0 ? 0.85 : 0.35,
+                      value: '$pubResults',
+                      label: 'Exams & Results',
+                      trendText: 'SGPA ${stats['latest_sgpa'] ?? 'Pending'}',
+                      trendPositive: pubResults > 0 ? true : null,
+                      comparisonText: 'published',
                       onTap: () => context.go('/student/academics'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Fee Balance Due',
-                      value: 'INR ${pendingFees.toStringAsFixed(0)}',
-                      subtitle: pendingFees > 0
-                          ? 'Tap to pay online & get receipt'
-                          : 'All tuition dues settled',
-                      chipLabel: 'Fees',
-                      gradient: ShadcnColors.amberGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.wallet_money_copy,
-                      progress: pendingFees > 0 ? 0.55 : 1.0,
+                      value: 'INR ${pendingFees.toStringAsFixed(0)}',
+                      label: 'Fee Balance Due',
+                      trendText: pendingFees == 0 ? 'Settled' : 'Due',
+                      trendPositive: pendingFees == 0,
+                      comparisonText: 'tuition & hostel',
                       onTap: () => context.go('/student/operations'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'AI Prep & Certs',
-                      value: '$aiUsed',
-                      subtitle:
-                          'AI prompts today • $certsCount digital certs',
-                      chipLabel: 'Study Hub',
-                      gradient: ShadcnColors.blueGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.magic_star_copy,
-                      progress: 0.72,
+                      value: '$aiUsed',
+                      label: 'AI Prep & Certs',
+                      trendText: '$certsCount certs',
+                      comparisonText: '• AI prompts today',
                       onTap: () => context.go('/student/ai-prep'),
                     ),
                   ),
@@ -542,7 +579,7 @@ class _StudentDashboardScreenState
               );
             },
           ),
-          const SizedBox(height: CatalystSpacing.s20),
+          const SizedBox(height: 20),
           LayoutBuilder(
             builder: (ctx, constraints) {
               final cols = constraints.maxWidth >= 1000

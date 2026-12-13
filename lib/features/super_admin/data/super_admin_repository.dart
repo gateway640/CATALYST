@@ -102,6 +102,195 @@ class SuperAdminRepository {
     );
   }
 
+  /// Live multi-tenant platform analytics computed from colleges, profiles,
+  /// recent audit logs, and outbox domain events.
+  Future<PlatformAnalytics> fetchPlatformAnalytics() async {
+    final collegesFuture = fetchColleges();
+    final profilesFuture = _client
+        .from('profiles')
+        .select('id, role, college_id, last_login_at, created_at')
+        .isFilter('deleted_at', null)
+        .then((rows) => rows.map((e) => Map<String, dynamic>.from(e)).toList());
+    final auditsFuture = fetchAuditLogs(limit: 200);
+    final eventsFuture = fetchDomainEvents();
+
+    final colleges = await collegesFuture;
+    final profileRows = await profilesFuture;
+    final audits = await auditsFuture;
+    final events = await eventsFuture;
+
+    final now = DateTime.now().toUtc();
+    final cutoff24h = now.subtract(const Duration(hours: 24));
+    final cutoff7d = now.subtract(const Duration(days: 7));
+    final cutoff14d = now.subtract(const Duration(days: 14));
+
+    var activeColleges = 0;
+    var trialColleges = 0;
+    var suspendedColleges = 0;
+    var omrEnabled = 0;
+    var aiEnabled = 0;
+    var quizzesEnabled = 0;
+    var feesEnabled = 0;
+    var certsEnabled = 0;
+
+    for (final c in colleges) {
+      final s = c.settings;
+      final status = s?.status ?? 'active';
+      final plan = s?.plan ?? 'trial';
+      if (status == 'active') {
+        activeColleges++;
+      } else {
+        suspendedColleges++;
+      }
+      if (plan == 'trial') trialColleges++;
+      if (s?.omrEnabled == true) omrEnabled++;
+      if (s?.aiEnabled == true) aiEnabled++;
+      if (s?.quizzesEnabled ?? true) quizzesEnabled++;
+      if (s?.feesEnabled ?? true) feesEnabled++;
+      if (s?.certificatesEnabled ?? true) certsEnabled++;
+    }
+
+    var superAdmins = 0;
+    var collegeAdmins = 0;
+    var faculty = 0;
+    var students = 0;
+    var active24h = 0;
+    var active7d = 0;
+    var newUsers7d = 0;
+    var newUsersPrev7d = 0;
+
+    final stuByCollege = <String, int>{};
+    final facByCollege = <String, int>{};
+    final admByCollege = <String, int>{};
+    final active7dByCollege = <String, int>{};
+    final newUsersByDay = <String, int>{};
+
+    for (final raw in profileRows) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      final role = row['role']?.toString();
+      final cid = row['college_id']?.toString();
+      switch (role) {
+        case 'super_admin':
+          superAdmins++;
+        case 'college_admin':
+          collegeAdmins++;
+          if (cid != null) admByCollege[cid] = (admByCollege[cid] ?? 0) + 1;
+        case 'faculty':
+          faculty++;
+          if (cid != null) facByCollege[cid] = (facByCollege[cid] ?? 0) + 1;
+        case 'student':
+          students++;
+          if (cid != null) stuByCollege[cid] = (stuByCollege[cid] ?? 0) + 1;
+      }
+
+      final lastLoginRaw = row['last_login_at']?.toString();
+      final lastLogin =
+          lastLoginRaw != null ? DateTime.tryParse(lastLoginRaw)?.toUtc() : null;
+      if (lastLogin != null) {
+        if (lastLogin.isAfter(cutoff24h)) active24h++;
+        if (lastLogin.isAfter(cutoff7d)) {
+          active7d++;
+          if (cid != null) {
+            active7dByCollege[cid] = (active7dByCollege[cid] ?? 0) + 1;
+          }
+        }
+      }
+
+      final createdRaw = row['created_at']?.toString();
+      final createdAt =
+          createdRaw != null ? DateTime.tryParse(createdRaw)?.toUtc() : null;
+      if (createdAt != null) {
+        if (createdAt.isAfter(cutoff7d)) {
+          newUsers7d++;
+          final localDay = _dayKey(createdAt.toLocal());
+          newUsersByDay[localDay] = (newUsersByDay[localDay] ?? 0) + 1;
+        } else if (createdAt.isAfter(cutoff14d)) {
+          newUsersPrev7d++;
+        }
+      }
+    }
+
+    final auditsByDay = <String, int>{};
+    for (final a in audits) {
+      final local = a.createdAt.toLocal();
+      final key = _dayKey(local);
+      auditsByDay[key] = (auditsByDay[key] ?? 0) + 1;
+    }
+
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final todayLocal = DateTime.now();
+    final dailyActivity = <DailyPlatformActivity>[];
+    for (var offset = 6; offset >= 0; offset--) {
+      final d = todayLocal.subtract(Duration(days: offset));
+      final key = _dayKey(d);
+      dailyActivity.add(
+        DailyPlatformActivity(
+          label: offset == 0 ? 'Today' : weekdays[d.weekday - 1],
+          dateKey: key,
+          auditActions: auditsByDay[key] ?? 0,
+          newUsers: newUsersByDay[key] ?? 0,
+        ),
+      );
+    }
+
+    var outboxProcessed = 0;
+    var outboxPending = 0;
+    var outboxFailed = 0;
+    for (final e in events) {
+      final status = e['status']?.toString() ?? 'pending';
+      if (status == 'processed') {
+        outboxProcessed++;
+      } else if (status == 'dead_letter' || status == 'retry') {
+        outboxFailed++;
+      } else {
+        outboxPending++;
+      }
+    }
+
+    final tenants = colleges
+        .map(
+          (c) => TenantUsageSummary(
+            college: c,
+            studentCount: stuByCollege[c.id] ?? 0,
+            facultyCount: facByCollege[c.id] ?? 0,
+            adminCount: admByCollege[c.id] ?? 0,
+            activeUsers7d: active7dByCollege[c.id] ?? 0,
+          ),
+        )
+        .toList();
+
+    return PlatformAnalytics(
+      metrics: PlatformMetrics(
+        totalColleges: colleges.length,
+        activeColleges: activeColleges,
+        suspendedOrExpiredColleges: suspendedColleges,
+        totalUsers: profileRows.length,
+        superAdmins: superAdmins,
+        collegeAdmins: collegeAdmins,
+        facultyCount: faculty,
+        studentCount: students,
+      ),
+      trialColleges: trialColleges,
+      activeUsers24h: active24h,
+      activeUsers7d: active7d,
+      newUsers7d: newUsers7d,
+      newUsersPrev7d: newUsersPrev7d,
+      omrEnabledColleges: omrEnabled,
+      aiEnabledColleges: aiEnabled,
+      quizzesEnabledColleges: quizzesEnabled,
+      feesEnabledColleges: feesEnabled,
+      certificatesEnabledColleges: certsEnabled,
+      outboxProcessed: outboxProcessed,
+      outboxPending: outboxPending,
+      outboxFailed: outboxFailed,
+      dailyActivity: dailyActivity,
+      tenants: tenants,
+    );
+  }
+
+  String _dayKey(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
   /// Creates a college, its default settings, grading/cert defaults, and primary College Admin atomically via Edge Function.
   Future<void> createCollegeWithAdmin({
     required String name,
@@ -149,13 +338,14 @@ class SuperAdminRepository {
 
   Future<List<Map<String, dynamic>>> searchUsersAcrossPlatform(String query) async {
     final q = query.trim();
-    if (q.isEmpty) return [];
-    final rows = await _client
+    var req = _client
         .from('profiles')
-        .select('id, role, full_name, email, status, college_id, colleges(name, code)')
-        .or('full_name.ilike.%$q%,email.ilike.%$q%')
-        .isFilter('deleted_at', null)
-        .limit(40);
+        .select('id, role, full_name, email, status, college_id, created_at, colleges(name, code)')
+        .isFilter('deleted_at', null);
+    if (q.isNotEmpty) {
+      req = req.or('full_name.ilike.%$q%,email.ilike.%$q%');
+    }
+    final rows = await req.order('created_at', ascending: false).limit(50);
     return rows.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 

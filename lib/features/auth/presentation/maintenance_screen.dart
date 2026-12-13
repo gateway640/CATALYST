@@ -45,19 +45,20 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final c = context.colors;
+    final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     final endsAt = boot?.activeMaintenanceEndsAt;
 
     return Scaffold(
+      backgroundColor: c.canvasBackground,
       body: SafeArea(
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(CatalystSpacing.s24),
+            padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: CatalystCard(
-                padding: const EdgeInsets.all(CatalystSpacing.s24),
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: CleanCard(
+                padding: const EdgeInsets.all(28),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -68,17 +69,17 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: c.warning.withValues(alpha: 0.14),
-                            borderRadius:
-                                BorderRadius.circular(CatalystRadius.control),
+                            color: c.warningBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: c.warningBorder),
                           ),
                           child: Icon(
                             LucideIcons.wrench,
-                            size: 20,
+                            size: 18,
                             color: c.warning,
                           ),
                         ),
-                        const SizedBox(width: CatalystSpacing.s12),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             l10n.maintenanceTitle,
@@ -87,21 +88,20 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: CatalystSpacing.s16),
+                    const SizedBox(height: 16),
                     Text(
                       boot?.activeMaintenanceMessage ??
                           'Scheduled maintenance is in progress.',
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                     if (endsAt != null) ...[
-                      const SizedBox(height: CatalystSpacing.s20),
+                      const SizedBox(height: 20),
                       Container(
-                        padding: const EdgeInsets.all(CatalystSpacing.s16),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: c.surfaceRaised,
-                          borderRadius:
-                              BorderRadius.circular(CatalystRadius.control),
-                          border: Border.all(color: c.borderHairline),
+                          color: c.canvasBackground,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: c.borderLight),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -112,26 +112,26 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
-                            const SizedBox(width: CatalystSpacing.s8),
+                            const SizedBox(width: 8),
                             Text(
                               _formatRemaining(endsAt),
                               style: catalystMonoStyle(
                                 context,
                                 fontSize: 18,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
                         ),
                       ),
                     ],
-                    const SizedBox(height: CatalystSpacing.s24),
+                    const SizedBox(height: 24),
                     Row(
                       children: [
                         Expanded(
-                          child: CatalystButton(
+                          child: CleanButton(
                             label: 'Check status',
-                            variant: CatalystButtonVariant.secondary,
+                            variant: CleanButtonVariant.outline,
                             icon: LucideIcons.refreshCw,
                             onPressed: () => ref
                                 .read(bootControllerProvider.notifier)
@@ -139,11 +139,11 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                           ),
                         ),
                         if (boot?.authenticated == true) ...[
-                          const SizedBox(width: CatalystSpacing.s12),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: CatalystButton(
+                            child: CleanButton(
                               label: l10n.signOutAction,
-                              variant: CatalystButtonVariant.ghost,
+                              variant: CleanButtonVariant.ghost,
                               onPressed: () => ref
                                   .read(bootControllerProvider.notifier)
                                   .signOut(),

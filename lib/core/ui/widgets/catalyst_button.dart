@@ -6,7 +6,7 @@ enum CatalystButtonVariant { primary, secondary, ghost, destructive }
 
 enum CatalystButtonSize { compact, standard, prominent }
 
-/// Consistent, accessible button with non-jumping loading spinner.
+/// Consistent FinScope / shadcn action button with smooth 8px radius and loading spinner.
 class CatalystButton extends StatelessWidget {
   const CatalystButton({
     required this.label,
@@ -28,9 +28,9 @@ class CatalystButton extends StatelessWidget {
   final bool fullWidth;
 
   double get _height => switch (size) {
-        CatalystButtonSize.compact => 32,
+        CatalystButtonSize.compact => 36,
         CatalystButtonSize.standard => 40,
-        CatalystButtonSize.prominent => 48,
+        CatalystButtonSize.prominent => 44,
       };
 
   @override
@@ -69,10 +69,10 @@ class CatalystButton extends StatelessWidget {
         width: fullWidth ? double.infinity : null,
         child: Material(
           color: bg,
-          borderRadius: BorderRadius.circular(CatalystRadius.control),
+          borderRadius: BorderRadius.circular(CatalystRadius.chip),
           child: InkWell(
             onTap: enabled ? onPressed : null,
-            borderRadius: BorderRadius.circular(CatalystRadius.control),
+            borderRadius: BorderRadius.circular(CatalystRadius.chip),
             child: Container(
               padding: EdgeInsets.symmetric(
                 horizontal: size == CatalystButtonSize.compact
@@ -80,10 +80,10 @@ class CatalystButton extends StatelessWidget {
                     : CatalystSpacing.s16,
               ),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(CatalystRadius.control),
+                borderRadius: BorderRadius.circular(CatalystRadius.chip),
                 border: border == Colors.transparent
                     ? null
-                    : Border.all(color: border),
+                    : Border.all(color: border, width: 1),
               ),
               child: Row(
                 mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
@@ -91,8 +91,8 @@ class CatalystButton extends StatelessWidget {
                 children: [
                   if (isLoading) ...[
                     SizedBox(
-                      width: 15,
-                      height: 15,
+                      width: 14,
+                      height: 14,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         valueColor: AlwaysStoppedAnimation<Color>(fg),
@@ -100,7 +100,7 @@ class CatalystButton extends StatelessWidget {
                     ),
                     const SizedBox(width: CatalystSpacing.s8),
                   ] else if (icon != null) ...[
-                    Icon(icon, size: 16, color: fg),
+                    Icon(icon, size: 15, color: fg),
                     const SizedBox(width: CatalystSpacing.s8),
                   ],
                   Flexible(
@@ -109,7 +109,7 @@ class CatalystButton extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: fg,
-                        fontSize: size == CatalystButtonSize.compact ? 13 : 14,
+                        fontSize: size == CatalystButtonSize.compact ? 13 : 13.5,
                         fontWeight: FontWeight.w500,
                       ),
                     ),

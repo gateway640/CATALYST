@@ -13,7 +13,7 @@ abstract final class CatalystToast {
   }) {
     final c = context.colors;
     final (accent, icon) = switch (tone) {
-      CatalystToastTone.info => (c.accent, LucideIcons.info),
+      CatalystToastTone.info => (const Color(0xFF2563EB), LucideIcons.info),
       CatalystToastTone.success => (c.success, LucideIcons.circleCheck),
       CatalystToastTone.warning => (c.warning, LucideIcons.triangleAlert),
       CatalystToastTone.danger => (c.danger, LucideIcons.circleAlert),
@@ -28,7 +28,7 @@ abstract final class CatalystToast {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(CatalystRadius.control),
-            side: BorderSide(color: c.borderHairline),
+            side: BorderSide(color: c.borderHairline, width: 1),
           ),
           content: Row(
             children: [
@@ -47,50 +47,56 @@ abstract final class CatalystToast {
   }
 }
 
-/// Consistent modal dialog shell.
+/// Consistent Clean SaaS modal dialog shell (0 elevation, 1px hairline border).
 Future<T?> showCatalystDialog<T>({
   required BuildContext context,
   required String title,
   required Widget content,
   List<Widget> actions = const [],
-  double maxWidth = 520,
+  double maxWidth = 460,
 }) {
   return showDialog<T>(
     context: context,
     useRootNavigator: false,
-    builder: (ctx) => Dialog(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: Padding(
-          padding: const EdgeInsets.all(CatalystSpacing.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(ctx).textTheme.titleLarge),
-              const SizedBox(height: CatalystSpacing.s16),
-              Flexible(child: SingleChildScrollView(child: content)),
-              if (actions.isNotEmpty) ...[
-                const SizedBox(height: CatalystSpacing.s24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < actions.length; i++) ...[
-                      if (i > 0) const SizedBox(width: CatalystSpacing.s8),
-                      actions[i],
-                    ],
-                  ],
-                ),
+    builder: (ctx) {
+      final c = ctx.colors;
+      return Dialog(
+        backgroundColor: c.surfaceCard,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CatalystRadius.card),
+          side: BorderSide(color: c.borderHairline, width: 1),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Padding(
+            padding: const EdgeInsets.all(CatalystSpacing.s24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: CatalystSpacing.s16),
+                Flexible(child: SingleChildScrollView(child: content)),
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: CatalystSpacing.s20),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: CatalystSpacing.s8,
+                    runSpacing: CatalystSpacing.s8,
+                    children: actions,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
-/// Consistent bottom sheet shell for phone filters and secondary forms.
+/// Consistent Clean SaaS bottom sheet shell with drag handle and hairline header rule.
 Future<T?> showCatalystBottomSheet<T>({
   required BuildContext context,
   required String title,
@@ -100,35 +106,60 @@ Future<T?> showCatalystBottomSheet<T>({
     context: context,
     useRootNavigator: false,
     isScrollControlled: true,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          CatalystSpacing.s20,
-          CatalystSpacing.s16,
-          CatalystSpacing.s20,
-          CatalystSpacing.s20 + MediaQuery.viewInsetsOf(ctx).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(title, style: Theme.of(ctx).textTheme.titleLarge),
-                ),
-                IconButton(
-                  tooltip: 'Close',
-                  icon: const Icon(LucideIcons.x, size: 18),
-                  onPressed: () => Navigator.of(ctx).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: CatalystSpacing.s12),
-            Flexible(child: SingleChildScrollView(child: child)),
-          ],
-        ),
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    elevation: 0,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(CatalystRadius.sheet),
       ),
     ),
+    builder: (ctx) {
+      final c = ctx.colors;
+      return SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.borderHairline,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child:
+                          Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      icon: Icon(LucideIcons.x, size: 18, color: c.textMuted),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: c.borderHairline),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(CatalystSpacing.s20),
+                  child: child,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }

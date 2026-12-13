@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../catalyst_tokens.dart';
-import 'catalyst_button.dart';
-import 'catalyst_card.dart';
+import '../../widgets/clean_widgets.dart';
 
 /// Consistent empty state for tables, lists, and dashboards.
 class CatalystEmptyState extends StatelessWidget {
@@ -24,48 +23,12 @@ class CatalystEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(CatalystSpacing.s24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: c.surfaceRaised,
-                  borderRadius: BorderRadius.circular(CatalystRadius.card),
-                  border: Border.all(color: c.borderHairline),
-                ),
-                child: Icon(icon, size: 22, color: c.textMuted),
-              ),
-              const SizedBox(height: CatalystSpacing.s16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: CatalystSpacing.s8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: CatalystSpacing.s20),
-                CatalystButton(
-                  label: actionLabel!,
-                  onPressed: onAction,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return ShadEmptyState(
+      title: title,
+      message: message,
+      icon: icon,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 }
@@ -87,32 +50,47 @@ class CatalystErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: CatalystCard(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: CleanCard(
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.circleAlert, size: 28, color: c.danger),
-              const SizedBox(height: CatalystSpacing.s12),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: c.destructiveBg,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  border: Border.all(color: c.destructiveBorder),
+                ),
+                child: Icon(
+                  LucideIcons.circleAlert,
+                  size: 20,
+                  color: c.destructive,
+                ),
+              ),
+              const SizedBox(height: 12),
               Text(
                 title,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              const SizedBox(height: CatalystSpacing.s8),
+              const SizedBox(height: 4),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               if (onRetry != null) ...[
-                const SizedBox(height: CatalystSpacing.s16),
-                CatalystButton(
+                const SizedBox(height: 16),
+                CleanButton(
                   label: retryLabel,
-                  variant: CatalystButtonVariant.secondary,
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
                   icon: LucideIcons.refreshCw,
                   onPressed: onRetry,
                 ),
@@ -125,7 +103,7 @@ class CatalystErrorState extends StatelessWidget {
   }
 }
 
-/// Quiet non-intrusive offline status strip.
+/// Quiet non-intrusive offline status strip using warm amber pastel tint.
 class CatalystOfflineBanner extends StatelessWidget {
   const CatalystOfflineBanner({
     this.message = 'You are offline. Queued changes will sync on reconnect.',
@@ -136,7 +114,7 @@ class CatalystOfflineBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
@@ -144,17 +122,21 @@ class CatalystOfflineBanner extends StatelessWidget {
         vertical: CatalystSpacing.s8,
       ),
       decoration: BoxDecoration(
-        color: c.warning.withValues(alpha: 0.14),
-        border: Border(bottom: BorderSide(color: c.warning.withValues(alpha: 0.35))),
+        color: c.warningBg,
+        border: Border(bottom: BorderSide(color: c.warningBorder)),
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.wifiOff, size: 16, color: c.warning),
+          Icon(LucideIcons.wifiOff, size: 15, color: c.warning),
           const SizedBox(width: CatalystSpacing.s8),
           Expanded(
             child: Text(
               message,
-              style: TextStyle(fontSize: 13, color: c.textPrimary),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
             ),
           ),
         ],
@@ -163,7 +145,7 @@ class CatalystOfflineBanner extends StatelessWidget {
   }
 }
 
-/// Monochromatic static skeleton placeholder (no aggressive looping shimmer).
+/// Subtle pulse skeleton matching card/table row dimensions.
 class CatalystSkeletonLoader extends StatelessWidget {
   const CatalystSkeletonLoader({
     this.height = 16,
@@ -178,14 +160,10 @@ class CatalystSkeletonLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
+    return ShadSkeleton(
       height: height,
       width: width,
-      decoration: BoxDecoration(
-        color: c.surfaceRaised,
-        borderRadius: BorderRadius.circular(radius),
-      ),
+      borderRadius: radius,
     );
   }
 }
@@ -201,30 +179,6 @@ class CatalystLoadingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(CatalystSpacing.s24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2.2),
-            ),
-            const SizedBox(height: CatalystSpacing.s12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: c.textSecondary),
-            ),
-          ],
-        ),
-      ),
-    );
+    return ShadLoadingState(message: message);
   }
 }

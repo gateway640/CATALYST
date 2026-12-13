@@ -58,8 +58,9 @@ class _VerifyCertificateScreenState
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     return Scaffold(
+      backgroundColor: c.canvasBackground,
       appBar: AppBar(
         title: const Text('Certificate Verification'),
         leading: IconButton(
@@ -70,60 +71,104 @@ class _VerifyCertificateScreenState
       ),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(CatalystSpacing.s24),
+          padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
-            child: CatalystCard(
-              padding: const EdgeInsets.all(CatalystSpacing.s24),
+            child: CleanCard(
+              padding: const EdgeInsets.all(28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
                     children: [
-                      Icon(LucideIcons.shieldCheck, size: 24, color: c.accent),
-                      const SizedBox(width: CatalystSpacing.s12),
+                      Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: c.surfaceMuted,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: c.borderLight),
+                        ),
+                        child: Icon(
+                          LucideIcons.shieldCheck,
+                          size: 18,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          'Verify Institutional Certificate',
-                          style: Theme.of(context).textTheme.titleLarge,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Verify Institutional Certificate',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            Text(
+                              'Enter serial number or QR verification token',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: CatalystSpacing.s8),
-                  Text(
-                    'Enter the Certificate Serial Number (e.g., CERT-2026-...) or QR verification token.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: CatalystSpacing.s16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CatalystTextField(
-                          label: 'Serial or Verification Token',
-                          controller: _tokenCtrl,
-                          hint: 'CERT-2026-XXXXXX',
-                          onFieldSubmitted: (_) => _verify(),
-                        ),
-                      ),
-                      const SizedBox(width: CatalystSpacing.s12),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 20),
-                        child: CatalystButton(
-                          label: 'Verify',
-                          isLoading: _loading,
-                          onPressed: _verify,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 20),
+                  const ShadDivider(),
+                  const SizedBox(height: 20),
+                  LayoutBuilder(
+                    builder: (_, box) {
+                      final wide = box.maxWidth >= 420;
+                      final field = CatalystTextField(
+                        label: 'Serial or Verification Token',
+                        controller: _tokenCtrl,
+                        hint: 'CERT-2026-XXXXXX',
+                        onFieldSubmitted: (_) => _verify(),
+                      );
+                      final btn = CleanButton(
+                        label: 'Verify',
+                        isLoading: _loading,
+                        onPressed: _verify,
+                      );
+                      if (!wide) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            field,
+                            const SizedBox(height: 12),
+                            btn,
+                          ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(child: field),
+                          const SizedBox(width: 12),
+                          btn,
+                        ],
+                      );
+                    },
                   ),
                   if (_error != null) ...[
-                    const SizedBox(height: CatalystSpacing.s16),
-                    Text(_error!, style: TextStyle(color: c.danger)),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: c.destructiveBg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: c.destructiveBorder),
+                      ),
+                      child: Text(
+                        _error!,
+                        style: TextStyle(fontSize: 13, color: c.destructive),
+                      ),
+                    ),
                   ],
                   if (_result != null) ...[
-                    const SizedBox(height: CatalystSpacing.s20),
+                    const SizedBox(height: 20),
                     _VerificationResultCard(data: _result!),
                   ],
                 ],
@@ -143,26 +188,27 @@ class _VerificationResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final found = data['found'] == true;
     final valid = data['valid'] == true;
     final isRevoked = data['is_revoked'] == true;
 
     if (!found) {
       return Container(
-        padding: const EdgeInsets.all(CatalystSpacing.s16),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: c.danger.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(CatalystRadius.control),
-          border: Border.all(color: c.danger.withValues(alpha: 0.4)),
+          color: c.destructiveBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: c.destructiveBorder),
         ),
         child: Row(
           children: [
-            Icon(LucideIcons.circleX, color: c.danger),
-            const SizedBox(width: CatalystSpacing.s12),
+            Icon(LucideIcons.circleX, size: 18, color: c.destructive),
+            const SizedBox(width: 12),
             const Expanded(
               child: Text(
                 'No matching certificate was found for this serial or token.',
+                style: TextStyle(fontSize: 13.5),
               ),
             ),
           ],
@@ -170,13 +216,16 @@ class _VerificationResultCard extends StatelessWidget {
       );
     }
 
-    final color = valid ? c.success : c.danger;
+    final bg = valid ? c.successBg : c.destructiveBg;
+    final border = valid ? c.successBorder : c.destructiveBorder;
+    final fg = valid ? c.success : c.destructive;
+
     return Container(
-      padding: const EdgeInsets.all(CatalystSpacing.s16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(CatalystRadius.control),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -185,21 +234,26 @@ class _VerificationResultCard extends StatelessWidget {
             children: [
               Icon(
                 valid ? LucideIcons.badgeCheck : LucideIcons.triangleAlert,
-                color: color,
+                size: 18,
+                color: fg,
               ),
-              const SizedBox(width: CatalystSpacing.s8),
-              CatalystBadge(
+              const SizedBox(width: 8),
+              CleanStatusBadge(
                 label: isRevoked ? 'REVOKED' : 'AUTHENTIC CERTIFICATE',
                 tone: valid
-                    ? CatalystBadgeTone.success
-                    : CatalystBadgeTone.danger,
+                    ? CleanStatusTone.success
+                    : CleanStatusTone.danger,
               ),
             ],
           ),
-          const Divider(height: 20),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: border),
+          const SizedBox(height: 12),
           _kv(context, 'Certificate', data['template_name']?.toString() ?? '-'),
-          _kv(context, 'Serial No', data['certificate_number']?.toString() ?? '-'),
-          _kv(context, 'Issued To', '${data['student_name']} (${data['pin_number']})'),
+          _kv(
+              context, 'Serial No', data['certificate_number']?.toString() ?? '-'),
+          _kv(
+              context, 'Issued To', '${data['student_name']} (${data['pin_number']})'),
           _kv(context, 'Institution', data['college_name']?.toString() ?? '-'),
           _kv(context, 'Issue Date', data['issue_date']?.toString() ?? '-'),
         ],
@@ -209,7 +263,7 @@ class _VerificationResultCard extends StatelessWidget {
 
   Widget _kv(BuildContext context, String k, String v) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           SizedBox(
@@ -217,7 +271,10 @@ class _VerificationResultCard extends StatelessWidget {
             child: Text(k, style: Theme.of(context).textTheme.bodySmall),
           ),
           Expanded(
-            child: Text(v, style: const TextStyle(fontWeight: FontWeight.w500)),
+            child: Text(
+              v,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/l10n/app_localizations.dart';
 import '../../../core/offline/local_database.dart';
@@ -9,6 +10,7 @@ import '../../academic/presentation/academic_providers.dart';
 import '../../attendance/data/attendance_repository.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../shared/data/shared_repository.dart';
+import '../../shared/presentation/notifications_screen.dart';
 
 class FacultyShell extends ConsumerWidget {
   const FacultyShell({
@@ -25,182 +27,224 @@ class FacultyShell extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final boot = ref.watch(bootControllerProvider).value;
     final unread = ref.watch(unreadNotificationCountProvider);
+    final collegeProfile = ref.watch(collegeProfileProvider).value;
     final pendingSync = ref.watch(pendingOfflineCountProvider).value ?? 0;
 
     final destinations = [
       CatalystNavDestination(
         label: l10n.todayNav,
-        icon: Iconsax.calendar_tick_copy,
+        icon: LucideIcons.calendarCheck,
         route: '/faculty',
-        group: 'Daily Teaching',
+        group: 'Dashboard',
+        groupIcon: LucideIcons.layoutDashboard,
         accentColor: ShadcnColors.blue,
       ),
-      CatalystNavDestination(
+      const CatalystNavDestination(
+        label: 'Announcements',
+        icon: LucideIcons.megaphone,
+        route: '/faculty/notices',
+        group: 'Dashboard',
+        groupIcon: LucideIcons.layoutDashboard,
+        accentColor: ShadcnColors.orange,
+      ),
+      const CatalystNavDestination(
         label: 'Mark Attendance',
-        icon: Iconsax.user_tick_copy,
+        icon: LucideIcons.userCheck,
         route: '/faculty/attendance',
-        group: 'Daily Teaching',
+        group: 'Attendance & Timetable',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.emerald,
       ),
       const CatalystNavDestination(
         label: 'Attendance History',
-        icon: Iconsax.clock_copy,
+        icon: LucideIcons.history,
         route: '/faculty/attendance-history',
-        group: 'Daily Teaching',
+        group: 'Attendance & Timetable',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.teal,
       ),
       const CatalystNavDestination(
         label: 'Timetable & Sections',
-        icon: Iconsax.calendar_2_copy,
+        icon: LucideIcons.calendarDays,
         route: '/faculty/teaching',
-        group: 'Daily Teaching',
+        group: 'Attendance & Timetable',
+        groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
+        label: 'Leave & Approvals',
+        icon: LucideIcons.calendarOff,
+        route: '/faculty/leaves',
+        group: 'Attendance & Timetable',
+        groupIcon: LucideIcons.calendarClock,
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
         label: 'Assignments',
-        icon: Iconsax.task_square_copy,
+        icon: LucideIcons.clipboardList,
         route: '/faculty/assignments',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.blue,
       ),
       const CatalystNavDestination(
         label: 'Study Materials',
-        icon: Iconsax.folder_open_copy,
+        icon: LucideIcons.folderOpen,
         route: '/faculty/materials',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.cyan,
       ),
       const CatalystNavDestination(
         label: 'Syllabus Tracker',
-        icon: Iconsax.book_saved_copy,
+        icon: LucideIcons.bookOpenCheck,
         route: '/faculty/syllabus',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.emerald,
       ),
       const CatalystNavDestination(
         label: 'Course Registrations',
-        icon: Iconsax.book_copy,
+        icon: LucideIcons.listChecks,
         route: '/faculty/courses',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Mentor Groups',
-        icon: Iconsax.heart_tick_copy,
+        icon: LucideIcons.heartHandshake,
         route: '/faculty/mentees',
-        group: 'LMS & Mentoring',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.rose,
       ),
       const CatalystNavDestination(
         label: 'Marks Entry',
-        icon: Iconsax.clipboard_tick_copy,
+        icon: LucideIcons.fileSpreadsheet,
         route: '/faculty/exams',
-        group: 'Exams, OMR & Quizzes',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
-        label: 'OMR Scanner',
-        icon: Iconsax.scan_barcode_copy,
-        route: '/faculty/omr',
-        group: 'Exams, OMR & Quizzes',
-        accentColor: ShadcnColors.violet,
-      ),
-      const CatalystNavDestination(
-        label: 'Instant OMR Result',
-        icon: Iconsax.flash_1_copy,
-        route: '/faculty/omr/instant',
-        group: 'Exams, OMR & Quizzes',
-        accentColor: ShadcnColors.pink,
-      ),
-      const CatalystNavDestination(
         label: 'Question Bank & Papers',
-        icon: Iconsax.clipboard_text_copy,
+        icon: LucideIcons.fileText,
         route: '/faculty/question-bank',
-        group: 'Exams, OMR & Quizzes',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.amber,
       ),
       const CatalystNavDestination(
         label: 'Model Papers',
-        icon: Iconsax.document_text_copy,
+        icon: LucideIcons.files,
         route: '/faculty/model-papers',
-        group: 'Exams, OMR & Quizzes',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.teal,
       ),
       const CatalystNavDestination(
-        label: 'Quizzes',
-        icon: Iconsax.flash_1_copy,
-        route: '/faculty/quizzes',
-        group: 'Exams, OMR & Quizzes',
-        accentColor: ShadcnColors.orange,
-      ),
-      const CatalystNavDestination(
-        label: 'Announcements',
-        icon: Iconsax.sms_notification_copy,
-        route: '/faculty/notices',
-        group: 'Campus & Support',
-        accentColor: ShadcnColors.orange,
-      ),
-      const CatalystNavDestination(
-        label: 'Leave & Approvals',
-        icon: Iconsax.calendar_remove_copy,
-        route: '/faculty/leaves',
-        group: 'Campus & Support',
-        accentColor: ShadcnColors.amber,
-      ),
-      const CatalystNavDestination(
-        label: 'Feedback Surveys',
-        icon: Iconsax.message_favorite_copy,
-        route: '/faculty/surveys',
-        group: 'Campus & Support',
-        accentColor: ShadcnColors.rose,
-      ),
-      const CatalystNavDestination(
-        label: 'Grievance Helpdesk',
-        icon: Iconsax.message_question_copy,
-        route: '/faculty/helpdesk',
-        group: 'Campus & Support',
-        accentColor: ShadcnColors.orange,
-      ),
-      const CatalystNavDestination(
         label: 'Seating & Invigilation',
-        icon: Iconsax.category_2_copy,
+        icon: LucideIcons.layoutGrid,
         route: '/faculty/services',
-        group: 'Campus & Support',
+        group: 'Exams & Results',
+        groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.violet,
       ),
       const CatalystNavDestination(
-        label: 'Hostel & Gate Passes',
-        icon: Iconsax.house_2_copy,
-        route: '/faculty/campus',
-        group: 'Campus & Support',
+        label: 'Quizzes',
+        icon: LucideIcons.zap,
+        route: '/faculty/quizzes',
+        group: 'Quizzes & OMR',
+        groupIcon: LucideIcons.scanLine,
+        accentColor: ShadcnColors.orange,
+      ),
+      const CatalystNavDestination(
+        label: 'OMR Scanner',
+        icon: LucideIcons.scanBarcode,
+        route: '/faculty/omr',
+        group: 'Quizzes & OMR',
+        groupIcon: LucideIcons.scanLine,
+        accentColor: ShadcnColors.violet,
+      ),
+      const CatalystNavDestination(
+        label: 'Instant OMR Result',
+        icon: LucideIcons.sparkles,
+        route: '/faculty/omr/instant',
+        group: 'Quizzes & OMR',
+        groupIcon: LucideIcons.scanLine,
+        accentColor: ShadcnColors.pink,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel & Mess',
+        icon: LucideIcons.utensils,
+        route: '/faculty/hostel',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
         accentColor: ShadcnColors.amber,
       ),
       const CatalystNavDestination(
+        label: 'Hostel Gate Passes',
+        icon: LucideIcons.qrCode,
+        route: '/faculty/campus',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
+        accentColor: ShadcnColors.orange,
+      ),
+      const CatalystNavDestination(
+        label: 'Hostel Feedback',
+        icon: LucideIcons.messageSquare,
+        route: '/faculty/hostel-feedback',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
+        accentColor: ShadcnColors.rose,
+      ),
+      const CatalystNavDestination(
         label: 'Live Bus Routes',
-        icon: Iconsax.bus_copy,
+        icon: LucideIcons.busFront,
         route: '/faculty/transport',
-        group: 'Campus & Support',
+        group: 'Campus & Transport',
+        groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.cyan,
       ),
       const CatalystNavDestination(
         label: 'Library Catalog',
-        icon: Iconsax.archive_book_copy,
+        icon: LucideIcons.bookCopy,
         route: '/faculty/library',
-        group: 'Campus & Support',
+        group: 'Campus & Transport',
+        groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.indigo,
       ),
       const CatalystNavDestination(
         label: 'Clubs & Events',
-        icon: Iconsax.star_1_copy,
+        icon: LucideIcons.calendarHeart,
         route: '/faculty/clubs',
-        group: 'Campus & Support',
+        group: 'Campus & Transport',
+        groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.violet,
+      ),
+      const CatalystNavDestination(
+        label: 'Feedback Surveys',
+        icon: LucideIcons.clipboardType,
+        route: '/faculty/surveys',
+        group: 'Support & Settings',
+        groupIcon: LucideIcons.lifeBuoy,
+        accentColor: ShadcnColors.rose,
+      ),
+      const CatalystNavDestination(
+        label: 'Grievance Helpdesk',
+        icon: LucideIcons.headphones,
+        route: '/faculty/helpdesk',
+        group: 'Support & Settings',
+        groupIcon: LucideIcons.lifeBuoy,
+        accentColor: ShadcnColors.orange,
       ),
       CatalystNavDestination(
         label: l10n.settingsNav,
-        icon: Iconsax.setting_2_copy,
+        icon: LucideIcons.settings,
         route: '/faculty/settings',
-        group: 'Campus & Support',
+        group: 'Support & Settings',
+        groupIcon: LucideIcons.lifeBuoy,
         accentColor: ShadcnColors.slate,
       ),
     ];
@@ -211,15 +255,25 @@ class FacultyShell extends ConsumerWidget {
 
     return CatalystAdaptiveShell(
       title: destinations[safeIdx].label,
+      subtitle:
+          '${destinations[safeIdx].group ?? 'Teaching'} • ${collegeProfile?['name'] ?? 'Faculty Portal'}',
+      brandTitle: CatalystAdaptiveShell.formatBrandTitle(collegeProfile),
+      brandTooltip: collegeProfile?['name']?.toString(),
       destinations: destinations,
       selectedIndex: safeIdx,
       onSelectIndex: (index) => context.go(destinations[index].route),
       userName: boot?.fullName ?? 'Faculty Member',
-      userRoleLabel: 'faculty',
+      userRoleLabel: collegeProfile?['code'] != null
+          ? '${collegeProfile!['code'].toString().toUpperCase()} • Faculty'
+          : 'Faculty Member',
       isOffline: pendingSync > 0,
       onSignOut: () => ref.read(bootControllerProvider.notifier).signOut(),
       unreadNotificationCount: unread,
-      onOpenNotifications: () => context.push('/notifications'),
+      onOpenNotifications: () => openNotificationsSidePanel(
+        context,
+        ref,
+        onOpenFullInbox: () => context.push('/notifications'),
+      ),
       onOpenSettings: () => context.go('/faculty/settings'),
       pendingSyncCount: pendingSync,
       onSyncOffline: () async {
@@ -298,7 +352,7 @@ class _FacultyDashboardScreenState
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     final summaryAsync = ref.watch(dashboardSummaryProvider);
     final pendingSync = ref.watch(pendingOfflineCountProvider).value ?? 0;
@@ -322,13 +376,13 @@ class _FacultyDashboardScreenState
     final draftMarks = (stats['draft_marks'] as num?)?.toInt() ?? 0;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
-            spacing: CatalystSpacing.s12,
-            runSpacing: CatalystSpacing.s12,
+            spacing: 12,
+            runSpacing: 12,
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -337,28 +391,36 @@ class _FacultyDashboardScreenState
                 children: [
                   Text(
                     'Welcome, ${boot?.fullName ?? 'Faculty'}',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.headlineLarge,
                   ),
-                  const SizedBox(height: CatalystSpacing.s4),
+                  const SizedBox(height: 2),
                   Text(
-                    'Today\'s periods, rapid attendance capture, LMS & OMR grading workspace.',
+                    'Today\'s classes, attendance capture, LMS & OMR grading desk',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
               ),
               Wrap(
-                spacing: CatalystSpacing.s8,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  CatalystButton(
+                  CleanButton(
+                    label: 'Instant OMR Result',
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
+                    icon: Iconsax.flash_1_copy,
+                    onPressed: () => context.go('/faculty/omr/instant'),
+                  ),
+                  CleanButton(
                     label: 'Take Attendance',
+                    size: CleanButtonSize.compact,
                     icon: Iconsax.user_tick_copy,
                     onPressed: () => context.go('/faculty/attendance'),
                   ),
-                  CatalystButton(
+                  CleanButton(
                     label: 'Refresh',
-                    variant: CatalystButtonVariant.ghost,
+                    variant: CleanButtonVariant.ghost,
+                    size: CleanButtonSize.compact,
                     icon: Iconsax.global_refresh_copy,
                     onPressed: () {
                       ref.invalidate(dashboardSummaryProvider);
@@ -369,10 +431,10 @@ class _FacultyDashboardScreenState
               ),
             ],
           ),
-          const SizedBox(height: CatalystSpacing.s20),
+          const SizedBox(height: 20),
           if (summaryAsync.hasError || _loadError != null)
             Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s16),
+              padding: const EdgeInsets.only(bottom: 16),
               child: CatalystErrorState(
                 message: _loadError ?? summaryAsync.error.toString(),
                 onRetry: () {
@@ -385,67 +447,57 @@ class _FacultyDashboardScreenState
             builder: (ctx, constraints) {
               final cols = constraints.maxWidth >= 1000
                   ? 4
-                  : (constraints.maxWidth >= 600 ? 2 : 1);
+                  : (constraints.maxWidth >= 560 ? 2 : 1);
               final cardWidth =
-                  (constraints.maxWidth - CatalystSpacing.s16 * (cols - 1)) /
-                      cols;
+                  (constraints.maxWidth - 16 * (cols - 1)) / cols;
               return Wrap(
-                spacing: CatalystSpacing.s16,
-                runSpacing: CatalystSpacing.s16,
+                spacing: 16,
+                runSpacing: 16,
                 children: [
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Today\'s Periods',
-                      value: '$todayCount',
-                      subtitle: 'Sessions marked today: $takenToday',
-                      chipLabel: 'Schedule',
-                      gradient: ShadcnColors.purpleGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.calendar_tick_copy,
-                      progress: todayCount == 0
-                          ? 0.3
-                          : (takenToday / todayCount).clamp(0.15, 1.0),
+                      value: '$todayCount',
+                      label: 'Today\'s Periods',
+                      trendText: '$takenToday marked',
+                      trendPositive: takenToday > 0,
+                      comparisonText: 'scheduled today',
                       onTap: () => context.go('/faculty/attendance'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Assigned Subjects',
-                      value: '$assignedSubjects',
-                      subtitle: '${_weekSlots.length} weekly slots scheduled',
-                      chipLabel: 'Courses',
-                      gradient: ShadcnColors.blueGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.book_1_copy,
-                      progress: 0.78,
+                      value: '$assignedSubjects',
+                      label: 'Assigned Subjects',
+                      trendText: '${_weekSlots.length} weekly',
+                      comparisonText: 'active slots',
                       onTap: () => context.go('/faculty/teaching'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Marks & OMR Queue',
-                      value: '$draftMarks',
-                      subtitle: 'Draft assessment papers awaiting submit',
-                      chipLabel: 'Grading',
-                      gradient: ShadcnColors.amberGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.clipboard_tick_copy,
-                      progress: draftMarks > 0 ? 0.55 : 0.92,
+                      value: '$draftMarks',
+                      label: 'Marks & OMR Queue',
+                      trendText: draftMarks > 0 ? '$draftMarks draft' : 'Up to date',
+                      trendPositive: draftMarks == 0,
+                      comparisonText: 'papers',
                       onTap: () => context.go('/faculty/exams'),
                     ),
                   ),
                   SizedBox(
                     width: cardWidth,
-                    child: CatalystGradientTrackerCard(
-                      title: 'Leaves & Sync',
-                      value: '$pendingLeaves',
-                      subtitle: pendingSync > 0
-                          ? '$pendingSync offline items queued'
-                          : 'Offline queue all synced',
-                      chipLabel: 'Approvals',
-                      gradient: ShadcnColors.pinkGradient,
+                    child: KpiMetricCard(
                       icon: Iconsax.sms_notification_copy,
-                      progress: pendingLeaves > 0 ? 0.65 : 0.95,
+                      value: '$pendingLeaves',
+                      label: 'Leaves & Sync',
+                      trendText: pendingSync > 0 ? '$pendingSync queued' : 'Synced',
+                      trendPositive: pendingSync == 0,
+                      comparisonText: 'offline queue',
                       onTap: () => context.go('/faculty/leaves'),
                     ),
                   ),
@@ -453,7 +505,7 @@ class _FacultyDashboardScreenState
               );
             },
           ),
-          const SizedBox(height: CatalystSpacing.s20),
+          const SizedBox(height: 20),
           LayoutBuilder(
             builder: (ctx, constraints) {
               final cols = constraints.maxWidth >= 1000

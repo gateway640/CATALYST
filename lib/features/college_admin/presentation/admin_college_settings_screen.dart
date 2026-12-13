@@ -17,46 +17,92 @@ class AdminCollegeSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminCollegeSettingsScreenState
-    extends ConsumerState<AdminCollegeSettingsScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabCtrl = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabCtrl.dispose();
-    super.dispose();
-  }
+    extends ConsumerState<AdminCollegeSettingsScreen> {
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TabBar(
-          controller: _tabCtrl,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: const [
-            Tab(text: 'College Branding & Policy'),
-            Tab(text: 'Account & Preferences'),
-          ],
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: TabBarView(
-            controller: _tabCtrl,
-            children: const [
-              _CollegeBrandingPolicyTab(),
-              AccountSettingsScreen(),
-            ],
+        Container(
+          color: c.canvasBackground,
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: c.surfaceMuted,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: c.borderLight),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _SettingsTabPill(
+                    label: 'College Branding & Policy',
+                    selected: _tab == 0,
+                    onTap: () => setState(() => _tab = 0),
+                  ),
+                  _SettingsTabPill(
+                    label: 'Account & Preferences',
+                    selected: _tab == 1,
+                    onTap: () => setState(() => _tab = 1),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
+        Expanded(
+          child: _tab == 0
+              ? const _CollegeBrandingPolicyTab()
+              : const AccountSettingsScreen(),
+        ),
       ],
+    );
+  }
+}
+
+class _SettingsTabPill extends StatelessWidget {
+  const _SettingsTabPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    return Material(
+      color: selected ? c.surfaceWhite : Colors.transparent,
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            border: selected ? Border.all(color: c.borderLight) : null,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? c.textPrimary : c.textSecondary,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -175,94 +221,184 @@ class _CollegeBrandingPolicyTabState
             .read(academicRepositoryProvider)
             .getCollegeLogoPublicUrl(col['logo_path']?.toString());
 
-        return ListView(
-          padding: const EdgeInsets.all(CatalystSpacing.s24),
-          children: [
-            CatalystCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Institutional Identity & Logo',
-                      style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: CatalystSpacing.s16),
-                  Wrap(
-                    spacing: CatalystSpacing.s16,
-                    runSpacing: CatalystSpacing.s12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CleanCard(
+                  padding: const EdgeInsets.all(20),
+                  title: 'Institutional Identity & Logo',
+                  subtitle:
+                      'Shown on login screens, PDF question papers, report cards & certificates',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      CatalystAvatar(
-                        name: col['name']?.toString() ?? 'C',
-                        imageUrl: logoUrl,
-                        size: 56,
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 12,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(col['name']?.toString() ?? '',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          Text('Unique College Code: ${col['code'] ?? ''}',
-                              style: Theme.of(context).textTheme.bodySmall),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CatalystAvatar(
+                                name: col['name']?.toString() ?? 'C',
+                                imageUrl: logoUrl,
+                                size: 52,
+                              ),
+                              const SizedBox(width: 14),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    col['name']?.toString() ?? '',
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'College Code: ${col['code'] ?? ''}',
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          CleanButton(
+                            label: 'Upload Logo',
+                            variant: CleanButtonVariant.outline,
+                            size: CleanButtonSize.compact,
+                            icon: LucideIcons.image,
+                            isLoading: _uploadingLogo,
+                            onPressed: () => _uploadLogo(collegeId),
+                          ),
                         ],
                       ),
-                      CatalystButton(
-                        label: 'Upload Logo',
-                        variant: CatalystButtonVariant.secondary,
-                        icon: LucideIcons.image,
-                        isLoading: _uploadingLogo,
-                        onPressed: () => _uploadLogo(collegeId),
+                      const SizedBox(height: 20),
+                      const ShadDivider(),
+                      const SizedBox(height: 20),
+                      CatalystTextField(
+                        controller: _nameCtrl,
+                        label: 'Institution Name',
+                      ),
+                      const SizedBox(height: 14),
+                      CatalystTextField(
+                        controller: _addressCtrl,
+                        label: 'Campus Address',
+                      ),
+                      const SizedBox(height: 14),
+                      LayoutBuilder(
+                        builder: (_, box) {
+                          final wide = box.maxWidth >= 500;
+                          if (!wide) {
+                            return Column(
+                              children: [
+                                CatalystTextField(
+                                  controller: _emailCtrl,
+                                  label: 'Official Email',
+                                ),
+                                const SizedBox(height: 14),
+                                CatalystTextField(
+                                  controller: _phoneCtrl,
+                                  label: 'Official Phone',
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: CatalystTextField(
+                                  controller: _emailCtrl,
+                                  label: 'Official Email',
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: CatalystTextField(
+                                  controller: _phoneCtrl,
+                                  label: 'Official Phone',
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
-                  const Divider(height: 28),
-                  CatalystTextField(
-                      controller: _nameCtrl, label: 'Institution Name'),
-                  const SizedBox(height: CatalystSpacing.s12),
-                  CatalystTextField(
-                      controller: _addressCtrl, label: 'Campus Address'),
-                  const SizedBox(height: CatalystSpacing.s12),
-                  Row(
+                ),
+                const SizedBox(height: 16),
+                CleanCard(
+                  padding: const EdgeInsets.all(20),
+                  title: 'Academic & Attendance Policy',
+                  subtitle:
+                      'Institution-wide threshold rules and faculty edit windows',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: CatalystTextField(
-                            controller: _emailCtrl, label: 'Official Email'),
+                      LayoutBuilder(
+                        builder: (_, box) {
+                          final wide = box.maxWidth >= 500;
+                          if (!wide) {
+                            return Column(
+                              children: [
+                                CatalystTextField(
+                                  controller: _thresholdCtrl,
+                                  label: 'Attendance Shortage Threshold %',
+                                  keyboardType: TextInputType.number,
+                                ),
+                                const SizedBox(height: 14),
+                                CatalystTextField(
+                                  controller: _editWinCtrl,
+                                  label: 'Faculty Edit Window (hours)',
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: CatalystTextField(
+                                  controller: _thresholdCtrl,
+                                  label: 'Attendance Shortage Threshold %',
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: CatalystTextField(
+                                  controller: _editWinCtrl,
+                                  label: 'Faculty Edit Window (hours)',
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
-                      const SizedBox(width: CatalystSpacing.s12),
-                      Expanded(
-                        child: CatalystTextField(
-                            controller: _phoneCtrl, label: 'Official Phone'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: CatalystSpacing.s12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CatalystTextField(
-                          controller: _thresholdCtrl,
-                          label: 'Attendance Shortage Threshold %',
-                          keyboardType: TextInputType.number,
+                      const SizedBox(height: 20),
+                      const ShadDivider(),
+                      const SizedBox(height: 16),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: CleanButton(
+                          label: 'Save Institution Policy',
+                          isLoading: _saving,
+                          onPressed: () => _savePolicy(collegeId),
                         ),
                       ),
-                      const SizedBox(width: CatalystSpacing.s12),
-                      Expanded(
-                        child: CatalystTextField(
-                          controller: _editWinCtrl,
-                          label: 'Faculty Edit Window (hours)',
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: CatalystSpacing.s20),
-                  CatalystButton(
-                    label: 'Save Institution Policy',
-                    isLoading: _saving,
-                    onPressed: () => _savePolicy(collegeId),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );

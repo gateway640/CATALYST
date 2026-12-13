@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 import '../catalyst_tokens.dart';
-import 'catalyst_card.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/clean_button.dart';
+import '../../widgets/clean_card.dart';
+import '../../widgets/clean_status_badge.dart';
 
 /// A scheduled class, exam, lab, or campus block item rendered on [CatalystWeeklySchedule].
 class CatalystScheduleBlock {
@@ -29,7 +32,7 @@ class CatalystScheduleBlock {
   final VoidCallback? onTap;
 }
 
-/// Interactive Jiron-inspired Weekly / Day / Agenda schedule block timeline.
+/// Clean FinScope/shadcn Weekly / Day / Agenda schedule panel with pure white event tiles.
 class CatalystWeeklySchedule extends StatefulWidget {
   const CatalystWeeklySchedule({
     required this.title,
@@ -69,106 +72,74 @@ class _CatalystWeeklyScheduleState extends State<CatalystWeeklySchedule> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final today = DateTime.now().weekday;
 
-    return CatalystCard(
-      padding: const EdgeInsets.all(CatalystSpacing.s20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: CatalystSpacing.s12,
-            runSpacing: CatalystSpacing.s8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: ShadcnColors.blue.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Iconsax.calendar_2_copy,
-                      size: 18,
-                      color: ShadcnColors.blue,
-                    ),
-                  ),
-                  const SizedBox(width: CatalystSpacing.s12),
-                  Text(
-                    widget.title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                ],
-              ),
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: c.surfaceCanvas,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: c.borderHairline),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _PillButton(
-                      label: 'Day',
-                      selected: _viewMode == 0,
-                      onTap: () => setState(() => _viewMode = 0),
-                    ),
-                    _PillButton(
-                      label: 'Week',
-                      selected: _viewMode == 1,
-                      onTap: () => setState(() => _viewMode = 1),
-                    ),
-                    _PillButton(
-                      label: 'Agenda',
-                      selected: _viewMode == 2,
-                      onTap: () => setState(() => _viewMode = 2),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: CatalystSpacing.s16),
-          if (widget.blocks.isEmpty)
-            Container(
+    return CleanCard(
+      padding: const EdgeInsets.all(20),
+      title: widget.title,
+      subtitle: '${widget.blocks.length} scheduled periods across active week',
+      trailing: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: c.surfaceMuted,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: c.borderLight),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _PillButton(
+              label: 'Day',
+              selected: _viewMode == 0,
+              onTap: () => setState(() => _viewMode = 0),
+            ),
+            _PillButton(
+              label: 'Week',
+              selected: _viewMode == 1,
+              onTap: () => setState(() => _viewMode = 1),
+            ),
+            _PillButton(
+              label: 'Agenda',
+              selected: _viewMode == 2,
+              onTap: () => setState(() => _viewMode = 2),
+            ),
+          ],
+        ),
+      ),
+      child: widget.blocks.isEmpty
+          ? Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                vertical: CatalystSpacing.s32,
-                horizontal: CatalystSpacing.s20,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
               decoration: BoxDecoration(
-                color: c.surfaceCanvas,
-                borderRadius: BorderRadius.circular(CatalystRadius.card),
-                border: Border.all(color: c.borderHairline),
+                color: c.canvasBackground,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.borderLight),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Iconsax.calendar_tick_copy,
-                    size: 32,
-                    color: ShadcnColors.blue,
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c.surfaceWhite,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: c.borderLight),
+                    ),
+                    child: Icon(
+                      Iconsax.calendar_tick_copy,
+                      size: 18,
+                      color: c.textSecondary,
+                    ),
                   ),
-                  const SizedBox(height: CatalystSpacing.s12),
+                  const SizedBox(height: 12),
                   Text(
                     widget.emptyTitle,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                    style: Theme.of(context).textTheme.titleMedium,
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: CatalystSpacing.s4),
+                  const SizedBox(height: 4),
                   Text(
                     widget.emptyMessage,
                     style: Theme.of(context).textTheme.bodySmall,
@@ -176,185 +147,166 @@ class _CatalystWeeklyScheduleState extends State<CatalystWeeklySchedule> {
                   ),
                   if (widget.emptyActionLabel != null &&
                       widget.onEmptyAction != null) ...[
-                    const SizedBox(height: CatalystSpacing.s12),
-                    FilledButton.icon(
+                    const SizedBox(height: 14),
+                    CleanButton(
+                      label: widget.emptyActionLabel!,
+                      size: CleanButtonSize.compact,
+                      icon: Iconsax.arrow_right_3_copy,
                       onPressed: widget.onEmptyAction,
-                      icon: const Icon(Iconsax.arrow_right_3_copy, size: 16),
-                      label: Text(widget.emptyActionLabel!),
                     ),
                   ],
                 ],
               ),
             )
-          else if (_viewMode == 1)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columnWidth = constraints.maxWidth > 760
-                    ? (constraints.maxWidth - 20) / 6
-                    : 152.0;
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final (day, label) in _dayLabels)
-                        Container(
-                          width: columnWidth,
-                          margin: const EdgeInsets.only(right: 4),
-                          padding: const EdgeInsets.all(CatalystSpacing.s8),
-                          decoration: BoxDecoration(
-                            color: day == today
-                                ? ShadcnColors.blue.withValues(alpha: 0.05)
-                                : c.surfaceCanvas.withValues(alpha: 0.55),
-                            borderRadius:
-                                BorderRadius.circular(CatalystRadius.card),
-                            border: day == today
-                                ? Border.all(
-                                    color: ShadcnColors.blue
-                                        .withValues(alpha: 0.28),
-                                  )
-                                : null,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: CatalystSpacing.s8,
+          : _viewMode == 1
+              ? LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columnWidth = constraints.maxWidth > 760
+                        ? (constraints.maxWidth - 40) / 6
+                        : 156.0;
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final (day, label) in _dayLabels)
+                            Container(
+                              width: columnWidth,
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: c.canvasBackground,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: day == today
+                                      ? c.textPrimary.withValues(alpha: 0.25)
+                                      : c.borderLight,
                                 ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      label,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: day == today
-                                            ? FontWeight.w700
-                                            : FontWeight.w600,
-                                        color: day == today
-                                            ? ShadcnColors.blue
-                                            : c.textSecondary,
-                                      ),
-                                    ),
-                                    if (day == today)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: ShadcnColors.blue,
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                        ),
-                                        child: const Text(
-                                          'Today',
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          label.toUpperCase(),
                                           style: TextStyle(
-                                            fontSize: 10,
-                                            color: Colors.white,
+                                            fontSize: 11,
                                             fontWeight: FontWeight.w600,
+                                            letterSpacing: 0.8,
+                                            color: day == today
+                                                ? c.textPrimary
+                                                : c.textMuted,
                                           ),
                                         ),
-                                      ),
-                                  ],
+                                        if (day == today)
+                                          const CleanStatusBadge(
+                                            label: 'Today',
+                                            tone: CleanStatusTone.blue,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  Builder(
+                                    builder: (context) {
+                                      final dayItems = widget.blocks
+                                          .where((b) => b.dayOfWeek == day)
+                                          .toList();
+                                      if (dayItems.isEmpty) {
+                                        return Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 16),
+                                          child: Text(
+                                            'Free',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: c.textMuted,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return Column(
+                                        children: [
+                                          for (final b in dayItems)
+                                            _ScheduleEventCard(block: b),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                )
+              : _viewMode == 0
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final (day, label) in _dayLabels)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    label: Text(
+                                        day == today ? '$label (Today)' : label),
+                                    selected: _selectedDay == day,
+                                    onSelected: (_) =>
+                                        setState(() => _selectedDay = day),
+                                  ),
                                 ),
-                              ),
-                              Builder(
-                                builder: (context) {
-                                  final dayItems = widget.blocks
-                                      .where((b) => b.dayOfWeek == day)
-                                      .toList();
-                                  if (dayItems.isEmpty) {
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: CatalystSpacing.s16,
-                                      ),
-                                      child: Text(
-                                        'No periods',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: c.textMuted,
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                  return Column(
-                                    children: [
-                                      for (final b in dayItems)
-                                        _ScheduleEventCard(block: b),
-                                    ],
-                                  );
-                                },
-                              ),
                             ],
                           ),
                         ),
-                    ],
-                  ),
-                );
-              },
-            )
-          else if (_viewMode == 0)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final (day, label) in _dayLabels)
-                        Padding(
-                          padding:
-                              const EdgeInsets.only(right: CatalystSpacing.s8),
-                          child: ChoiceChip(
-                            label: Text(day == today ? '$label (Today)' : label),
-                            selected: _selectedDay == day,
-                            onSelected: (_) =>
-                                setState(() => _selectedDay = day),
-                          ),
+                        const SizedBox(height: 12),
+                        Builder(
+                          builder: (context) {
+                            final dayItems = widget.blocks
+                                .where((b) => b.dayOfWeek == _selectedDay)
+                                .toList();
+                            if (dayItems.isEmpty) {
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 16),
+                                child: Text(
+                                  'No sessions scheduled for the selected day.',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              );
+                            }
+                            return Column(
+                              children: [
+                                for (var i = 0; i < dayItems.length; i++) ...[
+                                  if (i > 0)
+                                    Divider(height: 1, color: c.borderSubtle),
+                                  _AgendaRowCard(block: dayItems[i]),
+                                ],
+                              ],
+                            );
+                          },
                         ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: CatalystSpacing.s12),
-                Builder(
-                  builder: (context) {
-                    final dayItems = widget.blocks
-                        .where((b) => b.dayOfWeek == _selectedDay)
-                        .toList();
-                    if (dayItems.isEmpty) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: CatalystSpacing.s16,
-                        ),
-                        child: Text(
-                          'No sessions scheduled for the selected day.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      );
-                    }
-                    return Column(
-                      children: [
-                        for (final b in dayItems)
-                          _AgendaRowCard(block: b),
                       ],
-                    );
-                  },
-                ),
-              ],
-            )
-          else
-            Column(
-              children: [
-                for (final b in widget.blocks.take(10))
-                  _AgendaRowCard(block: b),
-              ],
-            ),
-        ],
-      ),
+                    )
+                  : Column(
+                      children: [
+                        for (var i = 0;
+                            i < widget.blocks.take(10).length;
+                            i++) ...[
+                          if (i > 0) Divider(height: 1, color: c.borderSubtle),
+                          _AgendaRowCard(block: widget.blocks[i]),
+                        ],
+                      ],
+                    ),
     );
   }
 }
@@ -372,22 +324,23 @@ class _PillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: CatalystMotion.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? ShadcnColors.blue : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
+          color: selected ? c.surfaceWhite : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: selected ? Border.all(color: c.borderLight) : null,
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 12.5,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? Colors.white : c.textSecondary,
+            color: selected ? c.textPrimary : c.textSecondary,
           ),
         ),
       ),
@@ -402,105 +355,106 @@ class _ScheduleEventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
+    final accent =
+        block.gradient.isNotEmpty ? block.gradient.first : c.accentBlue;
+
     return GestureDetector(
       onTap: block.onTap,
       child: Container(
         width: double.infinity,
-        margin: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-        padding: const EdgeInsets.all(CatalystSpacing.s12),
+        margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: block.gradient,
-          ),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: block.gradient.first.withValues(alpha: 0.28),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: c.surfaceWhite,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: c.borderLight),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.26),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      block.startTime,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: 3,
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(7),
                   ),
                 ),
-                if (block.badgeCount != null)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      block.badgeCount!,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: block.gradient.last,
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              block.startTime,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: c.textMuted,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (block.badgeCount != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.surfaceMuted,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                block.badgeCount!,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: 6),
+                      Text(
+                        block.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        block.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            Text(
-              block.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-                height: 1.25,
+                ),
               ),
-            ),
-            const SizedBox(height: CatalystSpacing.s4),
-            Text(
-              block.subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.white.withValues(alpha: 0.9),
-              ),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: 0.65,
-                minHeight: 4,
-                backgroundColor: Colors.white.withValues(alpha: 0.25),
-                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -514,44 +468,47 @@ class _AgendaRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      margin: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-      decoration: BoxDecoration(
-        color: c.surfaceCanvas,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.borderHairline),
-      ),
-      child: ListTile(
-        onTap: block.onTap,
-        leading: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: block.gradient),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            block.tag,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 11,
-            ),
+    final c = context.clean;
+    return ListTile(
+      onTap: block.onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      leading: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.surfaceMuted,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: c.borderLight),
+        ),
+        child: Text(
+          block.tag,
+          style: TextStyle(
+            color: c.textPrimary,
+            fontWeight: FontWeight.w600,
+            fontSize: 11,
           ),
         ),
-        title: Text(
-          block.title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-        subtitle: Text('${block.startTime} - ${block.endTime}  |  ${block.subtitle}'),
-        trailing: block.onTap != null
-            ? const Icon(Iconsax.arrow_right_3_copy, size: 18)
-            : null,
       ),
+      title: Text(
+        block.title,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: c.textPrimary,
+        ),
+      ),
+      subtitle: Text(
+        '${block.startTime} - ${block.endTime}  •  ${block.subtitle}',
+        style: TextStyle(
+          fontSize: 12.5,
+          color: c.textSecondary,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      trailing: block.onTap != null
+          ? Icon(Iconsax.arrow_right_3_copy, size: 16, color: c.textMuted)
+          : null,
     );
   }
 }

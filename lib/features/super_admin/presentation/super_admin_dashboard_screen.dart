@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/ui/catalyst_ui.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -17,372 +18,332 @@ class SuperAdminDashboardScreen extends ConsumerStatefulWidget {
 
 class _SuperAdminDashboardScreenState
     extends ConsumerState<SuperAdminDashboardScreen> {
-  bool _runningWorker = false;
-
-  Future<void> _openBroadcastDialog() async {
-    final titleCtrl = TextEditingController();
-    final bodyCtrl = TextEditingController();
-    final ok = await showCatalystDialog<bool>(
-      context: context,
-      title: 'Broadcast Announcement to College Admins',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CatalystTextField(label: 'Title', controller: titleCtrl),
-          const SizedBox(height: CatalystSpacing.s12),
-          CatalystTextField(
-            label: 'Message',
-            controller: bodyCtrl,
-            maxLines: 3,
-          ),
-        ],
-      ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Broadcast',
-          onPressed: () => Navigator.pop(context, true),
-        ),
-      ],
-    );
-    if (ok == true && titleCtrl.text.trim().isNotEmpty) {
-      final recipients = await ref
-          .read(superAdminRepositoryProvider)
-          .broadcastAnnouncement(
-            title: titleCtrl.text,
-            body: bodyCtrl.text,
-          );
-      if (mounted) {
-        CatalystToast.show(
-          context,
-          'Broadcast sent to $recipients college admin(s).',
-          tone: CatalystToastTone.success,
-        );
-      }
-    }
+  void _refreshAll() {
+    ref.invalidate(platformAnalyticsProvider);
+    ref.invalidate(platformMetricsProvider);
   }
 
   @override
   Widget build(BuildContext context) {
-    final metricsAsync = ref.watch(platformMetricsProvider);
-    final auditAsync = ref.watch(_recentAuditsProvider);
-    final eventsAsync = ref.watch(_domainEventsProvider);
+    final c = context.clean;
+    final analyticsAsync = ref.watch(platformAnalyticsProvider);
     final boot = ref.watch(bootControllerProvider).value;
 
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(platformMetricsProvider);
-        ref.invalidate(_recentAuditsProvider);
-        ref.invalidate(_domainEventsProvider);
-      },
+      onRefresh: () async => _refreshAll(),
       child: ListView(
-        padding: const EdgeInsets.all(CatalystSpacing.s24),
+        padding: const EdgeInsets.all(20),
         children: [
-          Wrap(
-            spacing: CatalystSpacing.s12,
-            runSpacing: CatalystSpacing.s8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'Platform Control Center',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              Wrap(
-                spacing: CatalystSpacing.s8,
-                children: [
-                  CatalystButton(
-                    label: 'Broadcast to Admins',
-                    variant: CatalystButtonVariant.secondary,
-                    icon: Iconsax.sms_notification_copy,
-                    onPressed: _openBroadcastDialog,
-                  ),
-                  CatalystButton(
-                    label: 'Run Outbox Worker',
-                    icon: Iconsax.flash_1_copy,
-                    isLoading: _runningWorker,
-                    onPressed: () async {
-                      setState(() => _runningWorker = true);
-                      try {
-                        final res = await ref
-                            .read(superAdminRepositoryProvider)
-                            .runOutboxWorkerNow();
-                        ref.invalidate(_domainEventsProvider);
-                        if (context.mounted) {
-                          CatalystToast.show(
-                            context,
-                            'Worker ran: processed ${res['processed'] ?? 0}, failed ${res['failed'] ?? 0}.',
-                            tone: CatalystToastTone.success,
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          CatalystToast.show(context, '$e',
-                              tone: CatalystToastTone.danger);
-                        }
-                      } finally {
-                        if (mounted) setState(() => _runningWorker = false);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: CatalystSpacing.s16),
           if (boot?.globalMaintenance == true) ...[
-            CatalystCard(
-              padding: const EdgeInsets.all(CatalystSpacing.s16),
+            CleanCard(
+              padding: const EdgeInsets.all(14),
+              accentBorderColor: c.warningBorder,
               child: Row(
                 children: [
-                  Icon(
-                    Iconsax.info_circle_copy,
-                    size: 18,
-                    color: context.colors.warning,
-                  ),
-                  const SizedBox(width: CatalystSpacing.s12),
+                  Icon(LucideIcons.triangleAlert, size: 16, color: c.warning),
+                  const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
-                      'Global maintenance mode is active. Non-super-admin users are blocked.',
+                      'Global maintenance mode is active. Non-super-admin users are currently blocked.',
+                      style: TextStyle(fontSize: 13.5),
                     ),
+                  ),
+                  CleanButton(
+                    label: 'Manage',
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
+                    onPressed: () => context.go('/super-admin/maintenance'),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: CatalystSpacing.s20),
+            const SizedBox(height: 16),
           ],
-          metricsAsync.when(
-            loading: () => const _MetricsSkeleton(),
+          analyticsAsync.when(
+            loading: () => const _DashboardSkeleton(),
             error: (e, _) => CatalystErrorState(
               message: e.toString(),
-              onRetry: () => ref.invalidate(platformMetricsProvider),
+              onRetry: _refreshAll,
             ),
-            data: (m) => LayoutBuilder(
-              builder: (ctx, constraints) {
-                final cols = constraints.maxWidth >= 1000
-                    ? 4
-                    : (constraints.maxWidth >= 600 ? 2 : 1);
-                final cardWidth = (constraints.maxWidth -
-                        CatalystSpacing.s16 * (cols - 1)) /
-                    cols;
-                return Wrap(
-                  spacing: CatalystSpacing.s16,
-                  runSpacing: CatalystSpacing.s16,
-                  children: [
-                    SizedBox(
-                      width: cardWidth,
-                      child: ShadMetricCard(
-                        label: 'Total Colleges',
-                        value: '${m.totalColleges}',
-                        caption: '${m.activeColleges} active live tenants',
-                        icon: Iconsax.buildings_2_copy,
-                        onTap: () => context.go('/super-admin/colleges'),
-                      ),
-                    ),
-                    SizedBox(
-                      width: cardWidth,
-                      child: ShadMetricCard(
-                        label: 'Platform Users',
-                        value: '${m.totalUsers}',
-                        caption:
-                            '${m.collegeAdmins} admins • ${m.facultyCount} faculty',
-                        icon: Iconsax.people_copy,
-                        onTap: () => context.go('/super-admin/users'),
-                      ),
-                    ),
-                    SizedBox(
-                      width: cardWidth,
-                      child: ShadMetricCard(
-                        label: 'Enrolled Students',
-                        value: '${m.studentCount}',
-                        caption: 'Across all active campuses',
-                        icon: Iconsax.teacher_copy,
-                        onTap: () => context.go('/super-admin/colleges'),
-                      ),
-                    ),
-                    SizedBox(
-                      width: cardWidth,
-                      child: ShadMetricCard(
-                        label: 'Suspended / Expired',
-                        value: '${m.suspendedOrExpiredColleges}',
-                        caption: 'Tenant access restricted',
-                        icon: Iconsax.shield_tick_copy,
-                        onTap: () => context.go('/super-admin/maintenance'),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: CatalystSpacing.s32),
-          Text(
-            'Recent platform audit events',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: CatalystSpacing.s12),
-          auditAsync.when(
-            loading: () => const CatalystSkeletonLoader(height: 180),
-            error: (e, _) => CatalystErrorState(
-              message: e.toString(),
-              onRetry: () => ref.invalidate(_recentAuditsProvider),
-            ),
-            data: (logs) => CatalystDataTable<AuditLogModel>(
-              items: logs,
-              pageSize: 8,
-              emptyTitle: 'No audit events yet',
-              emptyMessage: 'Sensitive actions will appear here automatically.',
-              columns: [
-                CatalystColumn(
-                  label: 'Action',
-                  sortValue: (a) => a.action,
-                  cellBuilder: (_, a) => CatalystBadge(label: a.action),
-                ),
-                CatalystColumn(
-                  label: 'Entity',
-                  sortValue: (a) => a.entity,
-                  cellBuilder: (_, a) => Text(a.entity),
-                ),
-                CatalystColumn(
-                  label: 'Actor role',
-                  sortValue: (a) => a.actorRole ?? '',
-                  cellBuilder: (_, a) => Text(a.actorRole ?? 'system'),
-                ),
-                CatalystColumn(
-                  label: 'Timestamp',
-                  sortValue: (a) => a.createdAt,
-                  cellBuilder: (ctx, a) => Text(
-                    a.createdAt.toLocal().toString().substring(0, 19),
-                    style: catalystMonoStyle(ctx, fontSize: 12),
-                  ),
-                ),
+            data: (a) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildKpiRow(context, a),
+                const SizedBox(height: 16),
+                _buildTenantsDirectoryCard(context, a),
               ],
-              mobileCardBuilder: (ctx, a) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      CatalystBadge(label: a.action),
-                      Text(
-                        a.createdAt.toLocal().toString().substring(0, 16),
-                        style: catalystMonoStyle(ctx, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: CatalystSpacing.s8),
-                  Text('${a.entity} • ${a.actorRole ?? 'system'}'),
-                ],
-              ),
             ),
-          ),
-          const SizedBox(height: CatalystSpacing.s32),
-          Text(
-            'Domain Event Outbox & Dead-Letter Queue',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: CatalystSpacing.s12),
-          eventsAsync.when(
-            loading: () => const CatalystSkeletonLoader(height: 120),
-            error: (e, _) => CatalystErrorState(message: e.toString()),
-            data: (events) => events.isEmpty
-                ? const CatalystEmptyState(
-                    icon: Iconsax.tick_circle_copy,
-                    title: 'Outbox queue healthy',
-                    message: 'No pending or dead-lettered domain events.',
-                  )
-                : Column(
-                    children: events.take(15).map((ev) {
-                      final st = (ev['status'] ?? 'pending').toString();
-                      return Padding(
-                        padding:
-                            const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                        child: CatalystCard(
-                          padding: const EdgeInsets.all(CatalystSpacing.s12),
-                          child: Wrap(
-                            spacing: CatalystSpacing.s12,
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${ev['event_type']} (attempts: ${ev['attempts'] ?? 0})',
-                                    style:
-                                        Theme.of(context).textTheme.titleSmall,
-                                  ),
-                                  if (ev['last_error'] != null)
-                                    Text(
-                                      ev['last_error'].toString(),
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          color: context.colors.danger),
-                                    ),
-                                ],
-                              ),
-                              Wrap(
-                                spacing: CatalystSpacing.s8,
-                                children: [
-                                  CatalystBadge(
-                                    label: st.toUpperCase(),
-                                    tone: st == 'processed'
-                                        ? CatalystBadgeTone.success
-                                        : st == 'dead_letter'
-                                            ? CatalystBadgeTone.danger
-                                            : CatalystBadgeTone.warning,
-                                  ),
-                                  if (st == 'dead_letter' || st == 'retry')
-                                    CatalystButton(
-                                      label: 'Retry',
-                                      size: CatalystButtonSize.compact,
-                                      variant: CatalystButtonVariant.secondary,
-                                      onPressed: () async {
-                                        await ref
-                                            .read(superAdminRepositoryProvider)
-                                            .retryDomainEvent(
-                                                ev['id'].toString());
-                                        ref.invalidate(_domainEventsProvider);
-                                      },
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildKpiRow(BuildContext context, PlatformAnalytics a) {
+    final m = a.metrics;
+    final engagementPct = m.totalUsers > 0
+        ? ((a.activeUsers7d / m.totalUsers) * 100).round()
+        : 0;
+    final alertCount = a.outboxFailed + m.suspendedOrExpiredColleges;
+
+    return LayoutBuilder(
+      builder: (ctx, constraints) {
+        final cols = constraints.maxWidth >= 900
+            ? 4
+            : (constraints.maxWidth >= 520 ? 2 : 1);
+        final cardWidth = (constraints.maxWidth - 16 * (cols - 1)) / cols;
+
+        return Wrap(
+          spacing: 16,
+          runSpacing: 16,
+          children: [
+            SizedBox(
+              width: cardWidth,
+              child: KpiMetricCard(
+                icon: LucideIcons.building2,
+                value: '${m.totalColleges}',
+                label: 'Total Colleges',
+                trendText: '${m.activeColleges} active',
+                trendPositive: true,
+                comparisonText: '${a.trialColleges} trial',
+                onTap: () => context.go('/super-admin/colleges'),
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: KpiMetricCard(
+                icon: LucideIcons.users,
+                value: '${m.totalUsers}',
+                label: 'Platform Users',
+                trendText: '+${a.newUsers7d}',
+                trendPositive: a.newUsers7d >= a.newUsersPrev7d,
+                comparisonText: 'vs last 7 days',
+                onTap: () => context.go('/super-admin/users'),
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: KpiMetricCard(
+                icon: LucideIcons.activity,
+                value: '${a.activeUsers7d}',
+                label: 'Active Users (7d)',
+                trendText: '$engagementPct%',
+                trendPositive: engagementPct >= 30 || a.activeUsers7d > 0,
+                comparisonText: '${a.activeUsers24h} active today',
+                onTap: () => context.go('/super-admin/users'),
+              ),
+            ),
+            SizedBox(
+              width: cardWidth,
+              child: KpiMetricCard(
+                icon: LucideIcons.shieldAlert,
+                value: '$alertCount',
+                label: 'Tenant & Queue Alerts',
+                trendText: alertCount == 0 ? '0 issues' : '$alertCount alerts',
+                trendPositive: alertCount == 0,
+                comparisonText: '${a.outboxPending} pending jobs',
+                onTap: () => context.go('/super-admin/maintenance'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTenantsDirectoryCard(
+    BuildContext context,
+    PlatformAnalytics a,
+  ) {
+    final c = context.clean;
+
+    return CleanCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      title: 'Tenant Colleges Overview',
+      subtitle: 'Latest onboarded campuses and active seat utilization',
+      trailing: CleanButton(
+        label: 'View All',
+        variant: CleanButtonVariant.outline,
+        size: CleanButtonSize.compact,
+        onPressed: () => context.go('/super-admin/colleges'),
+      ),
+      child: CatalystDataTable<TenantUsageSummary>(
+        items: a.tenants,
+        pageSize: 6,
+        embedded: true,
+        emptyTitle: 'No colleges provisioned yet',
+        emptyMessage:
+            'Create your first institution under Platform -> Colleges to begin onboarding.',
+        columns: [
+          CatalystColumn(
+            label: 'College',
+            sortValue: (t) => t.college.name,
+            cellBuilder: (_, t) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  t.college.name,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  t.college.code.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: c.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          CatalystColumn(
+            label: 'Plan',
+            sortValue: (t) => t.plan,
+            cellBuilder: (_, t) => Text(
+              _capitalize(t.plan),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: c.textSecondary,
+              ),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Students',
+            sortValue: (t) => t.studentCount,
+            cellBuilder: (_, t) => Text(
+              '${t.studentCount} / ${t.maxStudents}',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Faculty',
+            sortValue: (t) => t.facultyCount,
+            cellBuilder: (_, t) => Text(
+              '${t.facultyCount} / ${t.maxFaculty}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: c.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Status',
+            sortValue: (t) => t.status,
+            cellBuilder: (_, t) => CleanStatusBadge(
+              label: _capitalize(t.status),
+              tone: _statusTone(t.status),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Created',
+            numeric: true,
+            sortValue: (t) => t.college.createdAt ?? DateTime(2000),
+            cellBuilder: (_, t) => Text(
+              t.college.createdAt != null
+                  ? t.college.createdAt!.toLocal().toString().substring(0, 10)
+                  : '-',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: c.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+        mobileCardBuilder: (_, t) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    '${t.college.name} (${t.college.code.toUpperCase()})',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                CleanStatusBadge(
+                  label: _capitalize(t.status),
+                  tone: _statusTone(t.status),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${_capitalize(t.plan)} • Students: ${t.studentCount}/${t.maxStudents} • Faculty: ${t.facultyCount}/${t.maxFaculty}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: c.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  CleanStatusTone _statusTone(String status) {
+    switch (status.toLowerCase()) {
+      case 'active':
+        return CleanStatusTone.success;
+      case 'trial':
+      case 'pending':
+        return CleanStatusTone.warning;
+      default:
+        return CleanStatusTone.danger;
+    }
+  }
+
+  String _capitalize(String s) =>
+      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 }
 
-final _domainEventsProvider = FutureProvider<List<Map<String, dynamic>>>(
-  (ref) => ref.watch(superAdminRepositoryProvider).fetchDomainEvents(),
-);
-
-final _recentAuditsProvider = FutureProvider<List<AuditLogModel>>(
-  (ref) => ref.watch(superAdminRepositoryProvider).fetchAuditLogs(limit: 20),
-);
-
-class _MetricsSkeleton extends StatelessWidget {
-  const _MetricsSkeleton();
+class _DashboardSkeleton extends StatelessWidget {
+  const _DashboardSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
-      children: [
-        Expanded(child: CatalystSkeletonLoader(height: 112)),
-        SizedBox(width: CatalystSpacing.s16),
-        Expanded(child: CatalystSkeletonLoader(height: 112)),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 900
+            ? 4
+            : (constraints.maxWidth >= 520 ? 2 : 1);
+        final cardWidth = (constraints.maxWidth - 14 * (cols - 1)) / cols;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                for (var i = 0; i < 4; i++)
+                  SizedBox(
+                    width: cardWidth,
+                    child: const ShadSkeleton(height: 112),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const ShadSkeleton(height: 280),
+          ],
+        );
+      },
     );
   }
 }

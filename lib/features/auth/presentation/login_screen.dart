@@ -78,8 +78,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           'Ask your College Administrator or class advisor to issue a temporary password reset.',
         ),
         actions: [
-          CatalystButton(
+          CleanButton(
             label: 'Close',
+            variant: CleanButtonVariant.outline,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -104,7 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const Text(
                 'Enter your institutional email address to receive a password reset link.',
               ),
-              const SizedBox(height: CatalystSpacing.s16),
+              const SizedBox(height: 16),
               CatalystTextField(
                 label: 'Email address',
                 controller: resetCtrl,
@@ -112,18 +113,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 validator: (v) =>
                     (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
               ),
-              const SizedBox(height: CatalystSpacing.s16),
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  CatalystButton(
+                  CleanButton(
                     label: 'Cancel',
-                    variant: CatalystButtonVariant.ghost,
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
                     onPressed: sending ? null : () => Navigator.of(ctx).pop(),
                   ),
-                  const SizedBox(width: CatalystSpacing.s8),
-                  CatalystButton(
+                  const SizedBox(width: 8),
+                  CleanButton(
                     label: 'Send link',
+                    size: CleanButtonSize.compact,
                     isLoading: sending,
                     onPressed: () async {
                       if (!(resetFormKey.currentState?.validate() ?? false)) {
@@ -166,257 +169,273 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final l10n = AppLocalizations.of(context);
     final boot = ref.watch(bootControllerProvider).value;
 
     return Scaffold(
+      backgroundColor: c.canvasBackground,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(CatalystSpacing.s24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
+          children: [
+            // Crisp FinScope-style minimal top bar
+            Container(
+              height: 56,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: c.surfaceWhite,
+                border: Border(bottom: BorderSide(color: c.borderLight)),
+              ),
+              child: Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 28,
-                            height: 28,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: c.accent,
-                              borderRadius:
-                                  BorderRadius.circular(CatalystRadius.chip),
-                            ),
-                            child: Text(
-                              'C',
-                              style: TextStyle(
-                                color: c.onAccent,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: CatalystSpacing.s8),
-                          Text(
-                            l10n.appTitle,
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const CatalystBadge(
-                        label: 'Shadcn Light',
-                        tone: CatalystBadgeTone.accent,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: CatalystSpacing.s24),
-                  if (boot?.platformAnnouncement != null &&
-                      boot!.platformAnnouncement!.trim().isNotEmpty) ...[
-                    CatalystCard(
-                      padding: const EdgeInsets.all(CatalystSpacing.s16),
-                      child: Row(
-                        children: [
-                          Icon(LucideIcons.megaphone, size: 16, color: c.accent),
-                          const SizedBox(width: CatalystSpacing.s12),
-                          Expanded(
-                            child: Text(
-                              boot.platformAnnouncement!,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                        ],
-                      ),
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.primary,
+                      borderRadius: BorderRadius.circular(7),
                     ),
-                    const SizedBox(height: CatalystSpacing.s16),
-                  ],
-                  CatalystCard(
-                    padding: const EdgeInsets.all(CatalystSpacing.s24),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            l10n.loginTitle,
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                          const SizedBox(height: CatalystSpacing.s4),
-                          Text(
-                            'Access your institution workspace',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: CatalystSpacing.s20),
-                          // Mode segmented switch
-                          Container(
-                            padding: const EdgeInsets.all(CatalystSpacing.s4),
-                            decoration: BoxDecoration(
-                              color: c.surfaceRaised,
-                              borderRadius:
-                                  BorderRadius.circular(CatalystRadius.control),
-                              border: Border.all(color: c.borderHairline),
-                            ),
+                    child: Icon(
+                      LucideIcons.layers3,
+                      size: 16,
+                      color: c.primaryForeground,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    l10n.appTitle,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.35,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  const Spacer(),
+                  CleanButton(
+                    label: 'Verify Cert',
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
+                    icon: LucideIcons.qrCode,
+                    onPressed: () => context.push('/verify-certificate'),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (boot?.platformAnnouncement != null &&
+                            boot!.platformAnnouncement!.trim().isNotEmpty) ...[
+                          CleanCard(
+                            padding: const EdgeInsets.all(14),
                             child: Row(
                               children: [
+                                Icon(LucideIcons.megaphone,
+                                    size: 16, color: c.accentBlue),
+                                const SizedBox(width: 10),
                                 Expanded(
-                                  child: _ModeTab(
-                                    label: l10n.staffLoginTab,
-                                    selected: _mode == _LoginMode.staff,
-                                    onTap: () => setState(() {
-                                      _mode = _LoginMode.staff;
-                                      _errorMessage = null;
-                                    }),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _ModeTab(
-                                    label: l10n.studentLoginTab,
-                                    selected: _mode == _LoginMode.studentPin,
-                                    onTap: () => setState(() {
-                                      _mode = _LoginMode.studentPin;
-                                      _errorMessage = null;
-                                    }),
+                                  child: Text(
+                                    boot.platformAnnouncement!,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: CatalystSpacing.s20),
-                          if (_mode == _LoginMode.staff)
-                            CatalystTextField(
-                              label: l10n.emailLabel,
-                              controller: _emailCtrl,
-                              hint: 'name@college.edu',
-                              prefixIcon: LucideIcons.mail,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [AutofillHints.email],
-                              validator: (v) {
-                                final value = v?.trim() ?? '';
-                                if (value.isEmpty || !value.contains('@')) {
-                                  return 'Enter a valid email address';
-                                }
-                                return null;
-                              },
-                            )
-                          else ...[
-                            CatalystTextField(
-                              label: l10n.collegeCodeLabel,
-                              controller: _collegeCodeCtrl,
-                              hint: 'aec',
-                              prefixIcon: LucideIcons.building2,
-                              textInputAction: TextInputAction.next,
-                              validator: (v) {
-                                final value = v?.trim() ?? '';
-                                if (!RegExp(r'^[a-zA-Z0-9]{2,16}$')
-                                    .hasMatch(value)) {
-                                  return 'Enter 2–16 alphanumeric college code';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: CatalystSpacing.s16),
-                            CatalystTextField(
-                              label: l10n.pinLabel,
-                              controller: _pinCtrl,
-                              hint: '21CS101',
-                              prefixIcon: LucideIcons.idCard,
-                              textInputAction: TextInputAction.next,
-                              validator: (v) => (v == null || v.trim().isEmpty)
-                                  ? 'Enter your student PIN'
-                                  : null,
-                            ),
-                          ],
-                          const SizedBox(height: CatalystSpacing.s16),
-                          CatalystTextField(
-                            label: l10n.passwordLabel,
-                            controller: _passwordCtrl,
-                            prefixIcon: LucideIcons.lock,
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            autofillHints: const [AutofillHints.password],
-                            onFieldSubmitted: (_) => _submit(),
-                            suffixIcon: IconButton(
-                              tooltip: _obscurePassword
-                                  ? 'Show password'
-                                  : 'Hide password',
-                              icon: Icon(
-                                _obscurePassword
-                                    ? LucideIcons.eye
-                                    : LucideIcons.eyeOff,
-                                size: 16,
-                                color: c.textMuted,
-                              ),
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
-                            ),
-                            validator: (v) => (v == null || v.length < 6)
-                                ? 'Password must be at least 6 characters'
-                                : null,
-                          ),
-                          if (_errorMessage != null) ...[
-                            const SizedBox(height: CatalystSpacing.s12),
-                            Container(
-                              padding: const EdgeInsets.all(CatalystSpacing.s12),
-                              decoration: BoxDecoration(
-                                color: c.danger.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(
-                                  CatalystRadius.control,
-                                ),
-                                border: Border.all(
-                                  color: c.danger.withValues(alpha: 0.35),
-                                ),
-                              ),
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(fontSize: 13, color: c.danger),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: CatalystSpacing.s20),
-                          CatalystButton(
-                            label: l10n.signInAction,
-                            fullWidth: true,
-                            size: CatalystButtonSize.prominent,
-                            isLoading: _isSubmitting,
-                            onPressed: _submit,
-                          ),
-                          const SizedBox(height: CatalystSpacing.s12),
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: CatalystSpacing.s8,
-                            runSpacing: CatalystSpacing.s4,
-                            children: [
-                              TextButton(
-                                onPressed: _openForgotPassword,
-                                child: Text(l10n.forgotPasswordAction),
-                              ),
-                              TextButton(
-                                onPressed: () => context.push('/privacy'),
-                                child: const Text('Privacy & terms'),
-                              ),
-                            ],
-                          ),
+                          const SizedBox(height: 16),
                         ],
-                      ),
+                        CleanCard(
+                          padding: const EdgeInsets.all(28),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  l10n.loginTitle,
+                                  style:
+                                      Theme.of(context).textTheme.headlineLarge,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Sign in to access your institution workspace',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                                const SizedBox(height: 20),
+                                Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceMuted,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: c.borderLight),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: _ModeTab(
+                                          label: l10n.staffLoginTab,
+                                          selected: _mode == _LoginMode.staff,
+                                          onTap: () => setState(() {
+                                            _mode = _LoginMode.staff;
+                                            _errorMessage = null;
+                                          }),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: _ModeTab(
+                                          label: l10n.studentLoginTab,
+                                          selected:
+                                              _mode == _LoginMode.studentPin,
+                                          onTap: () => setState(() {
+                                            _mode = _LoginMode.studentPin;
+                                            _errorMessage = null;
+                                          }),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                if (_mode == _LoginMode.staff)
+                                  CatalystTextField(
+                                    label: l10n.emailLabel,
+                                    controller: _emailCtrl,
+                                    hint: 'name@college.edu',
+                                    prefixIcon: LucideIcons.mail,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    autofillHints: const [AutofillHints.email],
+                                    validator: (v) {
+                                      final value = v?.trim() ?? '';
+                                      if (value.isEmpty ||
+                                          !value.contains('@')) {
+                                        return 'Enter a valid email address';
+                                      }
+                                      return null;
+                                    },
+                                  )
+                                else ...[
+                                  CatalystTextField(
+                                    label: l10n.collegeCodeLabel,
+                                    controller: _collegeCodeCtrl,
+                                    hint: 'e.g. aec',
+                                    prefixIcon: LucideIcons.building2,
+                                    textInputAction: TextInputAction.next,
+                                    validator: (v) {
+                                      final value = v?.trim() ?? '';
+                                      if (!RegExp(r'^[a-zA-Z0-9]{2,16}$')
+                                          .hasMatch(value)) {
+                                        return 'Enter 2–16 alphanumeric college code';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+                                  CatalystTextField(
+                                    label: l10n.pinLabel,
+                                    controller: _pinCtrl,
+                                    hint: 'e.g. 21CS101',
+                                    prefixIcon: LucideIcons.idCard,
+                                    textInputAction: TextInputAction.next,
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
+                                            ? 'Enter your student PIN'
+                                            : null,
+                                  ),
+                                ],
+                                const SizedBox(height: 14),
+                                CatalystTextField(
+                                  label: l10n.passwordLabel,
+                                  controller: _passwordCtrl,
+                                  prefixIcon: LucideIcons.lock,
+                                  obscureText: _obscurePassword,
+                                  textInputAction: TextInputAction.done,
+                                  autofillHints: const [AutofillHints.password],
+                                  onFieldSubmitted: (_) => _submit(),
+                                  suffixIcon: IconButton(
+                                    tooltip: _obscurePassword
+                                        ? 'Show password'
+                                        : 'Hide password',
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? LucideIcons.eye
+                                          : LucideIcons.eyeOff,
+                                      size: 16,
+                                      color: c.textMuted,
+                                    ),
+                                    onPressed: () => setState(() =>
+                                        _obscurePassword = !_obscurePassword),
+                                  ),
+                                  validator: (v) => (v == null || v.length < 6)
+                                      ? 'Password must be at least 6 characters'
+                                      : null,
+                                ),
+                                if (_errorMessage != null) ...[
+                                  const SizedBox(height: 14),
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: c.destructiveBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                          color: c.destructiveBorder),
+                                    ),
+                                    child: Text(
+                                      _errorMessage!,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: c.destructive,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 20),
+                                CleanButton(
+                                  label: l10n.signInAction,
+                                  fullWidth: true,
+                                  size: CleanButtonSize.large,
+                                  isLoading: _isSubmitting,
+                                  onPressed: _submit,
+                                ),
+                                const SizedBox(height: 16),
+                                const ShadDivider(),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: [
+                                    TextButton(
+                                      onPressed: _openForgotPassword,
+                                      child: Text(l10n.forgotPasswordAction),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => context.push('/privacy'),
+                                      child: const Text('Privacy & terms'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -436,25 +455,25 @@ class _ModeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     return Material(
-      color: selected ? c.surfaceCard : Colors.transparent,
-      borderRadius: BorderRadius.circular(CatalystRadius.chip),
+      color: selected ? c.surfaceWhite : Colors.transparent,
+      borderRadius: BorderRadius.circular(6),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(CatalystRadius.chip),
+        borderRadius: BorderRadius.circular(6),
         child: Container(
           height: 34,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(CatalystRadius.chip),
-            border: selected ? Border.all(color: c.borderHairline) : null,
+            borderRadius: BorderRadius.circular(6),
+            border: selected ? Border.all(color: c.borderLight) : null,
           ),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: selected ? c.textPrimary : c.textSecondary,
             ),
           ),

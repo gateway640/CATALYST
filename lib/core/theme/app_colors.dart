@@ -1,125 +1,200 @@
 import 'package:flutter/material.dart';
 
-/// Shadcn-inspired color tokens for Light & Dark modes.
-/// Crisp Zinc neutrals, 1px hairline borders, zero drop-shadow clutter.
+/// Clean SaaS / FinScope color tokens for Light & Dark modes.
+/// Soft cool canvas (#F8FAFC), pure white cards (#FFFFFF), 1px slate borders (#E2E8F0),
+/// high-contrast slate ink (#0F172A), and pastel semantic pills.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
-    required this.background,
-    required this.surfaceSubtle,
-    required this.card,
-    required this.border,
+    required this.canvasBackground,
+    required this.surfaceWhite,
+    required this.surfaceMuted,
+    required this.borderLight,
+    required this.borderSubtle,
     required this.borderStrong,
-    required this.foreground,
-    required this.mutedForeground,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
     required this.primary,
     required this.primaryForeground,
+    required this.accentBlue,
     required this.secondary,
     required this.secondaryForeground,
     required this.destructive,
+    required this.destructiveBg,
+    required this.destructiveBorder,
     required this.destructiveForeground,
     required this.success,
+    required this.successBg,
+    required this.successBorder,
     required this.warning,
+    required this.warningBg,
+    required this.warningBorder,
     required this.info,
+    required this.infoBg,
+    required this.infoBorder,
     required this.ring,
   });
 
-  final Color background;
-  final Color surfaceSubtle;
-  final Color card;
-  final Color border;
+  final Color canvasBackground;
+  final Color surfaceWhite;
+  final Color surfaceMuted;
+  final Color borderLight;
+  final Color borderSubtle;
   final Color borderStrong;
-  final Color foreground;
-  final Color mutedForeground;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
   final Color primary;
   final Color primaryForeground;
+  final Color accentBlue;
   final Color secondary;
   final Color secondaryForeground;
   final Color destructive;
+  final Color destructiveBg;
+  final Color destructiveBorder;
   final Color destructiveForeground;
   final Color success;
+  final Color successBg;
+  final Color successBorder;
   final Color warning;
+  final Color warningBg;
+  final Color warningBorder;
   final Color info;
+  final Color infoBg;
+  final Color infoBorder;
   final Color ring;
 
+  // Backward-compatible aliases so both Clean* and Shad* primitives share one palette.
+  Color get background => canvasBackground;
+  Color get surfaceSubtle => surfaceMuted;
+  Color get card => surfaceWhite;
+  Color get border => borderLight;
+  Color get foreground => textPrimary;
+  Color get mutedForeground => textMuted;
+
   static const light = AppColors(
-    background: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFFAFAFA),
-    card: Color(0xFFFFFFFF),
-    border: Color(0xFFE4E4E7),
-    borderStrong: Color(0xFFD4D4D8),
-    foreground: Color(0xFF09090B),
-    mutedForeground: Color(0xFF71717A),
-    primary: Color(0xFF18181B),
-    primaryForeground: Color(0xFFFAFAFA),
-    secondary: Color(0xFFF4F4F5),
-    secondaryForeground: Color(0xFF18181B),
-    destructive: Color(0xFFEF4444),
-    destructiveForeground: Color(0xFFFAFAFA),
-    success: Color(0xFF16A34A),
+    canvasBackground: Color(0xFFF8FAFC),
+    surfaceWhite: Color(0xFFFFFFFF),
+    surfaceMuted: Color(0xFFF1F5F9),
+    borderLight: Color(0xFFE2E8F0),
+    borderSubtle: Color(0xFFF1F5F9),
+    borderStrong: Color(0xFFCBD5E1),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF475569),
+    textMuted: Color(0xFF94A3B8),
+    primary: Color(0xFF0F172A),
+    primaryForeground: Color(0xFFFFFFFF),
+    accentBlue: Color(0xFF2563EB),
+    secondary: Color(0xFFF1F5F9),
+    secondaryForeground: Color(0xFF0F172A),
+    destructive: Color(0xFFDC2626),
+    destructiveBg: Color(0xFFFEF2F2),
+    destructiveBorder: Color(0xFFFECACA),
+    destructiveForeground: Color(0xFFFFFFFF),
+    success: Color(0xFF059669),
+    successBg: Color(0xFFECFDF5),
+    successBorder: Color(0xFFA7F3D0),
     warning: Color(0xFFD97706),
-    info: Color(0xFF2563EB),
-    ring: Color(0xFF18181B),
+    warningBg: Color(0xFFFFFBEB),
+    warningBorder: Color(0xFFFDE68A),
+    info: Color(0xFF475569),
+    infoBg: Color(0xFFF1F5F9),
+    infoBorder: Color(0xFFE2E8F0),
+    ring: Color(0xFF0F172A),
   );
 
   static const dark = AppColors(
-    background: Color(0xFF09090B),
-    surfaceSubtle: Color(0xFF18181B),
-    card: Color(0xFF121215),
-    border: Color(0xFF27272A),
+    canvasBackground: Color(0xFF09090B),
+    surfaceWhite: Color(0xFF121215),
+    surfaceMuted: Color(0xFF18181B),
+    borderLight: Color(0xFF27272A),
+    borderSubtle: Color(0xFF1E1E22),
     borderStrong: Color(0xFF3F3F46),
-    foreground: Color(0xFFFAFAFA),
-    mutedForeground: Color(0xFFA1A1AA),
+    textPrimary: Color(0xFFFAFAFA),
+    textSecondary: Color(0xFFA1A1AA),
+    textMuted: Color(0xFF71717A),
     primary: Color(0xFFFAFAFA),
     primaryForeground: Color(0xFF09090B),
+    accentBlue: Color(0xFF3B82F6),
     secondary: Color(0xFF27272A),
     secondaryForeground: Color(0xFFFAFAFA),
     destructive: Color(0xFFEF4444),
+    destructiveBg: Color(0xFF3B1214),
+    destructiveBorder: Color(0xFF7F1D1D),
     destructiveForeground: Color(0xFFFAFAFA),
     success: Color(0xFF22C55E),
+    successBg: Color(0xFF0D2E1B),
+    successBorder: Color(0xFF166534),
     warning: Color(0xFFF59E0B),
-    info: Color(0xFF3B82F6),
+    warningBg: Color(0xFF2E1E09),
+    warningBorder: Color(0xFF92400E),
+    info: Color(0xFF60A5FA),
+    infoBg: Color(0xFF172554),
+    infoBorder: Color(0xFF1E3A8A),
     ring: Color(0xFFD4D4D8),
   );
 
   @override
   AppColors copyWith({
-    Color? background,
-    Color? surfaceSubtle,
-    Color? card,
-    Color? border,
+    Color? canvasBackground,
+    Color? surfaceWhite,
+    Color? surfaceMuted,
+    Color? borderLight,
+    Color? borderSubtle,
     Color? borderStrong,
-    Color? foreground,
-    Color? mutedForeground,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textMuted,
     Color? primary,
     Color? primaryForeground,
+    Color? accentBlue,
     Color? secondary,
     Color? secondaryForeground,
     Color? destructive,
+    Color? destructiveBg,
+    Color? destructiveBorder,
     Color? destructiveForeground,
     Color? success,
+    Color? successBg,
+    Color? successBorder,
     Color? warning,
+    Color? warningBg,
+    Color? warningBorder,
     Color? info,
+    Color? infoBg,
+    Color? infoBorder,
     Color? ring,
   }) {
     return AppColors(
-      background: background ?? this.background,
-      surfaceSubtle: surfaceSubtle ?? this.surfaceSubtle,
-      card: card ?? this.card,
-      border: border ?? this.border,
+      canvasBackground: canvasBackground ?? this.canvasBackground,
+      surfaceWhite: surfaceWhite ?? this.surfaceWhite,
+      surfaceMuted: surfaceMuted ?? this.surfaceMuted,
+      borderLight: borderLight ?? this.borderLight,
+      borderSubtle: borderSubtle ?? this.borderSubtle,
       borderStrong: borderStrong ?? this.borderStrong,
-      foreground: foreground ?? this.foreground,
-      mutedForeground: mutedForeground ?? this.mutedForeground,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      textMuted: textMuted ?? this.textMuted,
       primary: primary ?? this.primary,
       primaryForeground: primaryForeground ?? this.primaryForeground,
+      accentBlue: accentBlue ?? this.accentBlue,
       secondary: secondary ?? this.secondary,
       secondaryForeground: secondaryForeground ?? this.secondaryForeground,
       destructive: destructive ?? this.destructive,
+      destructiveBg: destructiveBg ?? this.destructiveBg,
+      destructiveBorder: destructiveBorder ?? this.destructiveBorder,
       destructiveForeground:
           destructiveForeground ?? this.destructiveForeground,
       success: success ?? this.success,
+      successBg: successBg ?? this.successBg,
+      successBorder: successBorder ?? this.successBorder,
       warning: warning ?? this.warning,
+      warningBg: warningBg ?? this.warningBg,
+      warningBorder: warningBorder ?? this.warningBorder,
       info: info ?? this.info,
+      infoBg: infoBg ?? this.infoBg,
+      infoBorder: infoBorder ?? this.infoBorder,
       ring: ring ?? this.ring,
     );
   }
@@ -128,31 +203,46 @@ class AppColors extends ThemeExtension<AppColors> {
   AppColors lerp(ThemeExtension<AppColors>? other, double t) {
     if (other is! AppColors) return this;
     return AppColors(
-      background: Color.lerp(background, other.background, t)!,
-      surfaceSubtle: Color.lerp(surfaceSubtle, other.surfaceSubtle, t)!,
-      card: Color.lerp(card, other.card, t)!,
-      border: Color.lerp(border, other.border, t)!,
+      canvasBackground:
+          Color.lerp(canvasBackground, other.canvasBackground, t)!,
+      surfaceWhite: Color.lerp(surfaceWhite, other.surfaceWhite, t)!,
+      surfaceMuted: Color.lerp(surfaceMuted, other.surfaceMuted, t)!,
+      borderLight: Color.lerp(borderLight, other.borderLight, t)!,
+      borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
       borderStrong: Color.lerp(borderStrong, other.borderStrong, t)!,
-      foreground: Color.lerp(foreground, other.foreground, t)!,
-      mutedForeground: Color.lerp(mutedForeground, other.mutedForeground, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       primary: Color.lerp(primary, other.primary, t)!,
       primaryForeground:
           Color.lerp(primaryForeground, other.primaryForeground, t)!,
+      accentBlue: Color.lerp(accentBlue, other.accentBlue, t)!,
       secondary: Color.lerp(secondary, other.secondary, t)!,
       secondaryForeground:
           Color.lerp(secondaryForeground, other.secondaryForeground, t)!,
       destructive: Color.lerp(destructive, other.destructive, t)!,
+      destructiveBg: Color.lerp(destructiveBg, other.destructiveBg, t)!,
+      destructiveBorder:
+          Color.lerp(destructiveBorder, other.destructiveBorder, t)!,
       destructiveForeground:
           Color.lerp(destructiveForeground, other.destructiveForeground, t)!,
       success: Color.lerp(success, other.success, t)!,
+      successBg: Color.lerp(successBg, other.successBg, t)!,
+      successBorder: Color.lerp(successBorder, other.successBorder, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
+      warningBg: Color.lerp(warningBg, other.warningBg, t)!,
+      warningBorder: Color.lerp(warningBorder, other.warningBorder, t)!,
       info: Color.lerp(info, other.info, t)!,
+      infoBg: Color.lerp(infoBg, other.infoBg, t)!,
+      infoBorder: Color.lerp(infoBorder, other.infoBorder, t)!,
       ring: Color.lerp(ring, other.ring, t)!,
     );
   }
 }
 
 extension AppColorsBuildContext on BuildContext {
-  AppColors get shad =>
+  AppColors get clean =>
       Theme.of(this).extension<AppColors>() ?? AppColors.light;
+
+  AppColors get shad => clean;
 }

@@ -759,10 +759,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/faculty/hostel',
+            builder: (_, _) => const HostelTransportHubScreen(
+              isStaff: true,
+              initialTab: 0,
+              standaloneSection: true,
+            ),
+          ),
+          GoRoute(
             path: '/faculty/campus',
             builder: (_, _) => const HostelTransportHubScreen(
               isStaff: true,
               initialTab: 1,
+              standaloneSection: true,
+            ),
+          ),
+          GoRoute(
+            path: '/faculty/hostel-feedback',
+            builder: (_, _) => const HostelTransportHubScreen(
+              isStaff: true,
+              initialTab: 2,
               standaloneSection: true,
             ),
           ),

@@ -241,4 +241,354 @@ void main() {
     expect(find.text('Assignments Page Body'), findsOneWidget);
     expect(dialogResult, isTrue);
   });
+
+  testWidgets('Clean SaaS FinScope primitives render cleanly without overflow across 375, 768, 1440',
+      (tester) async {
+    for (final w in const [375.0, 768.0, 1440.0]) {
+      await tester.pumpWidget(
+        _wrap(
+          ListView(
+            key: ValueKey(w),
+            padding: const EdgeInsets.all(24),
+            children: [
+              const KpiMetricCard(
+                icon: LucideIcons.wallet,
+                value: '124,530',
+                label: 'Active Revenue',
+                trendText: '+12.5%',
+                trendPositive: true,
+                comparisonText: 'vs last month',
+              ),
+              const SizedBox(height: 16),
+              CleanCard(
+                title: 'Recent Records',
+                subtitle: 'Updated live',
+                trailing: CleanButton(
+                  label: 'View All',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  onPressed: () {},
+                ),
+                child: Column(
+                  children: [
+                    CleanSearchInput(
+                      hint: 'Search...',
+                      shortcutLabel: '⌘ K',
+                      onChanged: (_) {},
+                    ),
+                    const SizedBox(height: 12),
+                    const Wrap(
+                      spacing: 8,
+                      children: [
+                        CleanStatusBadge(
+                            label: 'Paid', tone: CleanStatusTone.success),
+                        CleanStatusBadge(
+                            label: 'Pending', tone: CleanStatusTone.warning),
+                        CleanStatusBadge(
+                            label: 'Overdue', tone: CleanStatusTone.danger),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          size: Size(w, 900),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('124,530'), findsOneWidget);
+      expect(find.text('View All'), findsOneWidget);
+      expect(find.text('Paid'), findsOneWidget);
+    }
+  });
+
+  testWidgets(
+      'CatalystAdaptiveShell FinScope accordion sidebar expands active group and toggles collapsed domain branches cleanly',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    var selectedIdx = 0;
+    const groupedDestinations = [
+      CatalystNavDestination(
+        label: 'Home Overview',
+        icon: LucideIcons.home,
+        route: '/student',
+        group: 'Dashboard',
+        groupIcon: LucideIcons.layoutDashboard,
+      ),
+      CatalystNavDestination(
+        label: 'Weekly Timetable',
+        icon: LucideIcons.calendarDays,
+        route: '/student/timetable',
+        group: 'Dashboard',
+        groupIcon: LucideIcons.layoutDashboard,
+      ),
+      CatalystNavDestination(
+        label: 'Assignments',
+        icon: LucideIcons.clipboardList,
+        route: '/student/lms',
+        group: 'Learning (LMS)',
+        groupIcon: LucideIcons.bookOpen,
+      ),
+      CatalystNavDestination(
+        label: 'Hostel & Mess Menu',
+        icon: LucideIcons.utensils,
+        route: '/student/hostel',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
+      ),
+      CatalystNavDestination(
+        label: 'Hostel Gate Pass',
+        icon: LucideIcons.qrCode,
+        route: '/student/gate-pass',
+        group: 'Hostel',
+        groupIcon: LucideIcons.bedDouble,
+      ),
+    ];
+
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) => _wrap(
+          CatalystAdaptiveShell(
+            title: groupedDestinations[selectedIdx].label,
+            subtitle: 'Campus overview & daily schedule',
+            brandTitle: CatalystAdaptiveShell.formatBrandTitle({
+              'name': 'Godavari Global University',
+              'code': 'ggu',
+            }),
+            brandTooltip: 'Godavari Global University',
+            destinations: groupedDestinations,
+            selectedIndex: selectedIdx,
+            onSelectIndex: (idx) => setState(() => selectedIdx = idx),
+            userName: 'Sivamanikanta M',
+            userRoleLabel: 'student',
+            onOpenNotifications: () {},
+            onOpenSettings: () {},
+            body: const Center(child: Text('Grouped Workspace')),
+          ),
+          size: const Size(1440, 900),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Campus overview & daily schedule'), findsOneWidget);
+    expect(find.text('Search pages & modules...'), findsOneWidget);
+    expect(find.text('⌘ K'), findsNothing);
+    expect(find.byIcon(LucideIcons.bellDot), findsOneWidget);
+    expect(find.text('Sivamanikanta M'), findsOneWidget);
+    expect(find.text('GGU | Catalyst'), findsOneWidget);
+    expect(
+      CatalystAdaptiveShell.formatBrandTitle({'name': 'GGU', 'code': 'ggu1'}),
+      'GGU | Catalyst',
+    );
+    expect(
+      CatalystAdaptiveShell.formatBrandTitle({}),
+      'Catalyst',
+    );
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Learning (LMS)'), findsOneWidget);
+    expect(find.text('Hostel'), findsOneWidget);
+
+    // Active branch children are expanded; inactive domain branches stay collapsed.
+    expect(find.text('Weekly Timetable'), findsOneWidget);
+    expect(find.text('Assignments'), findsNothing);
+    expect(find.text('Hostel & Mess Menu'), findsNothing);
+
+    // Expanding Hostel expands only Hostel (collapsing Dashboard) cleanly.
+    await tester.tap(find.text('Hostel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Weekly Timetable'), findsNothing);
+    expect(find.text('Hostel & Mess Menu'), findsOneWidget);
+    expect(find.text('Hostel Gate Pass'), findsOneWidget);
+
+    await tester.tap(find.text('Hostel Gate Pass'));
+    await tester.pumpAndSettle();
+    expect(selectedIdx, 4);
+  });
+
+  testWidgets(
+      'CleanActivityBarChart and CleanBreakdownList render analytics cleanly across 375 and 1440',
+      (tester) async {
+    for (final w in const [375.0, 1440.0]) {
+      await tester.pumpWidget(
+        _wrap(
+          ListView(
+            key: ValueKey(w),
+            padding: const EdgeInsets.all(24),
+            children: const [
+              CleanCard(
+                title: 'Platform Activity & Onboarding',
+                subtitle: '7-day audit trail vs new signups',
+                child: CleanActivityBarChart(
+                  primaryLabel: 'Audit events',
+                  secondaryLabel: 'New signups',
+                  buckets: [
+                    CleanChartBucket(
+                      label: 'Mon',
+                      tooltipTitle: '2026-12-07',
+                      primaryValue: 14,
+                      secondaryValue: 4,
+                    ),
+                    CleanChartBucket(
+                      label: 'Tue',
+                      tooltipTitle: '2026-12-08',
+                      primaryValue: 22,
+                      secondaryValue: 9,
+                    ),
+                    CleanChartBucket(
+                      label: 'Today',
+                      tooltipTitle: '2026-12-13',
+                      primaryValue: 18,
+                      secondaryValue: 6,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 16),
+              CleanCard(
+                title: 'Platform User Mix',
+                child: CleanBreakdownList(
+                  items: [
+                    CleanBreakdownSegment(
+                      label: 'Students',
+                      count: 420,
+                      total: 500,
+                      color: Color(0xFF2563EB),
+                    ),
+                    CleanBreakdownSegment(
+                      label: 'Faculty',
+                      count: 70,
+                      total: 500,
+                      color: Color(0xFF059669),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          size: Size(w, 900),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Platform Activity & Onboarding'), findsOneWidget);
+      expect(find.text('Students'), findsOneWidget);
+      expect(find.text('420 (84%)'), findsOneWidget);
+
+      await tester.tap(find.text('Tue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('2026-12-08: 22 audit events • 9 new signups'),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets(
+      'CleanSwitch toggles compact state and showCleanSidePanel opens right-anchored drawer cleanly',
+      (tester) async {
+    var toggled = false;
+    await tester.pumpWidget(
+      _wrap(
+        StatefulBuilder(
+          builder: (context, setState) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CleanSwitch(
+                  value: toggled,
+                  onChanged: (v) => setState(() => toggled = v),
+                ),
+                const SizedBox(height: 12),
+                CleanButton(
+                  label: 'Open Right Panel',
+                  size: CleanButtonSize.compact,
+                  onPressed: () => showCleanSidePanel<void>(
+                    context: context,
+                    title: 'Edit College',
+                    subtitle: 'Side panel drawer',
+                    builder: (_) => const Text('Side Panel Content'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        size: const Size(1280, 800),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(toggled, isFalse);
+    await tester.tap(find.byType(CleanSwitch));
+    await tester.pumpAndSettle();
+    expect(toggled, isTrue);
+
+    await tester.tap(find.text('Open Right Panel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit College'), findsOneWidget);
+    expect(find.text('Side Panel Content'), findsOneWidget);
+
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pumpAndSettle();
+    expect(find.text('Side Panel Content'), findsNothing);
+  });
+
+  testWidgets(
+      'CleanDropdown selects custom options and showCleanDateTimePanel returns chosen timestamp',
+      (tester) async {
+    var status = 'active';
+    DateTime? picked;
+    await tester.pumpWidget(
+      _wrap(
+        StatefulBuilder(
+          builder: (context, setState) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CleanDropdown<String>(
+                  value: status,
+                  options: const [
+                    CleanDropdownOption(value: 'active', label: 'Active'),
+                    CleanDropdownOption(value: 'suspended', label: 'Suspended'),
+                  ],
+                  onChanged: (v) => setState(() => status = v),
+                ),
+                const SizedBox(height: 12),
+                CleanButton(
+                  label: 'Pick Date Time',
+                  size: CleanButtonSize.compact,
+                  onPressed: () async {
+                    final dt = await showCleanDateTimePanel(context: context);
+                    setState(() => picked = dt);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        size: const Size(1280, 800),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Active'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Suspended'));
+    await tester.pumpAndSettle();
+    expect(status, 'suspended');
+
+    await tester.tap(find.text('Pick Date Time'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select Expected End Time'), findsOneWidget);
+    await tester.tap(find.text('+1 hour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply End Time'));
+    await tester.pumpAndSettle();
+    expect(picked, isNotNull);
+  });
 }

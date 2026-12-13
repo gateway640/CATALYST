@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../catalyst_theme.dart';
 import '../catalyst_tokens.dart';
 
 enum CatalystBadgeTone { neutral, accent, success, warning, danger }
 
-/// Quiet monospace status badge without neon glows or emojis.
+/// Pastel pill status badge matching the FinScope aesthetic.
 class CatalystBadge extends StatelessWidget {
   const CatalystBadge({
     required this.label,
@@ -18,51 +17,56 @@ class CatalystBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final (bg, fg) = switch (tone) {
-      CatalystBadgeTone.neutral => (c.surfaceRaised, c.textSecondary),
+    final (bg, fg, border) = switch (tone) {
+      CatalystBadgeTone.neutral => (
+          const Color(0xFFF1F5F9),
+          const Color(0xFF475569),
+          const Color(0xFFE2E8F0),
+        ),
       CatalystBadgeTone.accent => (
-          c.accent.withValues(alpha: 0.14),
-          c.accent,
+          const Color(0xFFEFF6FF),
+          const Color(0xFF2563EB),
+          const Color(0xFFBFDBFE),
         ),
       CatalystBadgeTone.success => (
-          c.success.withValues(alpha: 0.14),
-          c.success,
+          const Color(0xFFECFDF5),
+          const Color(0xFF059669),
+          const Color(0xFFA7F3D0),
         ),
       CatalystBadgeTone.warning => (
-          c.warning.withValues(alpha: 0.14),
-          c.warning,
+          const Color(0xFFFFFBEB),
+          const Color(0xFFD97706),
+          const Color(0xFFFDE68A),
         ),
       CatalystBadgeTone.danger => (
-          c.danger.withValues(alpha: 0.14),
-          c.danger,
+          const Color(0xFFFEF2F2),
+          const Color(0xFFDC2626),
+          const Color(0xFFFECACA),
         ),
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: CatalystSpacing.s8,
-        vertical: CatalystSpacing.s4,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(CatalystRadius.chip),
-        border: Border.all(color: fg.withValues(alpha: 0.22)),
+        border: Border.all(color: border, width: 1),
       ),
       child: Text(
         label,
-        style: catalystMonoStyle(
-          context,
+        style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
           color: fg,
+          height: 1.15,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
   }
 }
 
-/// Clean initials or image avatar.
+/// Clean initials or image circular avatar.
 class CatalystAvatar extends StatelessWidget {
   const CatalystAvatar({
     required this.name,
@@ -92,7 +96,7 @@ class CatalystAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.surfaceRaised,
         shape: BoxShape.circle,
-        border: Border.all(color: c.borderHairline),
+        border: Border.all(color: c.borderHairline, width: 1),
         image: imageUrl != null && imageUrl!.isNotEmpty
             ? DecorationImage(image: NetworkImage(imageUrl!), fit: BoxFit.cover)
             : null,
@@ -100,10 +104,9 @@ class CatalystAvatar extends StatelessWidget {
       child: imageUrl == null || imageUrl!.isEmpty
           ? Text(
               _initials,
-              style: catalystMonoStyle(
-                context,
+              style: TextStyle(
                 fontSize: size * 0.36,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 color: c.textSecondary,
               ),
             )

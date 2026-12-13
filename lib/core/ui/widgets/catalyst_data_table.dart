@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../catalyst_theme.dart';
 import '../catalyst_tokens.dart';
 import 'catalyst_button.dart';
 import 'catalyst_card.dart';
@@ -23,16 +22,18 @@ class CatalystColumn<T> {
   final double? width;
 }
 
-/// Responsive data table with sorting, pagination, and phone card fallback.
+/// FinScope-style responsive data table with uppercase headers, 1px dividers,
+/// tabular pagination, and clean phone card fallback.
 class CatalystDataTable<T> extends StatefulWidget {
   const CatalystDataTable({
     required this.items,
     required this.columns,
     required this.mobileCardBuilder,
     this.onRowTap,
-    this.pageSize = 15,
+    this.pageSize = 10,
     this.emptyTitle = 'No records found',
     this.emptyMessage = 'Adjust your filters or add a new record.',
+    this.embedded = false,
     super.key,
   });
 
@@ -43,6 +44,7 @@ class CatalystDataTable<T> extends StatefulWidget {
   final int pageSize;
   final String emptyTitle;
   final String emptyMessage;
+  final bool embedded;
 
   @override
   State<CatalystDataTable<T>> createState() => _CatalystDataTableState<T>();
@@ -87,119 +89,142 @@ class _CatalystDataTableState<T> extends State<CatalystDataTable<T>> {
     final isPhone = MediaQuery.sizeOf(context).width < CatalystBreakpoints.phone;
     final c = context.colors;
 
+    Widget wrapSurface(Widget tableChild) => widget.embedded
+        ? tableChild
+        : CatalystCard(padding: EdgeInsets.zero, child: tableChild);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (isPhone)
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: pageItems.length,
-            separatorBuilder: (_, _) => const SizedBox(height: CatalystSpacing.s8),
-            itemBuilder: (ctx, i) {
-              final item = pageItems[i];
-              return CatalystCard(
-                padding: const EdgeInsets.all(CatalystSpacing.s16),
-                onTap: widget.onRowTap != null ? () => widget.onRowTap!(item) : null,
-                child: widget.mobileCardBuilder(ctx, item),
-              );
-            },
+          wrapSurface(
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: pageItems.length,
+              separatorBuilder: (_, _) =>
+                  const Divider(height: 1, color: Color(0xFFF1F5F9)),
+              itemBuilder: (ctx, i) {
+                final item = pageItems[i];
+                return InkWell(
+                  onTap: widget.onRowTap != null
+                      ? () => widget.onRowTap!(item)
+                      : null,
+                  child: Padding(
+                    padding: const EdgeInsets.all(CatalystSpacing.s16),
+                    child: widget.mobileCardBuilder(ctx, item),
+                  ),
+                );
+              },
+            ),
           )
         else
-          CatalystCard(
-            padding: EdgeInsets.zero,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(CatalystRadius.card),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: MediaQuery.sizeOf(context).width > 1200 ? 900 : 620,
-                  ),
-                  child: DataTable(
-                    showCheckboxColumn: false,
-                    headingRowHeight: 40,
-                    dataRowMinHeight: 44,
-                    dataRowMaxHeight: 56,
-                    sortColumnIndex: _sortColumnIndex,
-                    sortAscending: _sortAscending,
-                    headingRowColor: WidgetStatePropertyAll(c.surfaceRaised),
-                    dividerThickness: 1,
-                    columns: [
-                      for (var i = 0; i < widget.columns.length; i++)
-                        DataColumn(
-                          numeric: widget.columns[i].numeric,
-                          onSort: widget.columns[i].sortValue == null
-                              ? null
-                              : (colIdx, asc) => setState(() {
-                                    _sortColumnIndex = colIdx;
-                                    _sortAscending = asc;
-                                  }),
-                          label: Text(
-                            widget.columns[i].label,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: c.textSecondary,
+          wrapSurface(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(
+                  widget.embedded ? 0 : CatalystRadius.card),
+              child: LayoutBuilder(
+                builder: (ctx, constraints) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: constraints.maxWidth > 0
+                          ? constraints.maxWidth
+                          : 720,
+                    ),
+                    child: DataTable(
+                      showCheckboxColumn: false,
+                      headingRowHeight: widget.embedded ? 36 : 40,
+                      dataRowMinHeight: widget.embedded ? 46 : 50,
+                      dataRowMaxHeight: widget.embedded ? 52 : 58,
+                      sortColumnIndex: _sortColumnIndex,
+                      sortAscending: _sortAscending,
+                      headingRowColor: WidgetStatePropertyAll(
+                        widget.embedded
+                            ? const Color(0xFFF8FAFC)
+                            : const Color(0xFFFAFAFA),
+                      ),
+                      dividerThickness: 1,
+                      horizontalMargin: widget.embedded ? 12 : 20,
+                      columnSpacing: widget.embedded ? 20 : 24,
+                      columns: [
+                        for (var i = 0; i < widget.columns.length; i++)
+                          DataColumn(
+                            numeric: widget.columns[i].numeric,
+                            onSort: widget.columns[i].sortValue == null
+                                ? null
+                                : (colIdx, asc) => setState(() {
+                                      _sortColumnIndex = colIdx;
+                                      _sortAscending = asc;
+                                    }),
+                            label: Text(
+                              widget.columns[i].label.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.8,
+                                color: c.textMuted,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                    rows: [
-                      for (final item in pageItems)
-                        DataRow(
-                          onSelectChanged: widget.onRowTap != null
-                              ? (_) => widget.onRowTap!(item)
-                              : null,
-                          cells: [
-                            for (final col in widget.columns)
-                              DataCell(col.cellBuilder(context, item)),
-                          ],
-                        ),
-                    ],
+                      ],
+                      rows: [
+                        for (final item in pageItems)
+                          DataRow(
+                            onSelectChanged: widget.onRowTap != null
+                                ? (_) => widget.onRowTap!(item)
+                                : null,
+                            cells: [
+                              for (final col in widget.columns)
+                                DataCell(col.cellBuilder(context, item)),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        const SizedBox(height: CatalystSpacing.s12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              '${start + 1}–$end of ${sorted.length}',
-              style: catalystMonoStyle(context, fontSize: 12, color: c.textMuted),
-            ),
-            Row(
-              children: [
-                CatalystButton(
-                  label: 'Prev',
-                  size: CatalystButtonSize.compact,
-                  variant: CatalystButtonVariant.secondary,
-                  icon: LucideIcons.chevronLeft,
-                  onPressed: safePage > 0
-                      ? () => setState(() => _page = safePage - 1)
-                      : null,
+        if (!widget.embedded || totalPages > 1) ...[
+          const SizedBox(height: CatalystSpacing.s12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Showing ${start + 1}–$end of ${sorted.length}',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: c.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-                const SizedBox(width: CatalystSpacing.s8),
-                Text(
-                  '${safePage + 1} / $totalPages',
-                  style: catalystMonoStyle(context, fontSize: 12, color: c.textSecondary),
-                ),
-                const SizedBox(width: CatalystSpacing.s8),
-                CatalystButton(
-                  label: 'Next',
-                  size: CatalystButtonSize.compact,
-                  variant: CatalystButtonVariant.secondary,
-                  icon: LucideIcons.chevronRight,
-                  onPressed: safePage < totalPages - 1
-                      ? () => setState(() => _page = safePage + 1)
-                      : null,
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+              Row(
+                children: [
+                  CatalystButton(
+                    label: 'Previous',
+                    size: CatalystButtonSize.compact,
+                    variant: CatalystButtonVariant.secondary,
+                    icon: LucideIcons.chevronLeft,
+                    onPressed: safePage > 0
+                        ? () => setState(() => _page = safePage - 1)
+                        : null,
+                  ),
+                  const SizedBox(width: CatalystSpacing.s8),
+                  CatalystButton(
+                    label: 'Next',
+                    size: CatalystButtonSize.compact,
+                    variant: CatalystButtonVariant.secondary,
+                    icon: LucideIcons.chevronRight,
+                    onPressed: safePage < totalPages - 1
+                        ? () => setState(() => _page = safePage + 1)
+                        : null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

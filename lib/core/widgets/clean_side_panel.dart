@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+
+/// Opens a calm right-anchored FinScope slide-over sheet panel.
+Future<T?> showCleanSidePanel<T>({
+  required BuildContext context,
+  required String title,
+  String? subtitle,
+  required Widget Function(BuildContext panelContext) builder,
+  Widget Function(BuildContext panelContext)? footerBuilder,
+  double width = 460,
+  bool barrierDismissible = true,
+}) {
+  return showCleanStatefulSidePanel<T>(
+    context: context,
+    title: title,
+    subtitle: subtitle,
+    width: width,
+    barrierDismissible: barrierDismissible,
+    builder: (ctx, _) => builder(ctx),
+    footerBuilder: footerBuilder != null ? (ctx, _) => footerBuilder(ctx) : null,
+  );
+}
+
+/// Opens a stateful right-anchored FinScope slide-over sheet where both the
+/// scrollable body and sticky bottom footer share the same [StateSetter].
+Future<T?> showCleanStatefulSidePanel<T>({
+  required BuildContext context,
+  required String title,
+  String? subtitle,
+  required Widget Function(BuildContext panelContext, StateSetter setPanel)
+      builder,
+  Widget Function(BuildContext panelContext, StateSetter setPanel)?
+      footerBuilder,
+  double width = 460,
+  bool barrierDismissible = true,
+}) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierLabel: 'Close side panel',
+    barrierColor: Colors.black.withValues(alpha: 0.28),
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (dialogCtx, _, _) {
+      final c = dialogCtx.clean;
+      final viewportWidth = MediaQuery.sizeOf(dialogCtx).width;
+      final panelWidth = viewportWidth < 600
+          ? viewportWidth
+          : width.clamp(340.0, viewportWidth * 0.92);
+
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Material(
+          color: c.surfaceWhite,
+          elevation: 0,
+          child: Container(
+            width: panelWidth,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              color: c.surfaceWhite,
+              border: Border(left: BorderSide(color: c.borderLight, width: 1)),
+            ),
+            child: SafeArea(
+              left: false,
+              child: StatefulBuilder(
+                builder: (panelCtx, setPanel) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  title,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.25,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                                if (subtitle != null &&
+                                    subtitle.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    subtitle,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: c.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Tooltip(
+                            message: 'Close',
+                            child: Material(
+                              color: c.surfaceWhite,
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusSm),
+                              child: InkWell(
+                                onTap: () => Navigator.of(panelCtx).pop(),
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.radiusSm),
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                        AppTheme.radiusSm),
+                                    border: Border.all(color: c.borderLight),
+                                  ),
+                                  child: Icon(
+                                    LucideIcons.x,
+                                    size: 15,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, color: c.borderLight),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        child: builder(panelCtx, setPanel),
+                      ),
+                    ),
+                    if (footerBuilder != null) ...[
+                      Divider(height: 1, color: c.borderLight),
+                      Container(
+                        color: c.canvasBackground,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                        child: footerBuilder(panelCtx, setPanel),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+    transitionBuilder: (_, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(1, 0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      );
+    },
+  );
+}

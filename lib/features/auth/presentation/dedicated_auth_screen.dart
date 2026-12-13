@@ -83,8 +83,9 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
           'Ask your College Administrator or class mentor to issue a temporary password reset.',
         ),
         actions: [
-          CatalystButton(
+          CleanButton(
             label: 'Close',
+            variant: CleanButtonVariant.outline,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -109,7 +110,7 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
               const Text(
                 'Enter your institutional email address to receive a password reset link.',
               ),
-              const SizedBox(height: CatalystSpacing.s16),
+              const SizedBox(height: 16),
               CatalystTextField(
                 label: 'Email address',
                 controller: resetCtrl,
@@ -117,18 +118,20 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
                 validator: (v) =>
                     (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
               ),
-              const SizedBox(height: CatalystSpacing.s16),
+              const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  CatalystButton(
+                  CleanButton(
                     label: 'Cancel',
-                    variant: CatalystButtonVariant.ghost,
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
                     onPressed: sending ? null : () => Navigator.of(ctx).pop(),
                   ),
-                  const SizedBox(width: CatalystSpacing.s8),
-                  CatalystButton(
+                  const SizedBox(width: 8),
+                  CleanButton(
                     label: 'Send link',
+                    size: CleanButtonSize.compact,
                     isLoading: sending,
                     onPressed: () async {
                       if (!(resetFormKey.currentState?.validate() ?? false)) {
@@ -171,264 +174,340 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = context.colors;
+    final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
 
     final (portalTitle, portalSubtitle, portalIcon) = switch (widget.portalRole) {
       AuthPortalRole.superAdmin => (
-          'Super Admin Portal',
-          'Platform Governance & Multi-Tenant Operations',
+          'Super Admin Sign In',
+          'Platform governance, tenants & security operations',
           LucideIcons.shieldCheck,
         ),
       AuthPortalRole.collegeAdmin => (
-          'College Admin Portal',
-          'Academic Structure, People & Examinations',
+          'College Admin Sign In',
+          'Academic setup, faculty, students & examinations',
           LucideIcons.building2,
         ),
       AuthPortalRole.faculty => (
-          'Faculty Portal',
-          'Attendance, Marks, OMR Scanning & Quizzes',
+          'Faculty Portal Sign In',
+          'Attendance, LMS, marks entry & OMR evaluation',
           LucideIcons.users,
         ),
       AuthPortalRole.student => (
-          'Student Portal',
-          'PIN Sign-In for Attendance, Results & Study Tools',
+          'Student Portal Sign In',
+          'PIN sign-in for timetable, attendance & results',
           LucideIcons.graduationCap,
         ),
     };
 
     return Scaffold(
+      backgroundColor: c.canvasBackground,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(CatalystSpacing.s24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
+          children: [
+            // Minimal FinScope Top Bar
+            Container(
+              height: 56,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: c.surfaceWhite,
+                border: Border(bottom: BorderSide(color: c.borderLight)),
+              ),
+              child: Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.primary,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Icon(
+                      LucideIcons.layers3,
+                      size: 16,
+                      color: c.primaryForeground,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Catalyst',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.35,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  const Spacer(),
+                  Wrap(
+                    spacing: 8,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: c.accent,
-                              borderRadius:
-                                  BorderRadius.circular(CatalystRadius.control),
-                            ),
-                            child: Icon(portalIcon, color: c.onAccent, size: 18),
-                          ),
-                          const SizedBox(width: CatalystSpacing.s12),
-                          Text(
-                            'Catalyst',
-                            style: theme.textTheme.headlineMedium,
-                          ),
-                        ],
+                      CleanButton(
+                        label: 'Admissions',
+                        variant: CleanButtonVariant.outline,
+                        size: CleanButtonSize.compact,
+                        onPressed: () => context.push('/admissions'),
                       ),
-                      TextButton.icon(
+                      CleanButton(
+                        label: 'Verify Cert',
+                        variant: CleanButtonVariant.outline,
+                        size: CleanButtonSize.compact,
+                        icon: LucideIcons.qrCode,
                         onPressed: () => context.push('/verify-certificate'),
-                        icon: const Icon(LucideIcons.qrCode, size: 16),
-                        label: const Text('Verify Cert'),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: CatalystSpacing.s20),
-                  if (boot?.platformAnnouncement != null &&
-                      boot!.platformAnnouncement!.trim().isNotEmpty) ...[
-                    CatalystCard(
-                      padding: const EdgeInsets.all(CatalystSpacing.s12),
-                      child: Row(
-                        children: [
-                          Icon(LucideIcons.megaphone, size: 16, color: c.accent),
-                          const SizedBox(width: CatalystSpacing.s8),
-                          Expanded(
-                            child: Text(
-                              boot.platformAnnouncement!,
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: CatalystSpacing.s16),
-                  ],
-                  Container(
-                    padding: const EdgeInsets.all(CatalystSpacing.s4),
-                    decoration: BoxDecoration(
-                      color: c.surfaceRaised,
-                      borderRadius: BorderRadius.circular(CatalystRadius.card),
-                      border: Border.all(color: c.borderHairline),
-                    ),
-                    child: Row(
-                      children: [
-                        _RoleTabButton(
-                          label: 'Student',
-                          icon: LucideIcons.graduationCap,
-                          isSelected: widget.portalRole == AuthPortalRole.student,
-                          onTap: () => context.go('/login/student'),
-                        ),
-                        _RoleTabButton(
-                          label: 'Faculty',
-                          icon: LucideIcons.users,
-                          isSelected: widget.portalRole == AuthPortalRole.faculty,
-                          onTap: () => context.go('/login/faculty'),
-                        ),
-                        _RoleTabButton(
-                          label: 'Admin',
-                          icon: LucideIcons.building2,
-                          isSelected:
-                              widget.portalRole == AuthPortalRole.collegeAdmin,
-                          onTap: () => context.go('/login/college-admin'),
-                        ),
-                        _RoleTabButton(
-                          label: 'Platform',
-                          icon: LucideIcons.shieldCheck,
-                          isSelected:
-                              widget.portalRole == AuthPortalRole.superAdmin,
-                          onTap: () => context.go('/login/super-admin'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: CatalystSpacing.s20),
-                  CatalystCard(
-                    padding: const EdgeInsets.all(CatalystSpacing.s24),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(portalTitle, style: theme.textTheme.headlineMedium),
-                          const SizedBox(height: CatalystSpacing.s4),
-                          Text(portalSubtitle, style: theme.textTheme.bodyMedium),
-                          const SizedBox(height: CatalystSpacing.s20),
-                          if (_errorMessage != null) ...[
-                            Container(
-                              padding: const EdgeInsets.all(CatalystSpacing.s12),
-                              decoration: BoxDecoration(
-                                color: c.danger.withValues(alpha: 0.12),
-                                borderRadius:
-                                    BorderRadius.circular(CatalystRadius.control),
-                                border: Border.all(
-                                    color: c.danger.withValues(alpha: 0.35)),
-                              ),
-                              child: Text(
-                                _errorMessage!,
-                                style: TextStyle(fontSize: 13, color: c.danger),
-                              ),
-                            ),
-                            const SizedBox(height: CatalystSpacing.s16),
-                          ],
-                          if (widget.portalRole == AuthPortalRole.student) ...[
-                            CatalystTextField(
-                              controller: _collegeCodeCtrl,
-                              label: 'College Code',
-                              hint: 'e.g. ggurpu',
-                              prefixIcon: LucideIcons.building2,
-                              textInputAction: TextInputAction.next,
-                              validator: (v) {
-                                final value = v?.trim() ?? '';
-                                if (!RegExp(r'^[a-zA-Z0-9]{2,16}$')
-                                    .hasMatch(value)) {
-                                  return 'Enter 2–16 alphanumeric college code';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: CatalystSpacing.s16),
-                            CatalystTextField(
-                              controller: _pinCtrl,
-                              label: 'Student PIN',
-                              hint: 'e.g. 21031A0599',
-                              prefixIcon: LucideIcons.idCard,
-                              textInputAction: TextInputAction.next,
-                              validator: (v) => (v == null || v.trim().isEmpty)
-                                  ? 'PIN Number is required'
-                                  : null,
-                            ),
-                            const SizedBox(height: CatalystSpacing.s16),
-                          ] else ...[
-                            CatalystTextField(
-                              controller: _emailCtrl,
-                              label: 'Email address',
-                              hint: 'name@college.edu',
-                              prefixIcon: LucideIcons.mail,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) {
-                                  return 'Email is required';
-                                }
-                                if (!v.contains('@')) {
-                                  return 'Enter a valid email address';
-                                }
-                                return null;
-                              },
-                            ),
-                            const SizedBox(height: CatalystSpacing.s16),
-                          ],
-                          CatalystTextField(
-                            controller: _passwordCtrl,
-                            label: 'Password',
-                            prefixIcon: LucideIcons.lock,
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _submit(),
-                            validator: (v) => (v == null || v.length < 6)
-                                ? 'Password must be at least 6 characters'
-                                : null,
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? LucideIcons.eye
-                                    : LucideIcons.eyeOff,
-                                size: 16,
-                              ),
-                              onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword),
-                            ),
-                          ),
-                          const SizedBox(height: CatalystSpacing.s20),
-                          CatalystButton(
-                            label: 'Sign in',
-                            fullWidth: true,
-                            size: CatalystButtonSize.prominent,
-                            isLoading: _isSubmitting,
-                            onPressed: _submit,
-                          ),
-                          const SizedBox(height: CatalystSpacing.s12),
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              TextButton(
-                                onPressed: _openForgotPassword,
-                                child: const Text('Forgot password?'),
-                              ),
-                              TextButton(
-                                onPressed: () => context.push('/admissions'),
-                                child: const Text('Apply / Admission Status'),
-                              ),
-                              TextButton(
-                                onPressed: () => context.push('/privacy'),
-                                child: const Text('Privacy & terms'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ],
               ),
             ),
-          ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (boot?.platformAnnouncement != null &&
+                            boot!.platformAnnouncement!.trim().isNotEmpty) ...[
+                          CleanCard(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              children: [
+                                Icon(LucideIcons.megaphone,
+                                    size: 16, color: c.accentBlue),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    boot.platformAnnouncement!,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        // Clean segmented portal role switcher
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: c.surfaceMuted,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: c.borderLight),
+                          ),
+                          child: Row(
+                            children: [
+                              _RoleTabButton(
+                                label: 'Student',
+                                icon: LucideIcons.graduationCap,
+                                isSelected:
+                                    widget.portalRole == AuthPortalRole.student,
+                                onTap: () => context.go('/login/student'),
+                              ),
+                              _RoleTabButton(
+                                label: 'Faculty',
+                                icon: LucideIcons.users,
+                                isSelected:
+                                    widget.portalRole == AuthPortalRole.faculty,
+                                onTap: () => context.go('/login/faculty'),
+                              ),
+                              _RoleTabButton(
+                                label: 'Admin',
+                                icon: LucideIcons.building2,
+                                isSelected: widget.portalRole ==
+                                    AuthPortalRole.collegeAdmin,
+                                onTap: () => context.go('/login/college-admin'),
+                              ),
+                              _RoleTabButton(
+                                label: 'Platform',
+                                icon: LucideIcons.shieldCheck,
+                                isSelected: widget.portalRole ==
+                                    AuthPortalRole.superAdmin,
+                                onTap: () => context.go('/login/super-admin'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        CleanCard(
+                          padding: const EdgeInsets.all(28),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: c.surfaceMuted,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Icon(portalIcon,
+                                          size: 18, color: c.textPrimary),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            portalTitle,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            portalSubtitle,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+                                const ShadDivider(),
+                                const SizedBox(height: 20),
+                                if (_errorMessage != null) ...[
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: c.destructiveBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                          color: c.destructiveBorder),
+                                    ),
+                                    child: Text(
+                                      _errorMessage!,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: c.destructive,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                                if (widget.portalRole ==
+                                    AuthPortalRole.student) ...[
+                                  CatalystTextField(
+                                    controller: _collegeCodeCtrl,
+                                    label: 'College Code',
+                                    hint: 'e.g. aec',
+                                    prefixIcon: LucideIcons.building2,
+                                    textInputAction: TextInputAction.next,
+                                    validator: (v) {
+                                      final value = v?.trim() ?? '';
+                                      if (!RegExp(r'^[a-zA-Z0-9]{2,16}$')
+                                          .hasMatch(value)) {
+                                        return 'Enter 2–16 alphanumeric college code';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+                                  CatalystTextField(
+                                    controller: _pinCtrl,
+                                    label: 'Student PIN',
+                                    hint: 'e.g. 21031A0599',
+                                    prefixIcon: LucideIcons.idCard,
+                                    textInputAction: TextInputAction.next,
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
+                                            ? 'PIN Number is required'
+                                            : null,
+                                  ),
+                                  const SizedBox(height: 14),
+                                ] else ...[
+                                  CatalystTextField(
+                                    controller: _emailCtrl,
+                                    label: 'Email address',
+                                    hint: 'name@college.edu',
+                                    prefixIcon: LucideIcons.mail,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    validator: (v) {
+                                      if (v == null || v.trim().isEmpty) {
+                                        return 'Email is required';
+                                      }
+                                      if (!v.contains('@')) {
+                                        return 'Enter a valid email address';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+                                ],
+                                CatalystTextField(
+                                  controller: _passwordCtrl,
+                                  label: 'Password',
+                                  prefixIcon: LucideIcons.lock,
+                                  obscureText: _obscurePassword,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) => _submit(),
+                                  validator: (v) => (v == null || v.length < 6)
+                                      ? 'Password must be at least 6 characters'
+                                      : null,
+                                  suffixIcon: IconButton(
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? LucideIcons.eye
+                                          : LucideIcons.eyeOff,
+                                      size: 16,
+                                      color: c.textMuted,
+                                    ),
+                                    onPressed: () => setState(() =>
+                                        _obscurePassword = !_obscurePassword),
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                CleanButton(
+                                  label: 'Sign in',
+                                  fullWidth: true,
+                                  size: CleanButtonSize.large,
+                                  isLoading: _isSubmitting,
+                                  onPressed: _submit,
+                                ),
+                                const SizedBox(height: 16),
+                                const ShadDivider(),
+                                const SizedBox(height: 12),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    TextButton(
+                                      onPressed: _openForgotPassword,
+                                      child: const Text('Forgot password?'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => context.push('/privacy'),
+                                      child: const Text('Privacy & terms'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -450,37 +529,40 @@ class _RoleTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(CatalystRadius.control),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: CatalystSpacing.s8),
-          decoration: BoxDecoration(
-            color: isSelected ? c.surfaceCard : Colors.transparent,
-            borderRadius: BorderRadius.circular(CatalystRadius.control),
-            border: isSelected ? Border.all(color: c.borderHairline) : null,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: isSelected ? c.accent : c.textMuted,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-                  color: isSelected ? c.textPrimary : c.textSecondary,
+      child: Material(
+        color: isSelected ? c.surfaceWhite : Colors.transparent,
+        borderRadius: BorderRadius.circular(7),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(7),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(7),
+              border: isSelected ? Border.all(color: c.borderLight) : null,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 15,
+                  color: isSelected ? c.textPrimary : c.textMuted,
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected ? c.textPrimary : c.textSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

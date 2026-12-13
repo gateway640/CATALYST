@@ -827,13 +827,13 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
                                       color: _answers[q] == opt
-                                          ? ShadcnColors.blue
-                                          : context.colors.surfaceCard,
+                                          ? context.clean.primary
+                                          : context.clean.surfaceWhite,
                                       shape: BoxShape.circle,
                                       border: Border.all(
                                         color: _answers[q] == opt
-                                            ? ShadcnColors.blue
-                                            : context.colors.borderHairline,
+                                            ? context.clean.primary
+                                            : context.clean.borderLight,
                                       ),
                                     ),
                                     child: Text(
@@ -842,8 +842,8 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                         color: _answers[q] == opt
-                                            ? Colors.white
-                                            : context.colors.textPrimary,
+                                            ? context.clean.primaryForeground
+                                            : context.clean.textPrimary,
                                       ),
                                     ),
                                   ),

@@ -49,6 +49,15 @@ class _StudentAttendanceTimetableScreenState
   }
 
   @override
+  void didUpdateWidget(
+      covariant StudentAttendanceTimetableScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _tabCtrl.index = widget.initialTab.clamp(0, 1);
+    }
+  }
+
+  @override
   void dispose() {
     _attChannel?.unsubscribe();
     _tabCtrl.dispose();
@@ -356,6 +365,14 @@ class _StudentExamsQuizzesScreenState
     _tabCtrl =
         TabController(length: 4, vsync: this, initialIndex: widget.initialTab);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant StudentExamsQuizzesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _tabCtrl.index = widget.initialTab.clamp(0, 3);
+    }
   }
 
   @override
