@@ -114,4 +114,68 @@ void main() {
     expect(find.byType(NavigationRail), findsNothing);
     expect(find.text('Test Admin'), findsOneWidget);
   });
+
+  testWidgets('Jiron dashboard primitives and Iconsax render cleanly in light mode',
+      (tester) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(1440, 900)),
+        child: MaterialApp(
+          theme: buildCatalystTheme(Brightness.light),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(CatalystSpacing.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CatalystGradientTrackerCard(
+                    title: 'Overall Attendance',
+                    value: '92.5%',
+                    subtitle: 'Meets threshold',
+                    chipLabel: 'Attendance',
+                    gradient: ShadcnColors.purpleGradient,
+                    icon: Iconsax.calendar_tick_copy,
+                  ),
+                  const SizedBox(height: CatalystSpacing.s16),
+                  CatalystPipelineCard(
+                    title: 'Workflow Queue',
+                    footerLabel: 'All items verified',
+                    items: const [
+                      CatalystPipelineItem(
+                        badgeCode: 'CS',
+                        badgeColor: ShadcnColors.blue,
+                        title: 'Algorithms Assignment 1',
+                        completed: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: CatalystSpacing.s16),
+                  const CatalystWeeklySchedule(
+                    title: 'Weekly Class Schedule',
+                    blocks: [
+                      CatalystScheduleBlock(
+                        title: 'CS301 Operating Systems',
+                        subtitle: 'Rm 204 • Dr. Rao',
+                        dayOfWeek: 1,
+                        startTime: '09:00',
+                        endTime: '10:00',
+                        tag: 'CS301',
+                        gradient: ShadcnColors.blueGradient,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Overall Attendance'), findsOneWidget);
+    expect(find.text('92.5%'), findsOneWidget);
+    expect(find.text('Workflow Queue'), findsOneWidget);
+    expect(find.text('Weekly Class Schedule'), findsOneWidget);
+    expect(find.text('CS301 Operating Systems'), findsOneWidget);
+  });
 }

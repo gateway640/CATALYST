@@ -142,11 +142,13 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
                 if (reasonCtrl.text.trim().isEmpty) return;
                 setD(() => saving = true);
                 try {
-                  final role = boot!.parsedRole == UserRole.student
-                      ? 'student'
-                      : 'faculty';
+                  final role =
+                      ref.read(bootControllerProvider).value?.parsedRole ==
+                              UserRole.student
+                          ? 'student'
+                          : 'faculty';
                   await ref.read(sharedRepositoryProvider).submitLeave(
-                        collegeId: boot.collegeId!,
+                        collegeId: collegeId,
                         applicantRole: role,
                         leaveType: leaveType,
                         startDate: startDate,

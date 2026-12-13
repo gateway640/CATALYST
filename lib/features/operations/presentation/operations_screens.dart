@@ -87,6 +87,7 @@ class StudentFeesScreen extends ConsumerStatefulWidget {
 class _StudentFeesScreenState extends ConsumerState<StudentFeesScreen> {
   List<FeeAllocationItem> _allocations = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -95,13 +96,18 @@ class _StudentFeesScreenState extends ConsumerState<StudentFeesScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final list = await ref
           .read(operationsRepositoryProvider)
           .fetchStudentFeeAllocations();
       if (mounted) setState(() => _allocations = list);
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -361,6 +367,8 @@ class _StudentFeesScreenState extends ConsumerState<StudentFeesScreen> {
           const SizedBox(height: CatalystSpacing.s20),
           if (_loading)
             const CatalystLoadingState(message: 'Loading fee statement...')
+          else if (_error != null)
+            CatalystErrorState(message: _error!, onRetry: _load)
           else if (_allocations.isEmpty)
             const CatalystEmptyState(
               icon: LucideIcons.receipt,
@@ -461,6 +469,7 @@ class _StudentCertificatesScreenState
     extends ConsumerState<StudentCertificatesScreen> {
   List<IssuedCertificateItem> _certs = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -469,13 +478,18 @@ class _StudentCertificatesScreenState
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final list = await ref
           .read(operationsRepositoryProvider)
           .fetchStudentCertificates();
       if (mounted) setState(() => _certs = list);
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -527,6 +541,8 @@ class _StudentCertificatesScreenState
           const SizedBox(height: CatalystSpacing.s20),
           if (_loading)
             const CatalystLoadingState(message: 'Loading certificates...')
+          else if (_error != null)
+            CatalystErrorState(message: _error!, onRetry: _load)
           else if (_certs.isEmpty)
             const CatalystEmptyState(
               icon: LucideIcons.award,

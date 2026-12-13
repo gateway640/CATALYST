@@ -307,7 +307,7 @@ class _SuperAdminDashboardScreenState
             error: (e, _) => CatalystErrorState(message: e.toString()),
             data: (events) => events.isEmpty
                 ? const CatalystEmptyState(
-                    icon: LucideIcons.checkCheck,
+                    icon: Iconsax.tick_circle_copy,
                     title: 'Outbox queue healthy',
                     message: 'No pending or dead-lettered domain events.',
                   )

@@ -79,7 +79,7 @@ class _CatalystWeeklyScheduleState extends State<CatalystWeeklySchedule> {
         children: [
           Wrap(
             spacing: CatalystSpacing.s12,
-            runSpacing: CatalystSpacing.s10,
+            runSpacing: CatalystSpacing.s8,
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
