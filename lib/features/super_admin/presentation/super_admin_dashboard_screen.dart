@@ -94,62 +94,8 @@ class _SuperAdminDashboardScreenState
             data: (a) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _SectionHeader(
-                  title: 'Quick Stats',
-                  trailing: _MoreActionMenu(
-                    items: [
-                      _MenuAction(
-                        label: 'Refresh metrics',
-                        icon: LucideIcons.refreshCw,
-                        onTap: _refreshAll,
-                      ),
-                      _MenuAction(
-                        label: 'Manage colleges',
-                        icon: LucideIcons.building2,
-                        onTap: () => context.go('/super-admin/colleges'),
-                      ),
-                      _MenuAction(
-                        label: 'Run outbox worker',
-                        icon: LucideIcons.zap,
-                        onTap: _runOutboxWorker,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
                 _buildQuickStatsStrip(context, a),
-                const SizedBox(height: 22),
-                _SectionHeader(
-                  title: 'Platform Overview Analytics',
-                  trailing: _MoreActionMenu(
-                    items: [
-                      _MenuAction(
-                        label: _showPlansInPie
-                            ? 'Show module adoption'
-                            : 'Show subscription plans',
-                        icon: LucideIcons.pieChart,
-                        onTap: () => setState(
-                            () => _showPlansInPie = !_showPlansInPie),
-                      ),
-                      _MenuAction(
-                        label: 'View platform users',
-                        icon: LucideIcons.users,
-                        onTap: () => context.go('/super-admin/users'),
-                      ),
-                      _MenuAction(
-                        label: 'View audit logs',
-                        icon: LucideIcons.fileClock,
-                        onTap: () => context.go('/super-admin/audit'),
-                      ),
-                      _MenuAction(
-                        label: 'Open maintenance',
-                        icon: LucideIcons.shieldAlert,
-                        onTap: () => context.go('/super-admin/maintenance'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 16),
                 _buildAnalyticsGrid(context, a),
               ],
             ),
@@ -161,7 +107,6 @@ class _SuperAdminDashboardScreenState
 
   Widget _buildQuickStatsStrip(BuildContext context, PlatformAnalytics a) {
     final m = a.metrics;
-    final alertCount = a.outboxFailed + m.suspendedOrExpiredColleges;
 
     final tiles = [
       _QuickStatItem(
@@ -214,22 +159,12 @@ class _SuperAdminDashboardScreenState
         iconBg: const Color(0xFFFEF3C7),
         onTap: () => context.go('/super-admin/users'),
       ),
-      _QuickStatItem(
-        label: 'Active Warnings',
-        value: '$alertCount',
-        subtitle: '${a.outboxPending} queued jobs',
-        positive: alertCount == 0,
-        icon: LucideIcons.triangleAlert,
-        iconTint: const Color(0xFFDC2626),
-        iconBg: const Color(0xFFFEE2E2),
-        onTap: () => context.go('/super-admin/maintenance'),
-      ),
     ];
 
     return LayoutBuilder(
       builder: (_, constraints) {
         final w = constraints.maxWidth;
-        final cols = w >= 1120 ? 6 : (w >= 640 ? 3 : 2);
+        final cols = w >= 1000 ? 5 : (w >= 620 ? 3 : 2);
         const gap = 12.0;
         final itemWidth = (w - gap * (cols - 1)) / cols;
 
@@ -454,14 +389,14 @@ class _SuperAdminDashboardScreenState
           _AnalyticsPanelCard(
             width: cardWidth,
             height: bottomRowHeight,
-            title: 'Warnings & Locks',
-            subtitle: 'Recent security & maintenance trend',
-            onMenuTap: () => context.go('/super-admin/maintenance'),
+            title: 'Signup Growth',
+            subtitle: 'Last 7 days new onboarding accounts',
+            onMenuTap: () => context.go('/super-admin/users'),
             child: CleanAreaTrendChart(
               height: 132,
-              lineColor: const Color(0xFFEF4444),
+              lineColor: const Color(0xFF10B981),
               values: [
-                for (final d in a.dailyActivity) d.alertEvents.toDouble(),
+                for (final d in a.dailyActivity) d.newUsers.toDouble(),
               ],
               labels: [for (final d in a.dailyActivity) d.label],
             ),
@@ -488,87 +423,6 @@ class _SuperAdminDashboardScreenState
           ],
         );
       },
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.trailing});
-
-  final String title;
-  final Widget trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.clean;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
-              color: c.textPrimary,
-            ),
-          ),
-        ),
-        trailing,
-      ],
-    );
-  }
-}
-
-class _MenuAction {
-  const _MenuAction({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-}
-
-class _MoreActionMenu extends StatelessWidget {
-  const _MoreActionMenu({required this.items});
-
-  final List<_MenuAction> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.clean;
-    return PopupMenuButton<int>(
-      tooltip: 'More actions',
-      color: c.surfaceWhite,
-      elevation: 4,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-        side: BorderSide(color: c.borderLight),
-      ),
-      icon: Icon(LucideIcons.ellipsis, size: 16, color: c.textMuted),
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-      onSelected: (idx) => items[idx].onTap(),
-      itemBuilder: (_) => [
-        for (var i = 0; i < items.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            height: 36,
-            child: Row(
-              children: [
-                Icon(items[i].icon, size: 14, color: c.textSecondary),
-                const SizedBox(width: 8),
-                Text(
-                  items[i].label,
-                  style: TextStyle(fontSize: 13, color: c.textPrimary),
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }
@@ -828,7 +682,7 @@ class _DashboardSkeleton extends StatelessWidget {
     return LayoutBuilder(
       builder: (_, constraints) {
         final w = constraints.maxWidth;
-        final statCols = w >= 1120 ? 6 : (w >= 640 ? 3 : 2);
+        final statCols = w >= 1000 ? 5 : (w >= 620 ? 3 : 2);
         final chartCols = w >= 1120 ? 4 : (w >= 640 ? 2 : 1);
         final statW = (w - 12 * (statCols - 1)) / statCols;
         final chartW = (w - 14 * (chartCols - 1)) / chartCols;
@@ -840,11 +694,11 @@ class _DashboardSkeleton extends StatelessWidget {
               spacing: 12,
               runSpacing: 12,
               children: [
-                for (var i = 0; i < 6; i++)
+                for (var i = 0; i < 5; i++)
                   SizedBox(width: statW, child: const ShadSkeleton(height: 114)),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             Wrap(
               spacing: 14,
               runSpacing: 14,

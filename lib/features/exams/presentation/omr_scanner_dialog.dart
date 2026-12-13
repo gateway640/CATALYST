@@ -157,21 +157,21 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
       ..sort((a, b) =>
           (int.tryParse(a.key) ?? 0).compareTo(int.tryParse(b.key) ?? 0));
 
-    await showCatalystDialog<void>(
+    await showCleanSidePanel<void>(
       context: context,
-      maxWidth: 720,
-      title:
-          'Sheet Inspection — PIN ${scan['detected_pin'] ?? '?'} (Set ${scan['detected_set'] ?? '?'})',
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (signedUrl != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(CatalystRadius.card),
+      width: 660,
+      title: 'Sheet Inspection — PIN ${scan['detected_pin'] ?? '?'}',
+      subtitle: 'Detected Set: ${scan['detected_set'] ?? 'Not marked'} • Score: ${scan['score'] ?? 0}',
+      builder: (panelCtx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (signedUrl != null)
+            CleanCard(
+              padding: const EdgeInsets.all(8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 280),
+                  constraints: const BoxConstraints(maxHeight: 300),
                   child: Image.network(
                     signedUrl,
                     fit: BoxFit.contain,
@@ -180,49 +180,55 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
                   ),
                 ),
               ),
-            const SizedBox(height: CatalystSpacing.s12),
-            Text(
-              'Per-Question Detection (${qEntries.length} Questions)  |  Score: ${scan['score'] ?? 0}',
-              style: Theme.of(context).textTheme.titleSmall,
             ),
-            const SizedBox(height: CatalystSpacing.s8),
-            Wrap(
-              spacing: CatalystSpacing.s8,
-              runSpacing: CatalystSpacing.s8,
-              children: qEntries.map((e) {
-                final val = e.value is Map
-                    ? Map<String, dynamic>.from(e.value as Map)
-                    : <String, dynamic>{};
-                final marked =
-                    (val['marked'] as List? ?? []).join(',');
-                final verdict =
-                    (val['status'] ?? val['result'] ?? 'blank').toString();
-                final keyOpt = val['correct_option']?.toString();
-                final tone = verdict == 'right'
-                    ? CatalystBadgeTone.success
-                    : (verdict == 'multi' || verdict == 'ambiguous')
-                        ? CatalystBadgeTone.warning
-                        : verdict == 'wrong'
-                            ? CatalystBadgeTone.danger
-                            : CatalystBadgeTone.neutral;
-                return CatalystBadge(
-                  label: keyOpt != null && keyOpt.isNotEmpty
-                      ? 'Q${e.key}: ${marked.isEmpty ? '-' : marked} ($verdict, Key $keyOpt)'
-                      : 'Q${e.key}: ${marked.isEmpty ? '-' : marked} ($verdict)',
-                  tone: tone,
-                );
-              }).toList(),
+          const SizedBox(height: 16),
+          Text(
+            'Per-Question Detection (${qEntries.length} Questions)',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: context.clean.textPrimary,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: qEntries.map((e) {
+              final val = e.value is Map
+                  ? Map<String, dynamic>.from(e.value as Map)
+                  : <String, dynamic>{};
+              final marked = (val['marked'] as List? ?? []).join(',');
+              final verdict =
+                  (val['status'] ?? val['result'] ?? 'blank').toString();
+              final keyOpt = val['correct_option']?.toString();
+              final tone = verdict == 'right'
+                  ? CleanStatusTone.success
+                  : (verdict == 'multi' || verdict == 'ambiguous')
+                      ? CleanStatusTone.warning
+                      : verdict == 'wrong'
+                          ? CleanStatusTone.danger
+                          : CleanStatusTone.neutral;
+              return CleanStatusBadge(
+                label: keyOpt != null && keyOpt.isNotEmpty
+                    ? 'Q${e.key}: ${marked.isEmpty ? '-' : marked} ($verdict, Key $keyOpt)'
+                    : 'Q${e.key}: ${marked.isEmpty ? '-' : marked} ($verdict)',
+                tone: tone,
+              );
+            }).toList(),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Close',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context),
-        ),
-      ],
+      footerBuilder: (panelCtx) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Close',
+            variant: CleanButtonVariant.outline,
+            onPressed: () => Navigator.pop(panelCtx),
+          ),
+        ],
+      ),
     );
   }
 
@@ -234,92 +240,131 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
       return;
     }
 
+    final c = context.clean;
     final searchCtrl = TextEditingController(
       text: scan['detected_pin']?.toString().replaceAll('?', '') ?? '',
     );
     String? selectedStudentId;
+    var confirmed = false;
 
-    await showCatalystDialog<void>(
+    final ok = await showCleanStatefulSidePanel<bool>(
       context: context,
+      width: 500,
       title: 'Edit PIN & Assign Student',
-      content: StatefulBuilder(
-        builder: (ctx, setD) {
-          final q = searchCtrl.text.trim().toLowerCase();
-          final matches = students
-              .where((s) =>
-                  q.isEmpty ||
-                  s.pinNumber.toLowerCase().contains(q) ||
-                  (s.profiles?['full_name']?.toString() ?? '')
-                      .toLowerCase()
-                      .contains(q))
-              .take(15)
-              .toList();
+      subtitle: 'Detected PIN: ${scan['detected_pin'] ?? 'UNREADABLE'}',
+      builder: (ctx, setPanel) {
+        final q = searchCtrl.text.trim().toLowerCase();
+        final matches = students
+            .where((s) =>
+                q.isEmpty ||
+                s.pinNumber.toLowerCase().contains(q) ||
+                (s.profiles?['full_name']?.toString() ?? '')
+                    .toLowerCase()
+                    .contains(q))
+            .take(15)
+            .toList();
 
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Detected PIN: ${scan['detected_pin'] ?? 'UNREADABLE'}',
-                style: Theme.of(ctx).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystTextField(
-                controller: searchCtrl,
-                label: 'Type Corrected PIN or Student Name',
-                prefixIcon: LucideIcons.search,
-                onChanged: (_) => setD(() {}),
-              ),
-              const SizedBox(height: CatalystSpacing.s12),
-              SizedBox(
-                height: 220,
-                child: RadioGroup<String>(
-                  groupValue: selectedStudentId,
-                  onChanged: (v) => setD(() => selectedStudentId = v),
-                  child: ListView(
-                    children: matches
-                        .map((s) => RadioListTile<String>(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CleanSearchInput(
+              controller: searchCtrl,
+              hint: 'Search PIN or student name...',
+              onChanged: (_) => setPanel(() {}),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 250,
+              child: RadioGroup<String>(
+                groupValue: selectedStudentId,
+                onChanged: (v) => setPanel(() => selectedStudentId = v),
+                child: ListView(
+                  children: matches
+                      .map((s) => Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            decoration: BoxDecoration(
+                              color: selectedStudentId == s.id
+                                  ? c.surfaceMuted
+                                  : c.surfaceWhite,
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusMd),
+                              border: Border.all(
+                                color: selectedStudentId == s.id
+                                    ? c.primary
+                                    : c.borderLight,
+                              ),
+                            ),
+                            child: RadioListTile<String>(
+                              dense: true,
                               value: s.id,
                               title: Text(
-                                  '${s.pinNumber} — ${s.profiles?['full_name'] ?? 'Student'}'),
-                            ))
-                        .toList(),
-                  ),
+                                '${s.pinNumber} — ${s.profiles?['full_name'] ?? 'Student'}',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ))
+                      .toList(),
                 ),
               ),
-            ],
-          );
-        },
+            ),
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: c.surfaceMuted,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                border: Border.all(color: c.borderLight),
+              ),
+              child: CheckboxListTile(
+                value: confirmed,
+                onChanged: (v) => setPanel(() => confirmed = v ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+                title: Text(
+                  'Confirm assigning this evaluated OMR sheet and calculated score to the selected student.',
+                  style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      footerBuilder: (ctx, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            onPressed: () => Navigator.pop(ctx, false),
+          ),
+          const SizedBox(width: 8),
+          CleanButton(
+            label: 'Confirm & Assign Student',
+            onPressed: (selectedStudentId != null && confirmed)
+                ? () => Navigator.pop(ctx, true)
+                : null,
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context),
-        ),
-        CatalystButton(
-          label: 'Assign Student',
-          onPressed: () async {
-            if (selectedStudentId == null) return;
-            try {
-              await ref.read(examRepositoryProvider).reassignOmrScan(
-                    scanId: scan['id'].toString(),
-                    studentId: selectedStudentId!,
-                  );
-              if (mounted && Navigator.of(context).canPop()) {
-                Navigator.pop(context);
-              }
-              _loadScans();
-            } catch (e) {
-              if (mounted) {
-                CatalystToast.show(context, 'Failed to assign: $e',
-                    tone: CatalystToastTone.danger);
-              }
-            }
-          },
-        ),
-      ],
     );
+
+    if (ok == true && selectedStudentId != null) {
+      try {
+        await ref.read(examRepositoryProvider).reassignOmrScan(
+              scanId: scan['id'].toString(),
+              studentId: selectedStudentId!,
+            );
+        _loadScans();
+      } catch (e) {
+        if (mounted) {
+          CatalystToast.show(context, 'Failed to assign: $e',
+              tone: CatalystToastTone.danger);
+        }
+      }
+    }
   }
 
   Future<void> _saveMatchedToMarks() async {
@@ -348,12 +393,13 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final es = widget.omrExam['exam_subjects'] as Map<String, dynamic>?;
     final tpl = widget.omrExam['omr_templates'] as Map<String, dynamic>?;
 
-    final matchedCount =
-        _scans.where((s) => s['status'] == 'matched' || s['status'] == 'approved').length;
+    final matchedCount = _scans
+        .where((s) => s['status'] == 'matched' || s['status'] == 'approved')
+        .length;
     final redCount = _scans
         .where((s) => s['status'] == 'not_found' || s['status'] == 'error')
         .length;
@@ -363,337 +409,517 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
 
     final canSave = matchedCount > 0 && (redCount == 0 || _allowSaveMatchedOnly);
 
-    return Dialog(
-      insetPadding: const EdgeInsets.all(CatalystSpacing.s20),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 920, maxHeight: 740),
-        child: Padding(
-          padding: const EdgeInsets.all(CatalystSpacing.s20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          color: c.surfaceWhite,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+          child: Row(
             children: [
-              Wrap(
-                spacing: CatalystSpacing.s12,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'OMR Batch Review — ${es?['subjects']?['code'] ?? ''} ${es?['subjects']?['name'] ?? ''}',
-                        style: Theme.of(context).textTheme.headlineSmall,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'OMR Batch Review — ${es?['subjects']?['code'] ?? ''} ${es?['subjects']?['name'] ?? ''}',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
                       ),
-                      Text(
-                        'Template: ${tpl?['name'] ?? 'Catalyst Sheet'} (${tpl?['question_count'] ?? 50}Q)',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(LucideIcons.x),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: CatalystSpacing.s12),
-              Wrap(
-                spacing: CatalystSpacing.s8,
-                runSpacing: CatalystSpacing.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  CatalystButton(
-                    label: 'Camera Scan',
-                    icon: LucideIcons.camera,
-                    isLoading: _uploading,
-                    onPressed: _uploading ? null : _captureFromCamera,
-                  ),
-                  CatalystButton(
-                    label: 'Upload Sheet Images',
-                    variant: CatalystButtonVariant.secondary,
-                    icon: LucideIcons.upload,
-                    isLoading: _uploading,
-                    onPressed: _uploading ? null : _pickBatchImages,
-                  ),
-                  if (_scans.isNotEmpty)
-                    CatalystButton(
-                      label: 'Copy CSV',
-                      variant: CatalystButtonVariant.ghost,
-                      icon: LucideIcons.download,
-                      onPressed: () async {
-                        final buf = StringBuffer(
-                            'detected_pin,student_name,set,score,status,flags\n');
-                        for (final s in _scans) {
-                          final stu = s['students'] as Map<String, dynamic>?;
-                          buf.writeln(
-                              '"${stu?['pin_number'] ?? s['detected_pin'] ?? ''}","${stu?['profiles']?['full_name'] ?? ''}","${s['detected_set'] ?? ''}","${s['score'] ?? 0}","${s['status'] ?? ''}","${(s['flags_json'] as List? ?? []).join(';')}"');
-                        }
-                        await Clipboard.setData(
-                            ClipboardData(text: buf.toString()));
-                        if (context.mounted) {
-                          CatalystToast.show(context, 'Batch CSV copied.',
-                              tone: CatalystToastTone.success);
-                        }
-                      },
                     ),
-                  CatalystBadge(
-                    label: 'Matched: $matchedCount',
-                    tone: CatalystBadgeTone.success,
-                  ),
-                  CatalystBadge(
-                    label: 'Student Not Found: $redCount',
-                    tone: redCount > 0
-                        ? CatalystBadgeTone.danger
-                        : CatalystBadgeTone.neutral,
-                  ),
-                  CatalystBadge(
-                    label: 'Flagged/Dup: $amberCount',
-                    tone: amberCount > 0
-                        ? CatalystBadgeTone.warning
-                        : CatalystBadgeTone.neutral,
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      'Template: ${tpl?['name'] ?? 'Catalyst Sheet'} (${tpl?['question_count'] ?? 50}Q)',
+                      style: TextStyle(fontSize: 12.5, color: c.textMuted),
+                    ),
+                  ],
+                ),
               ),
-              if (_lastError != null) ...[
-                const SizedBox(height: CatalystSpacing.s8),
-                Container(
-                  padding: const EdgeInsets.all(CatalystSpacing.s12),
-                  decoration: BoxDecoration(
-                    color: c.danger.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(CatalystRadius.control),
-                    border: Border.all(color: c.danger),
-                  ),
-                  child: Text(
-                    _lastError!,
-                    style: TextStyle(color: c.danger, fontSize: 12),
+              Material(
+                color: c.surfaceWhite,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                child: InkWell(
+                  onTap: () => Navigator.pop(context),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      border: Border.all(color: c.borderLight),
+                    ),
+                    child: Icon(
+                      LucideIcons.x,
+                      size: 16,
+                      color: c.textSecondary,
+                    ),
                   ),
                 ),
-              ],
-              const SizedBox(height: CatalystSpacing.s16),
-              Expanded(
-                child: _loading
-                    ? const CatalystLoadingState(
-                        message: 'Loading OMR batch results...')
-                    : _scans.isEmpty
-                        ? const CatalystEmptyState(
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: c.borderLight),
+        Container(
+          color: c.canvasBackground,
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              CleanButton(
+                label: 'Camera Scan',
+                icon: LucideIcons.camera,
+                size: CleanButtonSize.compact,
+                isLoading: _uploading,
+                onPressed: _uploading ? null : _captureFromCamera,
+              ),
+              CleanButton(
+                label: 'Upload Sheet Images',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                icon: LucideIcons.upload,
+                isLoading: _uploading,
+                onPressed: _uploading ? null : _pickBatchImages,
+              ),
+              if (_scans.isNotEmpty)
+                CleanButton(
+                  label: 'Copy CSV',
+                  variant: CleanButtonVariant.ghost,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.download,
+                  onPressed: () async {
+                    final buf = StringBuffer(
+                        'detected_pin,student_name,set,score,status,flags\n');
+                    for (final s in _scans) {
+                      final stu = s['students'] as Map<String, dynamic>?;
+                      buf.writeln(
+                          '"${stu?['pin_number'] ?? s['detected_pin'] ?? ''}","${stu?['profiles']?['full_name'] ?? ''}","${s['detected_set'] ?? ''}","${s['score'] ?? 0}","${s['status'] ?? ''}","${(s['flags_json'] as List? ?? []).join(';')}"');
+                    }
+                    await Clipboard.setData(ClipboardData(text: buf.toString()));
+                    if (context.mounted) {
+                      CatalystToast.show(context, 'Batch CSV copied.',
+                          tone: CatalystToastTone.success);
+                    }
+                  },
+                ),
+              CleanStatusBadge(
+                label: 'Matched: $matchedCount',
+                tone: CleanStatusTone.success,
+              ),
+              CleanStatusBadge(
+                label: 'Student Not Found: $redCount',
+                tone:
+                    redCount > 0 ? CleanStatusTone.danger : CleanStatusTone.neutral,
+              ),
+              CleanStatusBadge(
+                label: 'Flagged/Dup: $amberCount',
+                tone: amberCount > 0
+                    ? CleanStatusTone.warning
+                    : CleanStatusTone.neutral,
+              ),
+            ],
+          ),
+        ),
+        if (_lastError != null)
+          Container(
+            color: c.canvasBackground,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: CleanCard(
+              accentBorderColor: c.destructive,
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                _lastError!,
+                style: TextStyle(color: c.destructive, fontSize: 12.5),
+              ),
+            ),
+          ),
+        Divider(height: 1, color: c.borderLight),
+        Expanded(
+          child: Container(
+            color: c.canvasBackground,
+            child: _loading
+                ? ListView.separated(
+                    padding: const EdgeInsets.all(20),
+                    itemCount: 4,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (_, _) => const ShadSkeleton(height: 76),
+                  )
+                : _scans.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(20),
+                          child: CatalystEmptyState(
                             icon: LucideIcons.scanLine,
                             title: 'No sheets scanned yet',
                             message:
                                 'Capture via mobile camera or upload scanned sheets to evaluate via OpenCV.',
-                          )
-                        : ListView.builder(
-                            itemCount: _scans.length,
-                            itemBuilder: (_, idx) {
-                              final scan = _scans[idx];
-                              final status =
-                                  (scan['status'] ?? 'not_found').toString();
-                              final isRed =
-                                  status == 'not_found' || status == 'error';
-                              final isAmber =
-                                  status == 'flagged' || status == 'duplicate';
-                              final flags =
-                                  (scan['flags_json'] as List? ?? []).join(', ');
-                              final stu =
-                                  scan['students'] as Map<String, dynamic>?;
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(20),
+                        itemCount: _scans.length,
+                        itemBuilder: (_, idx) {
+                          final scan = _scans[idx];
+                          final status =
+                              (scan['status'] ?? 'not_found').toString();
+                          final isRed =
+                              status == 'not_found' || status == 'error';
+                          final isAmber =
+                              status == 'flagged' || status == 'duplicate';
+                          final flags =
+                              (scan['flags_json'] as List? ?? []).join(', ');
+                          final stu =
+                              scan['students'] as Map<String, dynamic>?;
 
-                              final borderCol = isRed
-                                  ? c.danger
-                                  : isAmber
-                                      ? c.warning
-                                      : c.success;
-                              final bgCol = isRed
-                                  ? c.danger.withValues(alpha: 0.10)
-                                  : isAmber
-                                      ? c.warning.withValues(alpha: 0.08)
-                                      : c.success.withValues(alpha: 0.06);
+                          final accentCol = isRed
+                              ? c.destructive
+                              : isAmber
+                                  ? c.warning
+                                  : c.success;
 
-                              return Container(
-                                margin: const EdgeInsets.only(
-                                    bottom: CatalystSpacing.s8),
-                                padding:
-                                    const EdgeInsets.all(CatalystSpacing.s12),
-                                decoration: BoxDecoration(
-                                  color: bgCol,
-                                  borderRadius: BorderRadius.circular(
-                                      CatalystRadius.card),
-                                  border: Border.all(color: borderCol),
-                                ),
-                                child: Wrap(
-                                  spacing: CatalystSpacing.s12,
-                                  runSpacing: CatalystSpacing.s8,
-                                  alignment: WrapAlignment.spaceBetween,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Builder(
-                                      builder: (_) {
-                                        final respMap = scan['responses_json']
-                                                as Map<String, dynamic>? ??
-                                            const {};
-                                        var rCount = 0;
-                                        var wCount = 0;
-                                        var bCount = 0;
-                                        for (final v in respMap.values) {
-                                          if (v is! Map) continue;
-                                          final st = (v['status'] ??
-                                                  v['result'] ??
-                                                  'blank')
-                                              .toString();
-                                          if (st == 'unkeyed') continue;
-                                          if (st == 'right') {
-                                            rCount++;
-                                          } else if (st == 'wrong') {
-                                            wCount++;
-                                          } else if (st == 'blank') {
-                                            bCount++;
-                                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: CleanCard(
+                              accentBorderColor: accentCol,
+                              padding: const EdgeInsets.all(14),
+                              child: Wrap(
+                                spacing: 12,
+                                runSpacing: 10,
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Builder(
+                                    builder: (_) {
+                                      final respMap = scan['responses_json']
+                                              as Map<String, dynamic>? ??
+                                          const {};
+                                      var rCount = 0;
+                                      var wCount = 0;
+                                      var bCount = 0;
+                                      for (final v in respMap.values) {
+                                        if (v is! Map) continue;
+                                        final st = (v['status'] ??
+                                                v['result'] ??
+                                                'blank')
+                                            .toString();
+                                        if (st == 'unkeyed') continue;
+                                        if (st == 'right') {
+                                          rCount++;
+                                        } else if (st == 'wrong') {
+                                          wCount++;
+                                        } else if (st == 'blank') {
+                                          bCount++;
                                         }
-                                        final breakdownText = respMap.isEmpty
-                                            ? ''
-                                            : '  |  Right: $rCount • Wrong: $wCount • Blank: $bCount';
-                                        final setLabel =
-                                            scan['detected_set']?.toString() ??
-                                                'Not marked';
-                                        return Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            if (isRed) ...[
-                                              Text(
-                                                'STUDENT NOT FOUND (Scores Calculated)',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleMedium
-                                                    ?.copyWith(color: c.danger),
+                                      }
+                                      final breakdownText = respMap.isEmpty
+                                          ? ''
+                                          : '  •  Right: $rCount • Wrong: $wCount • Blank: $bCount';
+                                      final setLabel =
+                                          scan['detected_set']?.toString() ??
+                                              'Not marked';
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (isRed) ...[
+                                            Text(
+                                              'STUDENT NOT FOUND (Scores Calculated)',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: c.destructive,
                                               ),
-                                              Text(
-                                                'Detected PIN: ${scan['detected_pin'] ?? 'UNREADABLE'}  |  Set: $setLabel  |  Score: ${scan['score'] ?? 0}$breakdownText',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodySmall,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Detected PIN: ${scan['detected_pin'] ?? 'UNREADABLE'}  •  Set: $setLabel  •  Score: ${scan['score'] ?? 0}$breakdownText',
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                color: c.textSecondary,
                                               ),
-                                            ] else ...[
-                                              Text(
-                                                '${stu?['profiles']?['full_name'] ?? 'Matched Student'} (${stu?['pin_number'] ?? scan['detected_pin'] ?? '-'})',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleMedium,
+                                            ),
+                                          ] else ...[
+                                            Text(
+                                              '${stu?['profiles']?['full_name'] ?? 'Matched Student'} (${stu?['pin_number'] ?? scan['detected_pin'] ?? '-'})',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                color: c.textPrimary,
                                               ),
-                                              Text(
-                                                'Set: $setLabel  |  Score: ${scan['score'] ?? 0}$breakdownText  |  Min Confidence: ${scan['confidence_score'] ?? '-'}',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodySmall,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Set: $setLabel  •  Score: ${scan['score'] ?? 0}$breakdownText  •  Min Confidence: ${scan['confidence_score'] ?? '-'}',
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                color: c.textSecondary,
                                               ),
-                                            ],
-                                            if (flags.isNotEmpty)
-                                              Text(
-                                                'Flags: $flags',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: isRed
-                                                      ? c.danger
-                                                      : c.warning,
-                                                ),
-                                              ),
+                                            ),
                                           ],
-                                        );
-                                      },
-                                    ),
-                                    Wrap(
-                                      spacing: CatalystSpacing.s8,
-                                      children: [
-                                        CatalystBadge(
-                                          label: status.toUpperCase(),
-                                          tone: isRed
-                                              ? CatalystBadgeTone.danger
-                                              : isAmber
-                                                  ? CatalystBadgeTone.warning
-                                                  : CatalystBadgeTone.success,
+                                          if (flags.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'Flags: $flags',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: isRed
+                                                    ? c.destructive
+                                                    : c.warning,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      CleanStatusBadge(
+                                        label: status.toUpperCase(),
+                                        tone: isRed
+                                            ? CleanStatusTone.danger
+                                            : isAmber
+                                                ? CleanStatusTone.warning
+                                                : CleanStatusTone.success,
+                                      ),
+                                      CleanButton(
+                                        label: 'Inspect Sheet',
+                                        variant: CleanButtonVariant.ghost,
+                                        size: CleanButtonSize.compact,
+                                        onPressed: () => _inspectScan(scan),
+                                      ),
+                                      if (isRed || isAmber)
+                                        CleanButton(
+                                          label: isRed
+                                              ? 'Edit PIN / Assign'
+                                              : 'Reassign PIN',
+                                          variant: CleanButtonVariant.outline,
+                                          size: CleanButtonSize.compact,
+                                          onPressed: () =>
+                                              _reassignStudent(scan),
                                         ),
-                                        CatalystButton(
-                                          label: 'Inspect Sheet',
+                                      if (isRed || isAmber)
+                                        CleanButton(
+                                          label: 'Rescan',
+                                          variant: CleanButtonVariant.outline,
+                                          size: CleanButtonSize.compact,
+                                          onPressed: _uploading
+                                              ? null
+                                              : () => _rescanReplace(scan),
+                                        ),
+                                      if (isRed || isAmber)
+                                        CleanButton(
+                                          label: 'Discard',
                                           variant:
-                                              CatalystButtonVariant.ghost,
-                                          size: CatalystButtonSize.compact,
-                                          onPressed: () => _inspectScan(scan),
-                                        ),
-                                        if (isRed || isAmber)
-                                          CatalystButton(
-                                            label: isRed
-                                                ? 'Edit PIN / Assign'
-                                                : 'Reassign PIN',
-                                            variant:
-                                                CatalystButtonVariant.secondary,
-                                            size: CatalystButtonSize.compact,
-                                            onPressed: () =>
-                                                _reassignStudent(scan),
-                                          ),
-                                        if (isRed || isAmber)
-                                          CatalystButton(
-                                            label: 'Rescan',
-                                            variant:
-                                                CatalystButtonVariant.secondary,
-                                            size: CatalystButtonSize.compact,
-                                            onPressed: _uploading
-                                                ? null
-                                                : () => _rescanReplace(scan),
-                                          ),
-                                        if (isRed || isAmber)
-                                          CatalystButton(
-                                            label: 'Discard',
-                                            variant: CatalystButtonVariant
-                                                .destructive,
-                                            size: CatalystButtonSize.compact,
-                                            onPressed: () async {
+                                              CleanButtonVariant.destructive,
+                                          size: CleanButtonSize.compact,
+                                          onPressed: () async {
+                                            var confirmed = false;
+                                            final ok =
+                                                await showCleanStatefulSidePanel<
+                                                    bool>(
+                                              context: context,
+                                              title: 'Discard OMR Scan',
+                                              subtitle:
+                                                  'Detected PIN: ${scan['detected_pin'] ?? 'UNREADABLE'}',
+                                              builder: (ctx, setPanel) => Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Discarding removes this scanned sheet from the batch and cannot be undone.',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      color: c.textSecondary,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 14),
+                                                  Container(
+                                                    decoration: BoxDecoration(
+                                                      color: c.surfaceMuted,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              AppTheme
+                                                                  .radiusMd),
+                                                      border: Border.all(
+                                                          color: c.borderLight),
+                                                    ),
+                                                    child: CheckboxListTile(
+                                                      value: confirmed,
+                                                      onChanged: (v) =>
+                                                          setPanel(() =>
+                                                              confirmed =
+                                                                  v ?? false),
+                                                      controlAffinity:
+                                                          ListTileControlAffinity
+                                                              .leading,
+                                                      dense: true,
+                                                      title: Text(
+                                                        'Confirm discarding this scan from batch review.',
+                                                        style: TextStyle(
+                                                          fontSize: 12.5,
+                                                          color: c.textPrimary,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              footerBuilder: (ctx, _) => Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.end,
+                                                children: [
+                                                  CleanButton(
+                                                    label: 'Cancel',
+                                                    variant: CleanButtonVariant
+                                                        .outline,
+                                                    onPressed: () =>
+                                                        Navigator.pop(
+                                                            ctx, false),
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  CleanButton(
+                                                    label: 'Confirm & Discard',
+                                                    variant: CleanButtonVariant
+                                                        .destructive,
+                                                    onPressed: confirmed
+                                                        ? () => Navigator.pop(
+                                                            ctx, true)
+                                                        : null,
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                            if (ok == true) {
                                               await ref
                                                   .read(examRepositoryProvider)
                                                   .discardOmrScan(
                                                       scan['id'].toString());
                                               _loadScans();
-                                            },
-                                          ),
-                                      ],
-                                    ),
-                                  ],
+                                            }
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ),
+        Divider(height: 1, color: c.borderLight),
+        Container(
+          color: c.surfaceWhite,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (redCount > 0)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CleanSwitch(
+                      value: _allowSaveMatchedOnly,
+                      onChanged: (v) =>
+                          setState(() => _allowSaveMatchedOnly = v),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Override unresolved red cards (save matched only)',
+                      style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                    ),
+                  ],
+                )
+              else
+                const SizedBox.shrink(),
+              CleanButton(
+                label: 'Save Matched to Exam Marks',
+                icon: LucideIcons.checkCheck,
+                isLoading: _savingMarks,
+                onPressed: canSave
+                    ? () async {
+                        var confirmed = false;
+                        final ok = await showCleanStatefulSidePanel<bool>(
+                          context: context,
+                          title: 'Save Matched OMR Scores',
+                          subtitle: '$matchedCount matched sheet(s) ready',
+                          builder: (ctx, setPanel) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'This will push all matched OMR sheet scores into Exam Marks (draft status) for this exam subject.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: c.textSecondary,
                                 ),
-                              );
-                            },
+                              ),
+                              const SizedBox(height: 14),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: c.surfaceMuted,
+                                  borderRadius:
+                                      BorderRadius.circular(AppTheme.radiusMd),
+                                  border: Border.all(color: c.borderLight),
+                                ),
+                                child: CheckboxListTile(
+                                  value: confirmed,
+                                  onChanged: (v) =>
+                                      setPanel(() => confirmed = v ?? false),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  dense: true,
+                                  title: Text(
+                                    'Confirm pushing $matchedCount matched score(s) to Exam Marks.',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-              ),
-              const Divider(height: CatalystSpacing.s16),
-              Wrap(
-                spacing: CatalystSpacing.s12,
-                runSpacing: CatalystSpacing.s8,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (redCount > 0)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Checkbox(
-                          value: _allowSaveMatchedOnly,
-                          onChanged: (v) => setState(
-                              () => _allowSaveMatchedOnly = v ?? false),
-                        ),
-                        const Text(
-                            'Override unresolved red cards (save matched only)'),
-                      ],
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  CatalystButton(
-                    label: 'Save Matched to Exam Marks',
-                    icon: LucideIcons.checkCheck,
-                    isLoading: _savingMarks,
-                    onPressed: canSave ? _saveMatchedToMarks : null,
-                  ),
-                ],
+                          footerBuilder: (ctx, _) => Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              CleanButton(
+                                label: 'Cancel',
+                                variant: CleanButtonVariant.outline,
+                                onPressed: () => Navigator.pop(ctx, false),
+                              ),
+                              const SizedBox(width: 8),
+                              CleanButton(
+                                label: 'Confirm & Save Marks',
+                                onPressed: confirmed
+                                    ? () => Navigator.pop(ctx, true)
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        );
+                        if (ok == true) {
+                          await _saveMatchedToMarks();
+                        }
+                      }
+                    : null,
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

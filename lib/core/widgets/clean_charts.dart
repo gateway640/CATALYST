@@ -717,7 +717,7 @@ class CleanStepBarChart extends StatelessWidget {
           SizedBox(
             width: 30,
             child: Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 22),
+              padding: const EdgeInsets.only(top: 22, bottom: 24),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -740,8 +740,8 @@ class CleanStepBarChart extends StatelessWidget {
             child: Stack(
               children: [
                 Positioned.fill(
-                  top: 16,
-                  bottom: 22,
+                  top: 22,
+                  bottom: 24,
                   child: CustomPaint(
                     painter: _GridLinesPainter(lineColor: c.borderSubtle),
                   ),
@@ -754,7 +754,7 @@ class CleanStepBarChart extends StatelessWidget {
                         child: LayoutBuilder(
                           builder: (_, colConstraints) {
                             final usableBarH =
-                                math.max(12.0, colConstraints.maxHeight - 40);
+                                math.max(12.0, colConstraints.maxHeight - 48);
                             final ratio =
                                 (s.value / axisMax).clamp(0.0, 1.0);
                             final barH = s.value > 0
@@ -767,15 +767,21 @@ class CleanStepBarChart extends StatelessWidget {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
-                                      Text(
-                                        _fmtChartNum(s.value),
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: c.textPrimary,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
+                                      SizedBox(
+                                        height: 16,
+                                        child: Center(
+                                          child: Text(
+                                            _fmtChartNum(s.value),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              height: 1.1,
+                                              fontWeight: FontWeight.w600,
+                                              color: c.textPrimary,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 4),
@@ -798,14 +804,17 @@ class CleanStepBarChart extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 6),
                                 SizedBox(
-                                  height: 16,
-                                  child: Text(
-                                    s.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: c.textMuted,
+                                  height: 18,
+                                  child: Center(
+                                    child: Text(
+                                      s.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        height: 1.1,
+                                        color: c.textMuted,
+                                      ),
                                     ),
                                   ),
                                 ),

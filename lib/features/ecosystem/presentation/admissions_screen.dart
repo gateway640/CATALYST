@@ -172,66 +172,85 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
 
     return Scaffold(
+      backgroundColor: c.canvasBackground,
       appBar: AppBar(
+        backgroundColor: c.surfaceWhite,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         title: const Text('Catalyst Admissions Portal'),
         leading: IconButton(
           icon: const Icon(LucideIcons.arrowLeft),
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/login/student'),
         ),
-        bottom: TabBar(
-          controller: _tabCtrl,
-          tabs: const [
-            Tab(text: 'Apply Online'),
-            Tab(text: 'Track Application'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(49),
+          child: Column(
+            children: [
+              const ShadDivider(),
+              TabBar(
+                controller: _tabCtrl,
+                labelColor: c.textPrimary,
+                unselectedLabelColor: c.textMuted,
+                indicatorColor: c.primary,
+                tabs: const [
+                  Tab(text: 'Apply Online'),
+                  Tab(text: 'Track Application'),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: const BoxConstraints(maxWidth: 740),
           child: TabBarView(
             controller: _tabCtrl,
             children: [
               ListView(
-                padding: const EdgeInsets.all(CatalystSpacing.s24),
+                padding: const EdgeInsets.all(24),
                 children: [
                   if (_submittedAppNo != null)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: CatalystSpacing.s16),
-                      child: CatalystCard(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: CleanCard(
+                        padding: const EdgeInsets.all(20),
+                        accentBorderColor: c.successBorder,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const CatalystBadge(
+                            const CleanStatusBadge(
                               label: 'APPLICATION SUBMITTED',
-                              tone: CatalystBadgeTone.success,
+                              tone: CleanStatusTone.success,
                             ),
-                            const SizedBox(height: CatalystSpacing.s8),
+                            const SizedBox(height: 10),
                             SelectableText(
                               'Application No: $_submittedAppNo',
                               style: catalystMonoStyle(context, fontSize: 18),
                             ),
-                            const SizedBox(height: CatalystSpacing.s4),
-                            const Text(
+                            const SizedBox(height: 4),
+                            Text(
                               'Save this number and your email to track counselling and seat allotment status.',
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
                         ),
                       ),
                     ),
-                  CatalystCard(
+                  CleanCard(
+                    padding: const EdgeInsets.all(20),
+                    title: '1. Choose Institution & Program',
+                    subtitle: 'Enter the institution code to load open degree programs',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('1. Choose Institution & Program',
-                            style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: CatalystSpacing.s12),
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Expanded(
                               child: CatalystTextField(
@@ -240,8 +259,8 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
                                 hint: 'e.g. ggurpu',
                               ),
                             ),
-                            const SizedBox(width: CatalystSpacing.s8),
-                            CatalystButton(
+                            const SizedBox(width: 10),
+                            CleanButton(
                               label: 'Load Programs',
                               isLoading: _loadingPrograms,
                               onPressed: _lookupCollege,
@@ -249,61 +268,70 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
                           ],
                         ),
                         if (_collegeName != null) ...[
-                          const SizedBox(height: CatalystSpacing.s12),
-                          Text(
-                            _collegeName!,
-                            style: TextStyle(
-                                color: c.accent, fontWeight: FontWeight.w600),
+                          const SizedBox(height: 14),
+                          CleanStatusBadge(
+                            label: _collegeName!,
+                            tone: CleanStatusTone.blue,
                           ),
-                          const SizedBox(height: CatalystSpacing.s8),
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedProgramId,
-                            decoration: const InputDecoration(
-                                labelText: 'Preferred Program'),
-                            items: _programs
-                                .map((p) => DropdownMenuItem(
-                                      value: p['id'].toString(),
-                                      child: Text('${p['code']} — ${p['name']}'),
-                                    ))
-                                .toList(),
-                            onChanged: (v) =>
-                                setState(() => _selectedProgramId = v),
-                          ),
+                          const SizedBox(height: 12),
+                          if (_programs.isEmpty)
+                            Text(
+                              'No open programs returned for this campus.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            )
+                          else
+                            CleanDropdown<String>(
+                              label: 'Preferred Program',
+                              value: _selectedProgramId ??
+                                  _programs.first['id'].toString(),
+                              expandTrigger: true,
+                              options: _programs
+                                  .map((p) => CleanDropdownOption<String>(
+                                        value: p['id'].toString(),
+                                        label: '${p['code']} — ${p['name']}',
+                                      ))
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _selectedProgramId = v),
+                            ),
                         ],
-                        const Divider(height: CatalystSpacing.s24),
+                        const SizedBox(height: 20),
+                        const ShadDivider(),
+                        const SizedBox(height: 20),
                         Text('2. Applicant Details',
                             style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: CatalystSpacing.s12),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                             controller: _nameCtrl, label: 'Full Name *'),
-                        const SizedBox(height: CatalystSpacing.s8),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                             controller: _emailCtrl, label: 'Email Address *'),
-                        const SizedBox(height: CatalystSpacing.s8),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                             controller: _phoneCtrl, label: 'Mobile Number *'),
-                        const SizedBox(height: CatalystSpacing.s8),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                             controller: _prevInstCtrl,
                             label: 'Previous School / Junior College'),
-                        const SizedBox(height: CatalystSpacing.s8),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                           controller: _pctCtrl,
                           label: 'Qualifying Percentage / Marks %',
                           keyboardType: TextInputType.number,
                         ),
-                        const SizedBox(height: CatalystSpacing.s8),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                             controller: _guardianCtrl,
                             label: 'Parent / Guardian Name'),
-                        const SizedBox(height: CatalystSpacing.s8),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                             controller: _guardianPhoneCtrl,
                             label: 'Parent Phone'),
-                        const SizedBox(height: CatalystSpacing.s16),
-                        CatalystButton(
+                        const SizedBox(height: 20),
+                        CleanButton(
                           label: 'Submit Admission Application',
                           icon: LucideIcons.send,
+                          fullWidth: true,
                           isLoading: _submitting,
                           onPressed: _selectedProgramId == null
                               ? null
@@ -315,27 +343,31 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
                 ],
               ),
               ListView(
-                padding: const EdgeInsets.all(CatalystSpacing.s24),
+                padding: const EdgeInsets.all(24),
                 children: [
-                  CatalystCard(
+                  CleanCard(
+                    padding: const EdgeInsets.all(20),
+                    title: 'Track Application Status',
+                    subtitle: 'Look up counselling stage and seat allotment',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         CatalystTextField(
                             controller: _trackCodeCtrl,
                             label: 'College Code'),
-                        const SizedBox(height: CatalystSpacing.s8),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                             controller: _trackAppCtrl,
                             label: 'Application Number (ADM-...)'),
-                        const SizedBox(height: CatalystSpacing.s8),
+                        const SizedBox(height: 12),
                         CatalystTextField(
                             controller: _trackEmailCtrl,
                             label: 'Registered Email'),
-                        const SizedBox(height: CatalystSpacing.s16),
-                        CatalystButton(
+                        const SizedBox(height: 16),
+                        CleanButton(
                           label: 'Check Status',
                           icon: LucideIcons.search,
+                          fullWidth: true,
                           isLoading: _tracking,
                           onPressed: _checkStatus,
                         ),
@@ -343,32 +375,36 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
                     ),
                   ),
                   if (_trackResult != null) ...[
-                    const SizedBox(height: CatalystSpacing.s16),
-                    CatalystCard(
+                    const SizedBox(height: 16),
+                    CleanCard(
+                      padding: const EdgeInsets.all(20),
                       child: _trackResult!['found'] != true
                           ? const Text(
                               'No matching application found. Verify code, number, and email.')
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                CatalystBadge(
+                                CleanStatusBadge(
                                   label: _trackResult!['status']
                                       .toString()
                                       .toUpperCase(),
                                   tone: _trackResult!['status'] == 'admitted'
-                                      ? CatalystBadgeTone.success
-                                      : CatalystBadgeTone.accent,
+                                      ? CleanStatusTone.success
+                                      : CleanStatusTone.blue,
                                 ),
-                                const SizedBox(height: CatalystSpacing.s8),
+                                const SizedBox(height: 10),
                                 Text(
                                   '${_trackResult!['applicant_name']} (${_trackResult!['application_no']})',
                                   style:
                                       Theme.of(context).textTheme.titleMedium,
                                 ),
+                                const SizedBox(height: 4),
                                 Text(
-                                    '${_trackResult!['college_name']} — ${_trackResult!['program_name'] ?? '-'}'),
+                                  '${_trackResult!['college_name']} — ${_trackResult!['program_name'] ?? '-'}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
                                 if (_trackResult!['remarks'] != null) ...[
-                                  const SizedBox(height: CatalystSpacing.s4),
+                                  const SizedBox(height: 8),
                                   Text('Remarks: ${_trackResult!['remarks']}'),
                                 ],
                               ],
@@ -394,8 +430,10 @@ class AdminAdmissionsTab extends ConsumerStatefulWidget {
 }
 
 class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
+  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _apps = [];
   bool _loading = true;
+  String? _error;
   String _filterStatus = 'all';
 
   @override
@@ -404,97 +442,197 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
-    setState(() => _loading = true);
+    if (collegeId == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final list =
           await ref.read(ecosystemRepositoryProvider).fetchAdmissions(collegeId);
       if (mounted) setState(() => _apps = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _decideDialog(Map<String, dynamic> app) async {
+  Future<void> _decidePanel(Map<String, dynamic> app) async {
     final sections = ref.read(sectionsProvider).value ?? [];
     final classMap = {
       for (final c in (ref.read(classesProvider).value ?? [])) c.id: c.name
     };
     var status = app['status']?.toString() ?? 'shortlisted';
-    String? sectionId = app['allotted_section_id']?.toString();
+    const allowedStatuses = {
+      'submitted',
+      'shortlisted',
+      'waitlisted',
+      'allotted',
+      'admitted',
+      'rejected',
+    };
+    if (!allowedStatuses.contains(status)) status = 'shortlisted';
+
+    final sectionIds = sections.map((s) => s.id).toSet();
+    final rawSectionId = app['allotted_section_id']?.toString() ?? '';
+    var sectionVal = sectionIds.contains(rawSectionId) ? rawSectionId : '';
     final remarkCtrl =
         TextEditingController(text: app['remarks']?.toString() ?? '');
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
-      title: 'Counselling Decision — ${app['applicant_name']}',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: status,
-              decoration: const InputDecoration(labelText: 'Application Status'),
-              items: const [
-                DropdownMenuItem(value: 'submitted', child: Text('Submitted')),
-                DropdownMenuItem(
-                    value: 'shortlisted', child: Text('Shortlisted')),
-                DropdownMenuItem(value: 'waitlisted', child: Text('Waitlisted')),
-                DropdownMenuItem(value: 'allotted', child: Text('Seat Allotted')),
-                DropdownMenuItem(value: 'admitted', child: Text('Admitted')),
-                DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
+      title: 'Counselling Decision',
+      subtitle: '${app['applicant_name']} (${app['application_no']})',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Application Status',
+            value: status,
+            expandTrigger: true,
+            options: const [
+              CleanDropdownOption(value: 'submitted', label: 'Submitted'),
+              CleanDropdownOption(value: 'shortlisted', label: 'Shortlisted'),
+              CleanDropdownOption(value: 'waitlisted', label: 'Waitlisted'),
+              CleanDropdownOption(value: 'allotted', label: 'Seat Allotted'),
+              CleanDropdownOption(value: 'admitted', label: 'Admitted'),
+              CleanDropdownOption(value: 'rejected', label: 'Rejected'),
+            ],
+            onChanged: (v) => setD(() => status = v),
+          ),
+          if (sections.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            CleanDropdown<String>(
+              label: 'Allot Section (optional)',
+              value: sectionVal,
+              expandTrigger: true,
+              options: [
+                const CleanDropdownOption(
+                    value: '', label: 'No section allotted'),
+                ...sections.map(
+                  (s) => CleanDropdownOption(
+                    value: s.id,
+                    label: '${classMap[s.classId] ?? ''} - ${s.name}',
+                  ),
+                ),
               ],
-              onChanged: (v) => setD(() => status = v ?? 'shortlisted'),
+              onChanged: (v) => setD(() => sectionVal = v),
             ),
-            const SizedBox(height: CatalystSpacing.s8),
-            if (sections.isNotEmpty)
-              DropdownButtonFormField<String>(
-                initialValue: sectionId,
-                decoration:
-                    const InputDecoration(labelText: 'Allot Section (optional)'),
-                items: sections
-                    .map((s) => DropdownMenuItem(
-                          value: s.id,
-                          child: Text('${classMap[s.classId] ?? ''} - ${s.name}'),
-                        ))
-                    .toList(),
-                onChanged: (v) => setD(() => sectionId = v),
-              ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: remarkCtrl, label: 'Counselling Remarks'),
           ],
-        ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: remarkCtrl,
+            label: 'Counselling Remarks',
+            minLines: 2,
+            maxLines: 4,
+            hint: 'Seat round, scholarship note, or verification remark...',
+          ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: status == 'rejected'
+                  ? ctx.clean.destructiveBg
+                  : ctx.clean.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(
+                color: status == 'rejected'
+                    ? ctx.clean.destructiveBorder
+                    : ctx.clean.borderLight,
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: CheckboxListTile(
+              value: confirmed,
+              onChanged:
+                  saving ? null : (v) => setD(() => confirmed = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              activeColor: status == 'rejected'
+                  ? ctx.clean.destructive
+                  : ctx.clean.primary,
+              title: Text(
+                'Confirm saving this counselling status and section allotment.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: ctx.clean.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+              ),
+            ),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Save Decision',
-          onPressed: () => Navigator.pop(context, true),
-        ),
-      ],
+      footerBuilder: (ctx, setD) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+          ),
+          const SizedBox(width: 10),
+          CleanButton(
+            label: 'Confirm & Save',
+            variant: status == 'rejected'
+                ? CleanButtonVariant.destructive
+                : CleanButtonVariant.primary,
+            isLoading: saving,
+            onPressed: (!confirmed || saving)
+                ? null
+                : () async {
+                    setD(() => saving = true);
+                    try {
+                      await ref
+                          .read(ecosystemRepositoryProvider)
+                          .decideAdmission(
+                            applicationId: app['id'].toString(),
+                            status: status,
+                            remarks: remarkCtrl.text.trim(),
+                            sectionId: sectionVal.isEmpty ? null : sectionVal,
+                          );
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (mounted) {
+                        CatalystToast.show(
+                          context,
+                          'Application updated.',
+                          tone: CatalystToastTone.success,
+                        );
+                      }
+                      _load();
+                    } catch (e) {
+                      setD(() => saving = false);
+                      if (mounted) {
+                        CatalystToast.show(
+                          context,
+                          e.toString(),
+                          tone: CatalystToastTone.danger,
+                        );
+                      }
+                    }
+                  },
+          ),
+        ],
+      ),
     );
-    if (ok != true) return;
-    await ref.read(ecosystemRepositoryProvider).decideAdmission(
-          applicationId: app['id'].toString(),
-          status: status,
-          remarks: remarkCtrl.text,
-          sectionId: sectionId,
-        );
-    if (mounted) {
-      CatalystToast.show(context, 'Application updated.',
-          tone: CatalystToastTone.success);
-    }
-    _load();
+    remarkCtrl.dispose();
   }
 
-  Future<void> _enrollAsStudent(Map<String, dynamic> app) async {
+  Future<void> _enrollAsStudentPanel(Map<String, dynamic> app) async {
     final collegeId = ref.read(collegeIdProvider);
     if (collegeId == null) return;
     final years = ref.read(academicYearsProvider).value ?? [];
@@ -504,215 +642,443 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
     };
     final pinCtrl = TextEditingController();
     final passCtrl = TextEditingController(text: 'Catalyst@123');
-    String? secId =
-        app['allotted_section_id']?.toString() ?? sections.firstOrNull?.id;
-    String? yearId =
-        years.where((y) => y.isCurrent).firstOrNull?.id ?? years.firstOrNull?.id;
+    final sectionIds = sections.map((s) => s.id).toSet();
+    final rawSec = app['allotted_section_id']?.toString() ?? '';
+    var secVal = sectionIds.contains(rawSec)
+        ? rawSec
+        : (sections.firstOrNull?.id ?? '');
+    final yearId = years.where((y) => y.isCurrent).firstOrNull?.id ??
+        years.firstOrNull?.id;
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
-      title: 'Enroll ${app['applicant_name']} as Student',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CatalystTextField(
-                controller: pinCtrl,
-                label: 'Assign Student PIN Number *',
-                hint: 'e.g. 26CS001'),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: passCtrl, label: 'Temporary Password *'),
-            const SizedBox(height: CatalystSpacing.s8),
-            if (sections.isNotEmpty)
-              DropdownButtonFormField<String>(
-                initialValue: secId,
-                decoration: const InputDecoration(labelText: 'Section'),
-                items: sections
-                    .map((s) => DropdownMenuItem(
-                          value: s.id,
-                          child: Text('${classMap[s.classId] ?? ''} - ${s.name}'),
-                        ))
-                    .toList(),
-                onChanged: (v) => setD(() => secId = v),
-              ),
+      title: 'Enroll Applicant as Student',
+      subtitle: '${app['applicant_name']} (${app['application_no']})',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(
+            controller: pinCtrl,
+            label: 'Assign Student PIN Number *',
+            hint: 'e.g. 26CS001',
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: passCtrl,
+            label: 'Temporary Password *',
+            onChanged: (_) => setD(() {}),
+          ),
+          if (sections.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            CleanDropdown<String>(
+              label: 'Assign Section',
+              value: secVal,
+              expandTrigger: true,
+              options: sections
+                  .map((s) => CleanDropdownOption<String>(
+                        value: s.id,
+                        label: '${classMap[s.classId] ?? ''} - ${s.name}',
+                      ))
+                  .toList(),
+              onChanged: (v) => setD(() => secVal = v),
+            ),
           ],
-        ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: ctx.clean.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: ctx.clean.borderLight),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: CheckboxListTile(
+              value: confirmed,
+              onChanged:
+                  saving ? null : (v) => setD(() => confirmed = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              activeColor: ctx.clean.primary,
+              title: Text(
+                'Confirm creating an active student account with this PIN and marking applicant admitted.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: ctx.clean.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+              ),
+            ),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Create Student Account',
-          onPressed: () {
-            if (pinCtrl.text.trim().isEmpty || passCtrl.text.trim().isEmpty) {
-              return;
-            }
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
+      footerBuilder: (ctx, setD) {
+        final valid = pinCtrl.text.trim().isNotEmpty &&
+            passCtrl.text.trim().isNotEmpty &&
+            confirmed &&
+            !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Create Student Account',
+              icon: LucideIcons.userPlus,
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      final cleanPin = pinCtrl.text.trim();
+                      final sectionArg = secVal.isEmpty ? null : secVal;
+                      try {
+                        await ref
+                            .read(academicRepositoryProvider)
+                            .provisionSingleUser(
+                              role: 'student',
+                              collegeId: collegeId,
+                              fullName: app['applicant_name'].toString(),
+                              temporaryPassword: passCtrl.text.trim(),
+                              pin: cleanPin,
+                              phone: app['phone']?.toString(),
+                              parentName: app['guardian_name']?.toString(),
+                              parentPhone: app['guardian_phone']?.toString(),
+                              sectionId: sectionArg,
+                              academicYearId: yearId,
+                            );
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .decideAdmission(
+                              applicationId: app['id'].toString(),
+                              status: 'admitted',
+                              remarks: 'Enrolled as PIN $cleanPin',
+                              sectionId: sectionArg,
+                            );
+                        ref.invalidate(studentsListProvider);
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(
+                            context,
+                            'Student provisioned & admitted cleanly.',
+                            tone: CatalystToastTone.success,
+                          );
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(
+                            context,
+                            'Provisioning failed: $e',
+                            tone: CatalystToastTone.danger,
+                          );
+                        }
+                      }
+                    },
+            ),
+          ],
+        );
+      },
     );
-    if (ok != true) return;
-    try {
-      await ref.read(academicRepositoryProvider).provisionSingleUser(
-            role: 'student',
-            collegeId: collegeId,
-            fullName: app['applicant_name'].toString(),
-            temporaryPassword: passCtrl.text.trim(),
-            pin: pinCtrl.text.trim(),
-            phone: app['phone']?.toString(),
-            parentName: app['guardian_name']?.toString(),
-            parentPhone: app['guardian_phone']?.toString(),
-            sectionId: secId,
-            academicYearId: yearId,
-          );
-      await ref.read(ecosystemRepositoryProvider).decideAdmission(
-            applicationId: app['id'].toString(),
-            status: 'admitted',
-            remarks: 'Enrolled as PIN ${pinCtrl.text.trim()}',
-            sectionId: secId,
-          );
-      ref.invalidate(studentsListProvider);
-      if (mounted) {
-        CatalystToast.show(context, 'Student provisioned & admitted cleanly.',
-            tone: CatalystToastTone.success);
-      }
-      _load();
-    } catch (e) {
-      if (mounted) {
-        CatalystToast.show(context, 'Provisioning failed: $e',
-            tone: CatalystToastTone.danger);
-      }
-    }
+    pinCtrl.dispose();
+    passCtrl.dispose();
+  }
+
+  CleanStatusTone _statusTone(String st) => switch (st.toLowerCase()) {
+        'admitted' => CleanStatusTone.success,
+        'rejected' => CleanStatusTone.danger,
+        'allotted' || 'shortlisted' => CleanStatusTone.blue,
+        _ => CleanStatusTone.warning,
+      };
+
+  List<Map<String, dynamic>> get _filteredApps {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    return _apps.where((a) {
+      final st = (a['status'] ?? 'submitted').toString();
+      if (_filterStatus != 'all' && st != _filterStatus) return false;
+      if (q.isEmpty) return true;
+      final name = (a['applicant_name'] ?? '').toString().toLowerCase();
+      final appNo = (a['application_no'] ?? '').toString().toLowerCase();
+      final email = (a['email'] ?? '').toString().toLowerCase();
+      final phone = (a['phone'] ?? '').toString().toLowerCase();
+      return name.contains(q) ||
+          appNo.contains(q) ||
+          email.contains(q) ||
+          phone.contains(q);
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     if (!(boot?.admissionsEnabled ?? true)) {
       return const Padding(
-        padding: EdgeInsets.all(CatalystSpacing.s24),
-        child: CatalystEmptyState(
-          icon: LucideIcons.ban,
-          title: 'Admissions Module Disabled',
-          message: 'Enable Admissions on your college subscription plan.',
+        padding: EdgeInsets.all(24),
+        child: CleanCard(
+          padding: EdgeInsets.all(24),
+          child: CatalystEmptyState(
+            icon: LucideIcons.ban,
+            title: 'Admissions Module Disabled',
+            message: 'Enable Admissions on your college subscription plan.',
+          ),
         ),
       );
     }
 
-    final visible = _filterStatus == 'all'
-        ? _apps
-        : _apps.where((a) => a['status'] == _filterStatus).toList();
+    final visible = _filteredApps;
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          runSpacing: CatalystSpacing.s8,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Admissions & Seat Allotment',
-                    style: Theme.of(context).textTheme.headlineSmall),
-                Text(
-                  'Review applicants, allot sections, and convert admitted applicants into active students.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+    final showFilters = _apps.isNotEmpty ||
+        _searchCtrl.text.isNotEmpty ||
+        _filterStatus != 'all';
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Online Admissions & Seat Allotment',
+            subtitle:
+                'Review external applicants, allot class sections, and enroll admitted students',
+            trailing: CleanStatusBadge(
+              label: '${_apps.length} applications',
+              tone: CleanStatusTone.neutral,
             ),
-            Wrap(
-              spacing: CatalystSpacing.s8,
-              children: [
-                for (final f in [
-                  'all',
-                  'submitted',
-                  'shortlisted',
-                  'allotted',
-                  'admitted'
-                ])
-                  ChoiceChip(
-                    label: Text(f.toUpperCase()),
-                    selected: _filterStatus == f,
-                    onSelected: (_) => setState(() => _filterStatus = f),
-                  ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        if (_loading)
-          const CatalystLoadingState(message: 'Loading applications...')
-        else if (visible.isEmpty)
-          const CatalystEmptyState(
-            icon: LucideIcons.userPlus,
-            title: 'No admission applications',
-            message:
-                'External applicants apply via /admissions using your college code.',
-          )
-        else
-          ...visible.map((app) {
-            final st = app['status']?.toString() ?? 'submitted';
-            return Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s12),
-              child: CatalystCard(
-                child: Wrap(
-                  spacing: CatalystSpacing.s12,
-                  runSpacing: CatalystSpacing.s8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${app['applicant_name']}  (${app['application_no']})',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text(
-                          '${app['programs']?['code'] ?? ''} | ${app['email']} | ${app['phone']} | Score: ${app['qualifying_exam_pct'] ?? '-'}%',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: CatalystSpacing.s8,
-                      children: [
-                        CatalystBadge(
-                          label: st.toUpperCase(),
-                          tone: st == 'admitted'
-                              ? CatalystBadgeTone.success
-                              : st == 'rejected'
-                                  ? CatalystBadgeTone.danger
-                                  : CatalystBadgeTone.accent,
-                        ),
-                        CatalystButton(
-                          label: 'Decide',
-                          variant: CatalystButtonVariant.secondary,
-                          size: CatalystButtonSize.compact,
-                          onPressed: () => _decideDialog(app),
-                        ),
-                        if (st != 'admitted' && st != 'rejected')
-                          CatalystButton(
-                            label: 'Enroll Student',
-                            size: CatalystButtonSize.compact,
-                            onPressed: () => _enrollAsStudent(app),
+            child: _loading
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: ShadSkeleton(height: 180),
+                  )
+                : _error != null
+                    ? CatalystErrorState(message: _error!, onRetry: _load)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (showFilters) ...[
+                            LayoutBuilder(
+                              builder: (_, box) {
+                                final compact = box.maxWidth < 680;
+                                final search = CleanSearchInput(
+                                  height: 36,
+                                  controller: _searchCtrl,
+                                  hint:
+                                      'Search applicant, ADM number, email, or phone...',
+                                  onChanged: (_) => setState(() {}),
+                                );
+                                final filter = CleanDropdown<String>(
+                                  value: _filterStatus,
+                                  height: 36,
+                                  expandTrigger: compact,
+                                  options: const [
+                                    CleanDropdownOption(
+                                        value: 'all',
+                                        label: 'All Applications'),
+                                    CleanDropdownOption(
+                                        value: 'submitted', label: 'Submitted'),
+                                    CleanDropdownOption(
+                                        value: 'shortlisted',
+                                        label: 'Shortlisted'),
+                                    CleanDropdownOption(
+                                        value: 'waitlisted',
+                                        label: 'Waitlisted'),
+                                    CleanDropdownOption(
+                                        value: 'allotted',
+                                        label: 'Seat Allotted'),
+                                    CleanDropdownOption(
+                                        value: 'admitted', label: 'Admitted'),
+                                    CleanDropdownOption(
+                                        value: 'rejected', label: 'Rejected'),
+                                  ],
+                                  onChanged: (v) =>
+                                      setState(() => _filterStatus = v),
+                                );
+                                if (compact) {
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      search,
+                                      const SizedBox(height: 10),
+                                      filter,
+                                    ],
+                                  );
+                                }
+                                return Row(
+                                  children: [
+                                    SizedBox(width: 280, child: search),
+                                    const SizedBox(width: 10),
+                                    SizedBox(width: 185, child: filter),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          CatalystDataTable<Map<String, dynamic>>(
+                      items: visible,
+                      embedded: true,
+                      emptyTitle: 'No Admission Applications',
+                      emptyMessage:
+                          'External applicants apply via /admissions using your college code.',
+                      columns: [
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Applicant',
+                          sortValue: (a) =>
+                              (a['applicant_name'] ?? '').toString(),
+                          cellBuilder: (_, a) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                a['applicant_name']?.toString() ?? '',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              Text(
+                                a['application_no']?.toString() ?? '',
+                                style: catalystMonoStyle(context, fontSize: 12),
+                              ),
+                            ],
                           ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Program & Contact',
+                          cellBuilder: (_, a) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${a['programs']?['code'] ?? '—'}  •  ${a['phone'] ?? '—'}',
+                                style: TextStyle(color: c.textPrimary),
+                              ),
+                              Text(
+                                a['email']?.toString() ?? '',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Score',
+                          numeric: true,
+                          sortValue: (a) =>
+                              num.tryParse('${a['qualifying_exam_pct'] ?? 0}') ??
+                              0,
+                          cellBuilder: (_, a) => Text(
+                            '${a['qualifying_exam_pct'] ?? '-'}%',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Status',
+                          sortValue: (a) =>
+                              (a['status'] ?? 'submitted').toString(),
+                          cellBuilder: (_, a) {
+                            final st = a['status']?.toString() ?? 'submitted';
+                            return CleanStatusBadge(
+                              label: st.toUpperCase(),
+                              tone: _statusTone(st),
+                            );
+                          },
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Actions',
+                          cellBuilder: (_, a) {
+                            final st = a['status']?.toString() ?? 'submitted';
+                            return Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                CleanButton(
+                                  label: 'Decide',
+                                  variant: CleanButtonVariant.outline,
+                                  size: CleanButtonSize.compact,
+                                  onPressed: () => _decidePanel(a),
+                                ),
+                                if (st != 'admitted' && st != 'rejected')
+                                  CleanButton(
+                                    label: 'Enroll Student',
+                                    size: CleanButtonSize.compact,
+                                    onPressed: () => _enrollAsStudentPanel(a),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
                       ],
+                      mobileCardBuilder: (_, a) {
+                        final st = a['status']?.toString() ?? 'submitted';
+                        return Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${a['applicant_name']} (${a['application_no']})',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                  ),
+                                  CleanStatusBadge(
+                                    label: st.toUpperCase(),
+                                    tone: _statusTone(st),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '${a['programs']?['code'] ?? '—'} • ${a['email']} • ${a['phone']} • Score: ${a['qualifying_exam_pct'] ?? '-'}%',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  CleanButton(
+                                    label: 'Decide',
+                                    variant: CleanButtonVariant.outline,
+                                    size: CleanButtonSize.compact,
+                                    onPressed: () => _decidePanel(a),
+                                  ),
+                                  if (st != 'admitted' && st != 'rejected')
+                                    CleanButton(
+                                      label: 'Enroll Student',
+                                      size: CleanButtonSize.compact,
+                                      onPressed: () => _enrollAsStudentPanel(a),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
-              ),
-            );
-          }),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }

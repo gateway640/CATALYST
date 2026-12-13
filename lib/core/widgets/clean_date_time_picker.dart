@@ -13,11 +13,15 @@ Future<DateTime?> showCleanDateTimePanel({
   DateTime? initialDateTime,
   String title = 'Select Expected End Time',
   String subtitle = 'Choose maintenance completion date and exact time',
+  bool includeTime = true,
+  bool allowPastDates = false,
+  String? applyLabel,
 }) {
   final now = DateTime.now();
-  var working = (initialDateTime?.toLocal() ?? now.add(const Duration(hours: 1)));
-  if (working.isBefore(now)) {
-    working = now.add(const Duration(hours: 1));
+  var working = (initialDateTime?.toLocal() ??
+      (includeTime ? now.add(const Duration(hours: 1)) : now));
+  if (!allowPastDates && working.isBefore(now)) {
+    working = includeTime ? now.add(const Duration(hours: 1)) : now;
   }
   var displayedMonth = DateTime(working.year, working.month, 1);
 
@@ -104,65 +108,69 @@ Future<DateTime?> showCleanDateTimePanel({
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const Spacer(),
-                  Icon(LucideIcons.clock, size: 15, color: c.textSecondary),
-                  const SizedBox(width: 6),
-                  Text(
-                    formattedTime,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: c.accentBlue,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  if (includeTime) ...[
+                    const Spacer(),
+                    Icon(LucideIcons.clock, size: 15, color: c.textSecondary),
+                    const SizedBox(width: 6),
+                    Text(
+                      formattedTime,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.accentBlue,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'QUICK DURATION',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.7,
-                color: c.textMuted,
+            if (includeTime) ...[
+              const SizedBox(height: 16),
+              Text(
+                'QUICK DURATION',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.7,
+                  color: c.textMuted,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _PresetDurationChip(
-                  label: '+30 min',
-                  onTap: () => applyOffset(const Duration(minutes: 30)),
-                ),
-                _PresetDurationChip(
-                  label: '+1 hour',
-                  onTap: () => applyOffset(const Duration(hours: 1)),
-                ),
-                _PresetDurationChip(
-                  label: '+2 hours',
-                  onTap: () => applyOffset(const Duration(hours: 2)),
-                ),
-                _PresetDurationChip(
-                  label: '+6 hours',
-                  onTap: () => applyOffset(const Duration(hours: 6)),
-                ),
-                _PresetDurationChip(
-                  label: 'Tomorrow 06:00 AM',
-                  onTap: () {
-                    final tmr = DateTime.now().add(const Duration(days: 1));
-                    final next = DateTime(tmr.year, tmr.month, tmr.day, 6, 0);
-                    setPanel(() {
-                      working = next;
-                      displayedMonth = DateTime(next.year, next.month, 1);
-                    });
-                  },
-                ),
-              ],
-            ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _PresetDurationChip(
+                    label: '+30 min',
+                    onTap: () => applyOffset(const Duration(minutes: 30)),
+                  ),
+                  _PresetDurationChip(
+                    label: '+1 hour',
+                    onTap: () => applyOffset(const Duration(hours: 1)),
+                  ),
+                  _PresetDurationChip(
+                    label: '+2 hours',
+                    onTap: () => applyOffset(const Duration(hours: 2)),
+                  ),
+                  _PresetDurationChip(
+                    label: '+6 hours',
+                    onTap: () => applyOffset(const Duration(hours: 6)),
+                  ),
+                  _PresetDurationChip(
+                    label: 'Tomorrow 06:00 AM',
+                    onTap: () {
+                      final tmr = DateTime.now().add(const Duration(days: 1));
+                      final next = DateTime(tmr.year, tmr.month, tmr.day, 6, 0);
+                      setPanel(() {
+                        working = next;
+                        displayedMonth = DateTime(next.year, next.month, 1);
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 18),
             Container(
               padding: const EdgeInsets.all(14),
@@ -247,7 +255,8 @@ Future<DateTime?> showCleanDateTimePanel({
                                   );
                                   final todayStart =
                                       DateTime(now.year, now.month, now.day);
-                                  final isPast = date.isBefore(todayStart);
+                                  final isPast =
+                                      !allowPastDates && date.isBefore(todayStart);
                                   final isSelected =
                                       working.year == date.year &&
                                           working.month == date.month &&
@@ -305,19 +314,20 @@ Future<DateTime?> showCleanDateTimePanel({
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: c.surfaceWhite,
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                border: Border.all(color: c.borderLight),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'TIME OF DAY',
+            if (includeTime) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.surfaceWhite,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: c.borderLight),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'TIME OF DAY',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -419,6 +429,7 @@ Future<DateTime?> showCleanDateTimePanel({
                 ],
               ),
             ),
+            ],
           ],
         );
     },
@@ -433,9 +444,13 @@ Future<DateTime?> showCleanDateTimePanel({
         ),
         const SizedBox(width: 8),
         CleanButton(
-          label: 'Apply End Time',
+          label: applyLabel ?? (includeTime ? 'Apply End Time' : 'Apply Date'),
           size: CleanButtonSize.compact,
-          onPressed: () => Navigator.of(panelCtx).pop(working),
+          onPressed: () => Navigator.of(panelCtx).pop(
+            includeTime
+                ? working
+                : DateTime(working.year, working.month, working.day),
+          ),
         ),
       ],
     ),

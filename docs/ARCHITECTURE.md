@@ -1,38 +1,55 @@
-# Catalyst: System Architecture Specification
+# Catalyst: System Architecture Specification (Single-College, Multi-School)
 
-Catalyst is a multi-tenant, production-grade College Management System engineered for **Android**, **iOS**, and **Web** (Chrome, Safari, Edge) using **Flutter** and **Supabase** (Postgres 17, GoTrue Auth, Storage, Realtime, Edge Functions), supplemented by a containerized **Python FastAPI + OpenCV** microservice on **Google Cloud Run** for OMR processing and **Anthropic Claude** for syllabus-grounded AI exam preparation.
+Catalyst is a production-grade College Management System serving **one fixed College (Institution)** across **Android**, **iOS**, and **Web** (Chrome, Safari, Edge). It is engineered with **Flutter**, **Riverpod**, **go_router**, **Drift**, and **Supabase** (Postgres 17, Auth, Storage, Realtime, Edge Functions), backed by a containerized **Python FastAPI + OpenCV (`OMRChecker`)** service on **Google Cloud Run** and **Anthropic Claude** for syllabus-grounded AI exam preparation.
+
+> **Structural Revision:** Earlier SaaS multi-college concepts (`colleges` creation, `college_code`, SaaS plans, trials, subscriptions, and billing) are removed. One Catalyst deployment belongs to **one college** internally subdivided into autonomous academic **Schools**.
 
 ---
 
-## 1. High-Level System Topology
+## 1. Organizational Hierarchy
+
+```text
+College / Institution (single, fixed record: id = 1)
+  └── Schools (e.g., School of Computer Science Engineering, School of Electrical Engineering)
+        └── Departments (e.g., CSE, AI & ML, Cybersecurity)
+              └── Programs (e.g., B.Tech CSE, M.Tech AI)
+                    └── Classes & Sections (e.g., Year 3 - Section A)
+                          └── Subjects, Students & Faculty
+```
+
+College-level policies (Academic Years, Terms, Holidays, Grading Schemes, Certificate Templates, OMR Templates) are defined once by **Super Admin** for the entire institution and optionally overridden by a School when permitted.
+
+---
+
+## 2. High-Level System Topology
 
 ```mermaid
 flowchart TB
     subgraph Clients["Client Layer (Flutter 3.x - Android, iOS, Web)"]
-        UI["Adaptive UI (catalyst_ui / unslop tokens)"]
-        State["Riverpod (Code-gen Providers)"]
-        Router["go_router (Role + Maintenance + Password Guards)"]
+        UI["FinScope Clean UI (CleanCard / Lucide / Iconsax)"]
+        State["Riverpod Providers"]
+        Router["go_router (Role + Maintenance + Password + Consent Guards)"]
         LocalDB["Drift (SQLite) Offline Queue & Cache"]
-        Cam["Mobile OMR Scanner / Web Batch Uploader"]
+        Cam["Mobile Document Scanner / Web OMR Uploader"]
     end
 
     subgraph Supabase["Supabase Platform (Project: lccntisrpkyeeheduepi)"]
-        Auth["Supabase Auth (Email/Pass + Synthetic PIN Email)"]
-        PG["Postgres 17 (Shared Schema + Strict RLS + Audit Triggers)"]
-        RT["Realtime (Maintenance Broadcast, Notifications, OMR Job Status)"]
-        Store["Private Storage Buckets ({college_id}/{entity}/{id}/{file})"]
+        Auth["Supabase Auth (Email/Pass + PIN Synthetic Email)"]
+        PG["Postgres 17 (Institution Singleton + School-Scoped RLS + Audit Triggers)"]
+        RT["Realtime (Whole-College & Per-School Maintenance, Alerts, OMR Status)"]
+        Store["Storage Buckets ({school_id}/... & institution/)"]
         Edge["Edge Functions (Deno / TypeScript)"]
     end
 
     subgraph External["External Managed Services"]
         CloudRun["Google Cloud Run (Python FastAPI + OMRChecker)"]
-        Claude["Anthropic Claude API (AI Tutor & Question Drafting)"]
+        Claude["Anthropic Claude API (Syllabus AI Tutor)"]
         FCM["Firebase Cloud Messaging (Push Notifications)"]
-        Sentry["Sentry (Crash & Performance Telemetry)"]
+        Sentry["Sentry (Telemetry & Crash Reporting)"]
     end
 
     Clients <-->|"HTTPS / WSS (Anon Key + User JWT)"| Supabase
-    Clients -->|"Crash Reports"| Sentry
+    Clients -->|"Error Telemetry"| Sentry
     Edge -->|"Signed URL + Template JSON"| CloudRun
     Edge -->|"Sanitized Academic Context"| Claude
     Edge -->|"Device Token Push"| FCM
@@ -40,124 +57,105 @@ flowchart TB
 
 ---
 
-## 2. Multi-Tenancy & Isolation Architecture
+## 3. Roles & Responsibility Boundaries
 
-Catalyst uses a **Single Database, Shared Schema** SaaS model:
-
-1. **Tenant Partitioning:** Every tenant-owned table carries `college_id uuid not null references colleges(id)` and a composite index leading with `college_id` (e.g., `(college_id, ...)`).
-2. **Trusted Claim Resolution:** RLS policies never trust `college_id` sent in request bodies or query parameters. Instead, helper SQL functions (`current_user_college_id()`, `current_user_role()`, `is_super_admin()`) derive the caller's identity strictly from `auth.uid()` joined against `public.profiles` (marked `SECURITY DEFINER STABLE` with `search_path = public`).
-3. **Database-Enforced Maintenance Mode:**
-   - Global state lives in `platform_settings`; per-college state lives in `college_settings`.
-   - `is_blocked_by_maintenance(target_college_id uuid)` evaluates inside every non-super-admin RLS policy (`USING` and `WITH CHECK`). Even if an outdated client or direct API caller bypasses the UI, Postgres rejects reads and writes while maintenance is active.
-   - Flutter subscribes to Postgres Changes via Supabase Realtime on `platform_settings` and the user's `college_settings` row to immediately display a full-screen maintenance lock screen with countdown and message.
-4. **Feature Flags & Quotas:**
-   - `college_settings` stores `omr_enabled`, `ai_enabled`, `quizzes_enabled`, `fees_enabled`, `certificates_enabled`, `max_students`, `max_faculty`, `storage_quota_mb`, `plan`, `trial_ends_at`, and `status` (`active`, `suspended`, `expired`).
-   - Triggers and Edge Functions enforce hard limits (e.g., blocking student/faculty creation when active count reaches `max_students`/`max_faculty` or rejecting uploads above `storage_quota_mb`).
+| Role | System Code | Scope | Responsibilities |
+| :--- | :--- | :--- | :--- |
+| **Super Admin** | `super_admin` | Entire College (All Schools) | Chairperson / Principal. Owns `institution` branding & policies, creates/suspends `schools`, assigns/replaces/suspends `school_admin`s, sets per-school feature switches & quotas (`omr_enabled`, `ai_enabled`, `fees_enabled`, `max_students`, `max_faculty`), configures whole-college or single-school maintenance, defines shared academic years/terms/holidays/grading/OMR & certificate templates, compares all schools side-by-side, views all audits/data, approves cross-school workflows, and optionally holds final sign-off before exam results publish. |
+| **School Admin** | `school_admin` | Own Assigned School ONLY | Dean / School Head. Creates & manages departments, programs, classes, sections, subjects, and teaching assignments inside their school; provisions/imports/manages school faculty & students; delegates HOD/Exam Controller capabilities via `faculty_permissions`; oversees timetables, attendance, leaves, exams, marks checking/publishing (subject to college final-approval toggle), certificates, fees, announcements, and audits inside their school only. Cannot read or mutate any other school. |
+| **Faculty** | `faculty` | Own School (+ approved cross-school classes) | Views assigned sections & timetable, marks attendance (online/offline), manages class sections & section transfer requests, creates exams/quizzes/normal & OMR papers, enters marks, scans OMR sheets, manages LMS (assignments, materials, syllabus progress, mentees), handles leave & student leave approvals. Cross-school teaching requires an approved `cross_school_requests` record. |
+| **Student** | `student` | Own Data (+ approved cross-school electives) | Logs in with **PIN + Password** (no college code). Views attendance/What-If, timetable, exam schedule/hall ticket, published results/SGPA/CGPA, model papers, timed quizzes, AI exam prep, fees/receipts, digital certificates, leave requests, LMS coursework, and campus services. |
 
 ---
 
-## 3. Identity & Authentication Architecture
+## 4. Partitioning, Shared Defaults & Isolation Architecture
 
-### 3.1 Dual Login Flows
-1. **Staff Login (Super Admin, College Admin, Faculty):**
-   - Standard Email + Password via `supabase.auth.signInWithPassword`.
-   - Password reset via Supabase Auth email recovery link.
-2. **Student PIN Login:**
-   - UI captures `College Code` + `PIN` + `Password`.
-   - Client normalizes inputs (`trim`, lowercase college code, uppercase/normalized PIN) and maps to synthetic email: `{pin}@{college_code}.catalyst.app`.
-   - Note: Synthetic emails have email confirmation auto-verified server-side by the provisioning Edge Function; students never need a real inbox to sign in.
-   - Password reset for students is initiated by an Admin or authorized Faculty member via Edge Function, generating a one-time temporary password and setting `must_change_password = true`.
-
-### 3.2 Provisioning & Security Controls
-- **Zero Client-Side Service Role:** All user creation (`super_admin` creating `college_admin`, `college_admin` creating `faculty` or `students`, and CSV/Excel bulk imports) runs strictly inside Edge Functions (`provision-user`, `bulk-import-users`) using `SUPABASE_SERVICE_ROLE_KEY`.
-- **First-Login Password Change:** `profiles.must_change_password = true` forces `go_router` to lock navigation to `/force-password-change` until updated via `supabase.auth.updateUser` and cleared via a dedicated Edge Function / RPC that cannot be spoofed to alter `role` or `college_id`.
-- **Rate Limiting & Session Hygiene:**
-  - `auth_attempts` table / Edge Function login proxy tracks failed attempts per IP and identifier, locking temporarily after repeated failures.
-  - Configurable idle session timeout in Flutter lifecycle observer + Supabase JWT expiry.
-- **Support Impersonation:** Super Admin can enter read-only "View as College Admin" mode via an audited Edge Function (`impersonate-college`) that logs an `audit_logs` entry before issuing a scoped, read-only session context banner.
+1. **Singleton Institution (`institution` & `institution_settings`, `id = 1`):**
+   - Stores college name, tagline, logo path, contact info, PIN length/rules, college branding palette (`branding_json`), global maintenance lock, minimum app version, cross-school approval rules, override permissions, and optional Super Admin final result-publish gate (`require_super_admin_result_approval`).
+   - Anonymous users read ONLY minimal public branding + `boot-status` fields so the login screen displays the college's logo, name, and colors before sign-in.
+2. **School Partitioning (`school_id`):**
+   - Every school-owned table carries `school_id uuid NOT NULL REFERENCES schools(id) ON DELETE RESTRICT` with a leading composite index `(school_id, ...)`.
+   - RLS derives identity strictly from `auth.uid()` via `private.current_user_role()` and `private.current_user_school_id()` (`SECURITY DEFINER STABLE`), never trusting client-supplied IDs.
+3. **College-Wide Shared Defaults & Controlled Overrides:**
+   - Tables `academic_years`, `terms`, `holidays`, `grading_schemes`, `certificate_templates`, and `omr_templates` make `school_id` nullable (`NULL = college-wide policy created by Super Admin`).
+   - All schools read college-wide rows (`school_id IS NULL`). A School Admin can insert/update school-specific overrides (`school_id = current_user_school_id()`) **only if** both `institution_settings.allow_school_policy_overrides = true` (or the per-school override flag on `schools`) is enabled.
+4. **Campus-Wide Facilities vs School Scope:**
+   - Physical/university facilities (`hostels`, `transport_routes`, `library_books`, `placement_drives`, `scholarships`, `campus_clubs`) support `school_id uuid NULL` (shared across the college, managed by Super Admin or designated coordinators) OR school-specific instances, while student allocations/applications (`hostel_allocations`, `transport_allocations`, `library_issues`, `placement_applications`, `scholarship_applications`) always record `school_id` for School Admin oversight.
+5. **Cross-School Boundary Rules:**
+   - Controlled exclusively via `cross_school_requests` (`student_transfer`, `visiting_faculty`, `open_elective`) approved by Super Admin or dual School Admins:
+     - `visiting_faculty`: creates a cross-school `teaching_assignments` row (`is_cross_school = true`, `approved_request_id`). RLS grants the faculty member scoped `R/C/U` access strictly for that specific `(section_id, subject_id)` and enrolled students — never the rest of the partner school.
+     - `open_elective`: links a student's `course_registrations` row to a host school's elective subject/section, granting read/submit access strictly for that subject's timetable, attendance, materials, quizzes, and exam marks.
+     - `student_transfer`: atomic RPC `transfer_student_school` closes active enrollment in the source school, creates an active enrollment in the target school, updates `students.school_id` and `profiles.school_id`, and writes an immutable `audit_logs` entry.
+6. **Database-Enforced Maintenance Mode & Suspension:**
+   - Two scopes only:
+     - **Whole College (`institution_settings.maintenance_enabled`):** blocks all `school_admin`, `faculty`, and `student` queries/mutations across every RLS policy and Edge Function. Super Admin remains 100% operational.
+     - **Single School (`schools.maintenance_enabled` OR `schools.status = 'suspended'`):** blocks users belonging to that `school_id`. Other schools keep working uninterrupted.
+   - Flutter listens to Supabase Realtime changes on `institution_settings` and the user's `schools` row to switch immediately to the maintenance screen with message & countdown.
 
 ---
 
-## 4. Flutter Application Architecture
+## 5. Authentication, Bootstrap & Security Controls
 
-Catalyst follows a **Feature-First Clean Architecture** combined with a shared internal UI package:
+1. **One-Time Super Admin Bootstrap:**
+   - Public user self-registration (`/signup`) does **not** exist.
+   - Edge Function `bootstrap-super-admin` creates the initial `super_admin` and sets `institution` name/branding **only when zero `super_admin` rows exist** in `profiles`. Subsequent users are provisioned exclusively by `super_admin` (creating `school_admin`s) or `school_admin` (creating `faculty` and `students`).
+2. **Dual Login Flows:**
+   - **Staff (`super_admin`, `school_admin`, `faculty`):** Email + Password via `auth-login`. Password recovery uses standard Supabase email recovery.
+   - **Student (`student`):** **PIN Number + Password ONLY** (College Code input is completely removed). `students.pin_number` is globally unique across the entire college (`UNIQUE(pin_number)`).
+   - **Synthetic Email Mapping in `auth-login`:** New student accounts map to `{pin_lowercase}@catalyst.internal` (auto-confirmed server-side). To preserve existing student credentials during migration, `auth-login` looks up `students.pin_number` (case-insensitive) via `service_role` -> resolves linked `profiles.email` in Postgres -> signs into GoTrue with that internal email + password.
+3. **Security Hygiene:**
+   - `must_change_password = true` locks navigation to `/force-password-change`.
+   - `auth_attempts` enforces brute-force lockout per `(identifier, ip_address)` across 5 failed attempts (15 min lock).
+   - `profiles.role` and `profiles.school_id` cannot be modified by non-privileged callers (`BEFORE UPDATE` anti-escalation trigger + Edge Function checks).
+   - Read-only Super Admin support view (`impersonate-school`) inspects a target school with a mandatory audit log entry and permanent red impersonation banner.
+
+---
+
+## 6. Flutter Application Structure & Routing
 
 ```text
 lib/
 ├── main_dev.dart / main_staging.dart / main_prod.dart
 ├── app/
-│   ├── app.dart                  # MaterialApp.router, Theme, Localization, Maintenance Listener
-│   ├── flavors.dart              # Environment config (Supabase URL/Anon Key, Sentry DSN, Min Version)
+│   ├── app.dart                  # MaterialApp.router, Theme, Institution branding, Maintenance listener
+│   ├── flavors.dart              # Supabase URL/Anon Key, Sentry DSN, Min App Version
 │   └── router/
-│       ├── app_router.dart       # go_router with role guards, maintenance guard, password guard
-│       └── routes.dart           # Typed route constants per role
+│       └── app_router.dart       # /super-admin/*, /school-admin/*, /faculty/*, /student/*, /bootstrap
 ├── core/
-│   ├── ui/                       # catalyst_ui widget library (unslop-based design tokens & components)
-│   ├── network/                  # Supabase client provider, Edge Function callers, retry wrappers
-│   ├── offline/                  # Drift SQLite database, sync engine, conflict resolution rules
-│   ├── error/                    # Sentry integration, typed Failure hierarchy
-│   └── l10n/                     # ARB files (app_en.arb, app_te.arb, app_hi.arb)
+│   ├── ui/                       # FinScope Clean UI + Iconsax/Lucide + Adaptive Shell
+│   ├── network/                  # Supabase providers & Edge Function wrappers
+│   ├── offline/                  # Drift SQLite attendance & OMR queues
+│   └── l10n/                     # ARB localizations (en, te, hi)
 └── features/
-    ├── auth/                     # Login (Staff & PIN), force password change, reset, consent/privacy
-    ├── super_admin/              # Platform dashboard, colleges, plans/flags, maintenance, audit, min-version
-    ├── college_admin/            # Setup wizard, people, academic structure, timetable, reports, fees
-    ├── faculty/                  # Today view, attendance, marks entry, quizzes, question papers, OMR scan
-    ├── student/                  # Home, attendance, results, model papers, quizzes, AI tutor, certificates
-    └── shared/                   # Notifications inbox, leave requests, announcements, profile
+    ├── auth/                     # Pre-login college branding, Staff & PIN-only login, Bootstrap, Password change
+    ├── super_admin/              # College dashboard (schools side-by-side), Schools manager, Institution settings, Cross-school approvals, Maintenance, Audits
+    ├── school_admin/             # School setup wizard, People & bulk import, Academic structure, Timetable, Attendance, Exams, Settings
+    ├── faculty/                  # Today workspace, Attendance, Teaching, Question bank, Quizzes, OMR, Cross-school assignments
+    ├── student/                  # Home, Attendance & What-If, Timetable, Results, Quizzes, AI prep, Profile, Fees, Certificates
+    ├── ecosystem/                # LMS, Admissions, Hostel & Transport, Library/Clubs/Placements/Scholarships, Student Services
+    └── shared/                   # Announcements, Leave approvals, Notifications inbox, Account settings, Public Verify
 ```
 
-### 4.1 State Management & Data Modeling
-- **Riverpod (`riverpod_annotation` + `riverpod_generator`):** AsyncNotifier / StreamProvider controllers per feature; repository layer abstracts Supabase PostgREST + Drift local cache.
-- **Freezed + JsonSerializable:** Immutable DTOs and domain models with strict null-safety and `fromJson`/`toJson`.
-- **go_router:** Declarative navigation with reactive `refreshListenable` bound to `authState`, `profile`, `maintenanceMode`, and `minAppVersion`.
-
-### 4.2 Adaptive Navigation Shell
-- **Phone (`< 600px`):** `NavigationBar` (bottom bar, 4-5 primary destinations per role) + `Drawer` or "More" sheet for secondary modules.
-- **Tablet (`600px–1024px`):** `NavigationRail` + master-detail split where appropriate.
-- **Desktop (`> 1024px`):** Persistent 250px `Sidebar` (Deepest Surface `#0f0f10` dark / `#fafafa` light) + breadcrumb header + multi-column content grid capped at `1440px`–`1600px`.
+- **Brand Display:** Sidebar top header dynamically renders `{Institution Short / School Code} | Catalyst` (e.g., `GGU | Catalyst` for Super Admin / College-wide, or `{SCHOOL_CODE} | Catalyst` inside a specific school context).
+- **Login Screen:** Displays `institution.logo_path`, `institution.name`, and `institution.branding_json` colors fetched from `boot-status` without authentication.
 
 ---
 
-## 5. Offline Queue & Synchronization (Drift SQLite)
-
-Offline-first support is scoped deliberately to high-frequency field operations where classroom Wi-Fi/cellular signals drop:
-
-1. **Attendance Marking Queue (`offline_attendance_queue`):**
-   - Faculty downloads today's assigned classes & student rosters on login/refresh into Drift.
-   - Marking attendance writes immediately to Drift with a client-generated `idempotency_key` (UUID v4) and `captured_at` timestamp.
-   - **Conflict Resolution Rule:** Last-write-wins *within* the college's editable window if the session is unlocked; if an admin already locked or edited the session server-side (`locked_at IS NOT NULL`), the sync worker marks the queued item as `conflict_needs_review` and notifies the faculty member rather than overwriting locked records.
-2. **OMR Scan Queue (`offline_omr_queue`):**
-   - Captured sheet images are saved to local app storage and queued in Drift with `exam_id` and checksum.
-   - Background sync worker uploads images sequentially to `omr-scans` bucket and invokes `scan-omr` once connectivity resumes.
-
----
-
-## 6. Backend Services & Edge Functions
+## 7. Backend Edge Functions Inventory
 
 | Edge Function | Caller Role | Purpose |
 | :--- | :--- | :--- |
-| `provision-user` | `super_admin`, `college_admin` | Creates auth user (staff email or student synthetic PIN email) + `profiles` + role table row (`admins`/`faculty`/`students`) enforcing `max_students`/`max_faculty`. |
-| `bulk-import-users` | `college_admin` | Parses validated CSV/Excel batch, creates users transactionally or per-row, records `import_jobs`, returns per-row success/error report. |
-| `reset-user-password` | `super_admin`, `college_admin`, `faculty` (if permitted) | Resets password for student/faculty within same college, sets `must_change_password = true`, logs audit event. |
-| `scan-omr` | `faculty`, `college_admin` | Validates `omr_enabled`, issues signed URL for `omr-scans`, calls Cloud Run OMRChecker service, matches PIN to class roster, persists `omr_scans`/`omr_results`. |
-| `ai-tutor` | `student`, `faculty` (drafting) | Validates `ai_enabled`, checks daily `ai_usage` quota, loads syllabus + model paper context, strips PII, calls Claude API, logs usage. |
-| `generate-certificate` | `college_admin` | Renders certificate PDF with unique `serial` + `qr_token`, uploads to private bucket, records `certificates`. |
-| `verify-certificate` | Public (Anon) | Read-only verification endpoint accepting `serial` or `qr_token` returning minimal non-sensitive verification status (valid/revoked, student name, college, issued date). |
-| `send-notification` | Internal DB Webhook / Trigger | Dispatches FCM push notifications to `device_tokens` and inserts `notifications` inbox rows respecting mute preferences. |
-| `impersonate-college` | `super_admin` | Starts time-bounded read-only support view session for a target college; writes mandatory `audit_logs` record. |
-
----
-
-## 7. Environments, CI/CD & Observability
-
-- **3 Environments:** `dev`, `staging`, `prod` mapped to separate Supabase projects and Flutter entrypoints/flavors (`--flavor dev/staging/prod` for Android/iOS, `--dart-define-from-file` for Web).
-- **CI/CD (GitHub Actions):**
-  1. `flutter analyze --fatal-infos` (zero warnings/errors).
-  2. `flutter test` (unit + widget tests).
-  3. Supabase migration check & pgTAP RLS security tests against ephemeral local Supabase / staging.
-  4. Build Web (`flutter build web --release`) + Android APK/AAB (`flutter build apk --release`).
-  5. Dependency vulnerability audit (`dart pub outdated` / GitHub Dependabot).
-- **Observability:**
-  - **Sentry:** Captures unhandled Flutter errors, Edge Function exceptions, and Cloud Run FastAPI traces with PII scrubbing enabled.
-  - **Version Gate:** `platform_settings.min_app_version` checked on app startup; blocks outdated builds with a mandatory update prompt.
-  - **Backups & PITR:** Supabase Point-in-Time Recovery enabled in production; documented restore verification runbook in `docs/OPERATIONS.md` (Phase 9).
+| `bootstrap-super-admin` | Unauthenticated (first run only) | One-time initialization: sets `institution` name/details and creates the first `super_admin` if none exists (`409 Conflict` thereafter). |
+| `boot-status` | Anon or Authenticated | Returns `institution` public branding, global maintenance state, min app version, caller profile, `school_id`, `school_settings`/`schools` flags, and school maintenance/suspension state. |
+| `auth-login` | Anon | Handles `staff` (email + password) and `pin` (**PIN + password only**), enforcing `auth_attempts` rate limits and looking up student internal auth email by PIN. |
+| `create-school` | `super_admin` | Atomically creates a new row in `schools`, initializes feature limits/settings, provisions the initial `school_admin` auth user + profile + `admins` row, and logs `audit_logs` + `domain_events`. Rolls back cleanly on error. |
+| `provision-user` | `super_admin`, `school_admin` | Creates `school_admin` (Super Admin only), `faculty`, or `student` (globally unique PIN) while enforcing per-school `max_students`/`max_faculty` quotas. |
+| `bulk-import-users` | `super_admin`, `school_admin` | Validates & imports CSV/XLSX student or faculty batches scoped to `school_id` (`import_jobs`), enforcing quotas and PIN uniqueness across the college. |
+| `reset-user-password` | `super_admin`, `school_admin`, permitted `faculty` | Generates temporary password reset, forces `must_change_password = true`, writes `audit_logs`. |
+| `impersonate-school` | `super_admin` | Creates short-lived read-only support session for inspecting a specific school; logs every entry in `impersonation_sessions` and `audit_logs`. |
+| `export-school-data` | `super_admin`, `school_admin` | Exports school snapshot JSON/CSV (all schools if Super Admin requests college snapshot, or single `school_id`). |
+| `omr-process` | `faculty`, `school_admin` | Checks `schools.omr_enabled`, stores scan image in private `{school_id}/...` bucket, invokes Cloud Run `OMRChecker`, matches PIN against exam roster (supporting unmatched amber/red states & instant calculation), writes `omr_scans`. |
+| `ai-exam-prep` | `student`, `faculty` | Checks `schools.ai_enabled` & daily `ai_study_sessions` limit, gathers syllabus & model paper context, calls Anthropic Claude, strips PII, persists study history. |
+| `fee-receipt-generate` | `school_admin`, `student` | Builds verified institutional payment receipt payload scoped to `school_id` / own allocation. |
+| `verify-certificate` | Public (Anon) | Public endpoint returning valid/revoked status, student name, school name, institution name, certificate title, and issue date from `verification_token` or `certificate_number`. |
+| `process-events` | Internal `pg_cron` | Polls `domain_events` (`FOR UPDATE SKIP LOCKED`), applies notification rules, delivers FCM push + inbox notifications, tracks retries & dead letters. |

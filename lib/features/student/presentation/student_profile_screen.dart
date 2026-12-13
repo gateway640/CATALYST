@@ -68,54 +68,80 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
     final collegeId = ref.read(collegeIdProvider);
     if (stu == null || collegeId == null) return;
 
+    final c = context.clean;
     final titleCtrl = TextEditingController();
     var docType = 'id_proof';
+    var confirmed = false;
 
-    final ok = await showCatalystDialog<bool>(
+    final ok = await showCleanStatefulSidePanel<bool>(
       context: context,
+      width: 480,
       title: 'Upload Personal Document',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CatalystTextField(
-              controller: titleCtrl,
-              label: 'Document Title',
-              hint: 'e.g. 10th Memo / Transfer Certificate',
+      subtitle: 'Store verified student identification or academic memos',
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(
+            controller: titleCtrl,
+            label: 'Document Title *',
+            hint: 'e.g. 10th Memo / Transfer Certificate',
+          ),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Document Type',
+            expandTrigger: true,
+            value: docType,
+            options: const [
+              CleanDropdownOption(value: 'id_proof', label: 'ID Proof'),
+              CleanDropdownOption(
+                  value: 'marksheet', label: 'Prior Marksheet'),
+              CleanDropdownOption(
+                  value: 'transfer_cert', label: 'Transfer Certificate'),
+              CleanDropdownOption(value: 'other', label: 'Other'),
+            ],
+            onChanged: (v) => setPanel(() => docType = v),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: c.borderLight),
             ),
-            const SizedBox(height: CatalystSpacing.s12),
-            DropdownButtonFormField<String>(
-              initialValue: docType,
-              decoration: const InputDecoration(labelText: 'Document Type'),
-              items: const [
-                DropdownMenuItem(value: 'id_proof', child: Text('ID Proof')),
-                DropdownMenuItem(
-                    value: 'marksheet', child: Text('Prior Marksheet')),
-                DropdownMenuItem(
-                    value: 'transfer_cert',
-                    child: Text('Transfer Certificate')),
-                DropdownMenuItem(value: 'other', child: Text('Other')),
-              ],
-              onChanged: (v) => setD(() => docType = v ?? 'id_proof'),
+            child: CheckboxListTile(
+              value: confirmed,
+              onChanged: (v) => setPanel(() => confirmed = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              title: Text(
+                'Confirm uploading this document to my private college dossier.',
+                style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Choose File & Upload',
-          icon: LucideIcons.upload,
-          onPressed: () {
-            if (titleCtrl.text.trim().isEmpty) return;
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
+      footerBuilder: (ctx, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            onPressed: () => Navigator.pop(ctx, false),
+          ),
+          const SizedBox(width: 8),
+          CleanButton(
+            label: 'Choose File & Upload',
+            icon: LucideIcons.upload,
+            onPressed: confirmed
+                ? () {
+                    if (titleCtrl.text.trim().isEmpty) return;
+                    Navigator.pop(ctx, true);
+                  }
+                : null,
+          ),
+        ],
+      ),
     );
 
     if (ok != true) return;
@@ -153,10 +179,21 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
 
     if (_loading) {
-      return const CatalystLoadingState(message: 'Loading student dossier...');
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: const [
+            ShadSkeleton(height: 180),
+            SizedBox(height: 16),
+            ShadSkeleton(height: 120),
+            SizedBox(height: 16),
+            ShadSkeleton(height: 140),
+          ],
+        ),
+      );
     }
     if (_error != null) {
       return CatalystErrorState(message: _error!, onRetry: _load);
@@ -164,114 +201,85 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
 
     final stu = _student;
     if (stu == null) {
-      return const Padding(
-        padding: EdgeInsets.all(CatalystSpacing.s24),
-        child: CatalystEmptyState(
-          icon: LucideIcons.userX,
-          title: 'Student record unavailable',
-          message:
-              'Your user profile is not linked to an active student record yet.',
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: CleanCard(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          title: 'My Profile & Docs',
+          subtitle: 'Personal details, class history, and verified records',
+          child: const CatalystEmptyState(
+            icon: LucideIcons.userX,
+            title: 'Student record unavailable',
+            message:
+                'Your user profile is not linked to an active student record yet.',
+          ),
         ),
       );
     }
 
     final profile = stu.profiles ?? {};
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
         children: [
-          Wrap(
-            spacing: CatalystSpacing.s12,
-            runSpacing: CatalystSpacing.s8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Academic Profile & Documents',
-                      style: Theme.of(context).textTheme.headlineMedium),
-                  const SizedBox(height: CatalystSpacing.s4),
-                  Text('Personal details, class history, and verified records.',
-                      style: Theme.of(context).textTheme.bodyMedium),
-                ],
-              ),
-              CatalystButton(
-                label: 'Refresh',
-                variant: CatalystButtonVariant.ghost,
-                icon: LucideIcons.refreshCw,
-                onPressed: _load,
-              ),
-            ],
-          ),
-          const SizedBox(height: CatalystSpacing.s20),
-          CatalystCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            title: profile['full_name']?.toString() ?? 'Student',
+            subtitle:
+                'Verified PIN identity, admission details, and guardian contacts',
+            trailing: CleanStatusBadge(
+              label: stu.isActive ? 'ACTIVE STUDENT' : 'INACTIVE',
+              tone: stu.isActive
+                  ? CleanStatusTone.success
+                  : CleanStatusTone.danger,
+            ),
+            child: Wrap(
+              spacing: 24,
+              runSpacing: 14,
               children: [
-                Wrap(
-                  spacing: CatalystSpacing.s12,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      profile['full_name']?.toString() ?? 'Student',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    CatalystBadge(
-                      label: stu.isActive ? 'ACTIVE STUDENT' : 'INACTIVE',
-                      tone: stu.isActive
-                          ? CatalystBadgeTone.success
-                          : CatalystBadgeTone.danger,
-                    ),
-                  ],
+                _InfoKV(
+                  label: 'PIN Number',
+                  value: stu.pinNumber,
+                  mono: true,
                 ),
-                const Divider(height: CatalystSpacing.s20),
-                Wrap(
-                  spacing: CatalystSpacing.s24,
-                  runSpacing: CatalystSpacing.s12,
-                  children: [
-                    _InfoKV(label: 'PIN Number', value: stu.pinNumber, mono: true),
-                    _InfoKV(
-                      label: 'Admission No',
-                      value: stu.admissionNumber ?? '-',
-                      mono: true,
-                    ),
-                    _InfoKV(
-                      label: 'Email',
-                      value: profile['email']?.toString() ?? '-',
-                    ),
-                    _InfoKV(
-                      label: 'Phone',
-                      value: profile['phone']?.toString() ?? '-',
-                    ),
-                    _InfoKV(
-                      label: 'Guardian Name',
-                      value: stu.parentName ?? '-',
-                    ),
-                    _InfoKV(
-                      label: 'Guardian Contact',
-                      value: stu.parentPhone ?? '-',
-                    ),
-                  ],
+                _InfoKV(
+                  label: 'Admission No',
+                  value: stu.admissionNumber ?? '-',
+                  mono: true,
+                ),
+                _InfoKV(
+                  label: 'Email',
+                  value: profile['email']?.toString() ?? '-',
+                ),
+                _InfoKV(
+                  label: 'Phone',
+                  value: profile['phone']?.toString() ?? '-',
+                ),
+                _InfoKV(
+                  label: 'Guardian Name',
+                  value: stu.parentName ?? '-',
+                ),
+                _InfoKV(
+                  label: 'Guardian Contact',
+                  value: stu.parentPhone ?? '-',
                 ),
               ],
             ),
           ),
-          const SizedBox(height: CatalystSpacing.s20),
-          CatalystCard(
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            title: 'Class & Enrollment History',
+            subtitle: 'Active and historical academic year class placements',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Class & Enrollment History',
-                    style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: CatalystSpacing.s12),
                 if (_enrollments.isEmpty)
                   Text(
                     'No class enrollments recorded yet.',
-                    style: TextStyle(color: c.textSecondary),
+                    style: TextStyle(fontSize: 13, color: c.textSecondary),
                   )
                 else
                   ..._enrollments.map((enr) {
@@ -281,22 +289,24 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
                         enr['academic_years'] as Map<String, dynamic>? ?? {};
                     final status = enr['status']?.toString() ?? 'active';
                     return Padding(
-                      padding:
-                          const EdgeInsets.only(bottom: CatalystSpacing.s8),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
                             child: Text(
-                              '${cls['name'] ?? ''} - Sec ${sec['name'] ?? ''} (${yr['name'] ?? ''})  |  Roll: ${enr['roll_number'] ?? '-'}',
-                              style: Theme.of(context).textTheme.bodyMedium,
+                              '${cls['name'] ?? ''} - Sec ${sec['name'] ?? ''} (${yr['name'] ?? ''})  •  Roll: ${enr['roll_number'] ?? '-'}',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: c.textPrimary,
+                              ),
                             ),
                           ),
-                          CatalystBadge(
+                          CleanStatusBadge(
                             label: status.toUpperCase(),
                             tone: status == 'active'
-                                ? CatalystBadgeTone.success
-                                : CatalystBadgeTone.accent,
+                                ? CleanStatusTone.success
+                                : CleanStatusTone.blue,
                           ),
                         ],
                       ),
@@ -305,76 +315,85 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
               ],
             ),
           ),
-          const SizedBox(height: CatalystSpacing.s20),
-          CatalystCard(
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            title: 'Student Documents',
+            subtitle: 'Uploaded verification certificates and identity records',
+            trailing: CleanButton(
+              label: 'Upload Document',
+              icon: LucideIcons.upload,
+              size: CleanButtonSize.compact,
+              isLoading: _uploading,
+              onPressed: _uploadDocDialog,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: CatalystSpacing.s12,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('Student Documents',
-                        style: Theme.of(context).textTheme.titleLarge),
-                    CatalystButton(
-                      label: 'Upload Document',
-                      icon: LucideIcons.upload,
-                      size: CatalystButtonSize.compact,
-                      isLoading: _uploading,
-                      onPressed: _uploadDocDialog,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: CatalystSpacing.s12),
                 if (_documents.isEmpty)
                   Text(
                     'No personal documents uploaded yet.',
-                    style: TextStyle(color: c.textSecondary),
+                    style: TextStyle(fontSize: 13, color: c.textSecondary),
                   )
                 else
                   ..._documents.map((doc) {
                     final verified = doc['verified'] == true;
                     return Padding(
-                      padding:
-                          const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  doc['title']?.toString() ?? 'Document',
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                                Text(
-                                  doc['document_type']?.toString() ?? '-',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: c.canvasBackground,
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                          border: Border.all(color: c.borderLight),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    doc['title']?.toString() ?? 'Document',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    doc['document_type']?.toString() ?? '-',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: c.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          CatalystBadge(
-                            label: verified ? 'VERIFIED' : 'PENDING',
-                            tone: verified
-                                ? CatalystBadgeTone.success
-                                : CatalystBadgeTone.warning,
-                          ),
-                          const SizedBox(width: CatalystSpacing.s8),
-                          CatalystButton(
-                            label: 'Open',
-                            variant: CatalystButtonVariant.secondary,
-                            size: CatalystButtonSize.compact,
-                            onPressed: () async {
-                              final url = await ref
-                                  .read(academicRepositoryProvider)
-                                  .getStudentDocumentSignedUrl(
-                                      doc['storage_path'].toString());
-                              await launchUrl(Uri.parse(url));
-                            },
-                          ),
-                        ],
+                            CleanStatusBadge(
+                              label: verified ? 'VERIFIED' : 'PENDING',
+                              tone: verified
+                                  ? CleanStatusTone.success
+                                  : CleanStatusTone.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            CleanButton(
+                              label: 'Open',
+                              variant: CleanButtonVariant.outline,
+                              size: CleanButtonSize.compact,
+                              onPressed: () async {
+                                final url = await ref
+                                    .read(academicRepositoryProvider)
+                                    .getStudentDocumentSignedUrl(
+                                        doc['storage_path'].toString());
+                                await launchUrl(Uri.parse(url));
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }),
@@ -396,7 +415,7 @@ class _InfoKV extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     return SizedBox(
       width: 220,
       child: Column(
@@ -404,14 +423,18 @@ class _InfoKV extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 12, color: c.textSecondary),
+            style: TextStyle(fontSize: 12, color: c.textMuted),
           ),
-          const SizedBox(height: CatalystSpacing.s4),
+          const SizedBox(height: 4),
           Text(
             value,
             style: mono
                 ? catalystMonoStyle(context, fontSize: 14)
-                : Theme.of(context).textTheme.bodyLarge,
+                : TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: c.textPrimary,
+                  ),
           ),
         ],
       ),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -272,169 +274,257 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final isLocked =
         _currentStatus == 'validated' || _currentStatus == 'published';
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Text('Marks Entry & Submission Grid',
-            style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: CatalystSpacing.s12),
-        if (_examSubjects.isEmpty && !_loading)
-          const CatalystEmptyState(
-            icon: LucideIcons.clipboardList,
-            title: 'No exam subjects scheduled',
-            message:
-                'Ask College Admin to schedule exam papers under Exams & Validation.',
-          )
-        else ...[
-          DropdownButtonFormField<String>(
-            initialValue: _selectedEs?['id']?.toString(),
-            decoration:
-                const InputDecoration(labelText: 'Select Exam Paper / Section'),
-            items: _examSubjects
-                .map((es) => DropdownMenuItem(
-                      value: es['id'].toString(),
-                      child: Text(
-                        '${es['exams']?['name'] ?? 'Exam'} — ${es['subjects']?['code'] ?? ''} ${es['subjects']?['name'] ?? ''} (Sec ${es['sections']?['name'] ?? ''})',
-                      ),
-                    ))
-                .toList(),
-            onChanged: (v) {
-              final found = _examSubjects
-                  .where((e) => e['id'].toString() == v)
-                  .firstOrNull;
-              if (found != null) _selectExamSubject(found);
-            },
-          ),
-          const SizedBox(height: CatalystSpacing.s16),
-          if (_selectedEs != null) ...[
-            Wrap(
-              spacing: CatalystSpacing.s12,
-              runSpacing: CatalystSpacing.s8,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Wrap(
-                  spacing: CatalystSpacing.s8,
-                  children: [
-                    CatalystBadge(
-                      label: 'Status: ${_currentStatus.toUpperCase()}',
-                      tone: isLocked
-                          ? CatalystBadgeTone.success
-                          : _currentStatus == 'submitted'
-                              ? CatalystBadgeTone.accent
-                              : CatalystBadgeTone.neutral,
-                    ),
-                    CatalystBadge(label: 'Max: ${_selectedEs!['max_marks']}'),
-                  ],
-                ),
-                if (!isLocked && _rows.isNotEmpty)
-                  Wrap(
-                    spacing: CatalystSpacing.s8,
+    return RefreshIndicator(
+      onRefresh: _loadSubjects,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            title: 'Marks Entry & Submission Grid',
+            subtitle:
+                'Select a scheduled exam paper, enter scores or mark absentees, and submit for validation',
+            trailing: (_selectedEs != null && !isLocked && _rows.isNotEmpty)
+                ? Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      CatalystButton(
+                      CleanButton(
                         label: 'Save Draft',
-                        variant: CatalystButtonVariant.secondary,
+                        variant: CleanButtonVariant.outline,
+                        size: CleanButtonSize.compact,
                         isLoading: _saving,
                         onPressed: () => _saveDraft(andSubmit: false),
                       ),
-                      CatalystButton(
+                      CleanButton(
                         label: 'Submit for Validation',
                         icon: LucideIcons.send,
+                        size: CleanButtonSize.compact,
                         isLoading: _saving,
-                        onPressed: () => _saveDraft(andSubmit: true),
+                        onPressed: () async {
+                          var confirmed = false;
+                          final ok = await showCleanStatefulSidePanel<bool>(
+                            context: context,
+                            title: 'Submit Marks for Validation',
+                            subtitle:
+                                '${_selectedEs?['exams']?['name'] ?? 'Exam'} — ${_selectedEs?['subjects']?['code'] ?? ''} ${_selectedEs?['subjects']?['name'] ?? ''}',
+                            builder: (ctx, setPanel) => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                CleanCard(
+                                  accentBorderColor: c.warning,
+                                  padding: const EdgeInsets.all(14),
+                                  child: Text(
+                                    'Once submitted, marks move to College Admin / Exam Cell validation and cannot be freely modified without approval.',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Roster Summary',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${_rows.length} student(s) • ${_rows.where((r) => r.isAbsent).length} marked absent • Max Marks: ${_selectedEs?['max_marks'] ?? 100}',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceMuted,
+                                    borderRadius: BorderRadius.circular(
+                                        AppTheme.radiusMd),
+                                    border: Border.all(color: c.borderLight),
+                                  ),
+                                  child: CheckboxListTile(
+                                    value: confirmed,
+                                    onChanged: (v) => setPanel(
+                                        () => confirmed = v ?? false),
+                                    controlAffinity:
+                                        ListTileControlAffinity.leading,
+                                    dense: true,
+                                    title: Text(
+                                      'I verify that all entered marks and absentees are accurate and ready for validation.',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: c.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            footerBuilder: (ctx, _) => Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                CleanButton(
+                                  label: 'Cancel',
+                                  variant: CleanButtonVariant.outline,
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                ),
+                                const SizedBox(width: 8),
+                                CleanButton(
+                                  label: 'Confirm & Submit',
+                                  icon: LucideIcons.send,
+                                  onPressed: confirmed
+                                      ? () => Navigator.pop(ctx, true)
+                                      : null,
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true) {
+                            await _saveDraft(andSubmit: true);
+                          }
+                        },
                       ),
                     ],
-                  ),
-              ],
-            ),
+                  )
+                : null,
+            child: (_examSubjects.isEmpty && _loading)
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: ShadSkeleton(height: 140),
+                  )
+                : _examSubjects.isEmpty
+                    ? const CatalystEmptyState(
+                        icon: LucideIcons.clipboardList,
+                        title: 'No exam subjects scheduled',
+                        message:
+                            'Ask College Admin to schedule exam papers under Exams & Validation.',
+                      )
+                    : Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        alignment: WrapAlignment.spaceBetween,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 260,
+                              maxWidth: 520,
+                            ),
+                            child: CleanDropdown<String>(
+                              label: 'Select Exam Paper / Section',
+                              expandTrigger: true,
+                              value: _selectedEs?['id']?.toString() ??
+                                  _examSubjects.first['id'].toString(),
+                              options: _examSubjects
+                                  .map((es) => CleanDropdownOption<String>(
+                                        value: es['id'].toString(),
+                                        label:
+                                            '${es['exams']?['name'] ?? 'Exam'} — ${es['subjects']?['code'] ?? ''} ${es['subjects']?['name'] ?? ''} (Sec ${es['sections']?['name'] ?? ''})',
+                                      ))
+                                  .toList(),
+                              onChanged: (v) {
+                                final found = _examSubjects
+                                    .where((e) => e['id'].toString() == v)
+                                    .firstOrNull;
+                                if (found != null) _selectExamSubject(found);
+                              },
+                            ),
+                          ),
+                          if (_selectedEs != null)
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                CleanStatusBadge(
+                                  label:
+                                      'Status: ${_currentStatus.toUpperCase()}',
+                                  tone: isLocked
+                                      ? CleanStatusTone.success
+                                      : _currentStatus == 'submitted'
+                                          ? CleanStatusTone.blue
+                                          : CleanStatusTone.neutral,
+                                ),
+                                CleanStatusBadge(
+                                  label:
+                                      'Max Marks: ${_selectedEs!['max_marks']}',
+                                  tone: CleanStatusTone.neutral,
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+          ),
+          if (_examSubjects.isNotEmpty && _selectedEs != null) ...[
             if (_returnComment != null && _returnComment!.isNotEmpty) ...[
-              const SizedBox(height: CatalystSpacing.s8),
-              CatalystCard(
-                child: Text(
-                  'Returned by Validator: $_returnComment',
-                  style: TextStyle(color: c.warning),
+              const SizedBox(height: 12),
+              CleanCard(
+                accentBorderColor: c.warning,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.triangleAlert, size: 16, color: c.warning),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Returned by Validator: $_returnComment',
+                        style: TextStyle(fontSize: 13, color: c.warning),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
-            const SizedBox(height: CatalystSpacing.s12),
+            const SizedBox(height: 16),
             if (_error != null)
               CatalystErrorState(message: _error!, onRetry: _loadSubjects)
             else if (_loading)
-              const CatalystLoadingState(message: 'Loading roster...')
+              CleanCard(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < 6; i++) ...[
+                      const ShadSkeleton(height: 44),
+                      if (i < 5) const SizedBox(height: 10),
+                    ],
+                  ],
+                ),
+              )
             else if (_rows.isEmpty)
-              CatalystEmptyState(
-                icon: LucideIcons.users,
-                title: 'No students enrolled in this section yet',
-                message:
-                    'Add or enroll students into Sec ${_selectedEs?['sections']?['name'] ?? ''} under People -> Students Directory, then tap Reload.',
-                actionLabel: 'Reload Roster',
-                onAction: () => _selectExamSubject(_selectedEs!),
+              CleanCard(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                title: 'Section Marks Roster',
+                subtitle: 'Student list for entered assessment marks',
+                child: CatalystEmptyState(
+                  icon: LucideIcons.users,
+                  title: 'No students enrolled in this section yet',
+                  message:
+                      'Add or enroll students into Sec ${_selectedEs?['sections']?['name'] ?? ''} under People -> Students Directory, then tap Reload.',
+                  actionLabel: 'Reload Roster',
+                  onAction: () => _selectExamSubject(_selectedEs!),
+                ),
               )
             else
-              ..._rows.map((r) => Padding(
-                    padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                    child: CatalystCard(
-                      padding: const EdgeInsets.all(CatalystSpacing.s12),
-                      child: Wrap(
-                        spacing: CatalystSpacing.s12,
-                        runSpacing: CatalystSpacing.s8,
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 240,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(r.fullName,
-                                    style:
-                                        Theme.of(context).textTheme.titleSmall),
-                                Text('PIN: ${r.pinNumber}',
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall),
-                              ],
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              SizedBox(
-                                width: 110,
-                                child: CatalystTextField(
-                                  controller: r.controller,
-                                  label: 'Marks',
-                                  enabled: !isLocked && !r.isAbsent,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                          decimal: true),
-                                ),
-                              ),
-                              const SizedBox(width: CatalystSpacing.s12),
-                              Column(
-                                children: [
-                                  const Text('AB', style: TextStyle(fontSize: 11)),
-                                  Checkbox(
-                                    value: r.isAbsent,
-                                    onChanged: isLocked
-                                        ? null
-                                        : (v) => setState(
-                                            () => r.isAbsent = v ?? false),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  )),
+              _MarksRosterCard(
+                rows: _rows,
+                isLocked: isLocked,
+                maxMarks:
+                    (_selectedEs?['max_marks'] as num?)?.toDouble() ?? 100,
+                onToggleAbsent: (row) {
+                  setState(() => row.isAbsent = !row.isAbsent);
+                },
+              ),
           ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -523,6 +613,7 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
   }
 
   Future<void> _editKeysModal(Map<String, dynamic> omr) async {
+    final c = context.clean;
     final keysMap = omr['answer_keys_json'] as Map<String, dynamic>? ?? {};
     final scheme = omr['marking_scheme_json'] as Map<String, dynamic>? ?? {};
     final keyACtrl = TextEditingController(
@@ -533,54 +624,82 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
         TextEditingController(text: (scheme['correct'] ?? 1.0).toString());
     final negCtrl = TextEditingController(
         text: ((scheme['wrong'] as num?)?.abs() ?? 0.25).toString());
+    var confirmed = false;
 
-    final ok = await showCatalystDialog<bool>(
+    final ok = await showCleanStatefulSidePanel<bool>(
       context: context,
-      maxWidth: 600,
+      width: 520,
       title: 'Edit OMR Key & Recompute Scores',
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CatalystTextField(
-                controller: keyACtrl, label: 'Set A Answer Key', maxLines: 2),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: keyBCtrl,
-                label: 'Set B Answer Key (optional)',
-                maxLines: 2),
-            const SizedBox(height: CatalystSpacing.s12),
-            Row(
-              children: [
-                Expanded(
-                  child: CatalystTextField(
-                    controller: posCtrl,
-                    label: 'Correct (+)',
-                    keyboardType: TextInputType.number,
-                  ),
+      subtitle: 'Updates the answer key and recalculates all existing scans',
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(
+            controller: keyACtrl,
+            label: 'Set A Answer Key',
+            maxLines: 3,
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(
+            controller: keyBCtrl,
+            label: 'Set B Answer Key (optional)',
+            maxLines: 3,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: CatalystTextField(
+                  controller: posCtrl,
+                  label: 'Correct (+)',
+                  keyboardType: TextInputType.number,
                 ),
-                const SizedBox(width: CatalystSpacing.s12),
-                Expanded(
-                  child: CatalystTextField(
-                    controller: negCtrl,
-                    label: 'Negative (-)',
-                    keyboardType: TextInputType.number,
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: CatalystTextField(
+                  controller: negCtrl,
+                  label: 'Negative (-)',
+                  keyboardType: TextInputType.number,
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: c.borderLight),
             ),
-          ],
-        ),
+            child: CheckboxListTile(
+              value: confirmed,
+              onChanged: (v) => setPanel(() => confirmed = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              title: Text(
+                'Confirm overwriting answer keys and recomputing existing OMR scan scores.',
+                style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+              ),
+            ),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
+      footerBuilder: (ctx, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
             label: 'Cancel',
-            variant: CatalystButtonVariant.ghost,
-            onPressed: () => Navigator.pop(context, false)),
-        CatalystButton(
+            variant: CleanButtonVariant.outline,
+            onPressed: () => Navigator.pop(ctx, false),
+          ),
+          const SizedBox(width: 8),
+          CleanButton(
             label: 'Update Key & Recompute',
-            onPressed: () => Navigator.pop(context, true)),
-      ],
+            onPressed: confirmed ? () => Navigator.pop(ctx, true) : null,
+          ),
+        ],
+      ),
     );
 
     if (ok == true) {
@@ -628,93 +747,117 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
       return;
     }
 
+    final c = context.clean;
     var esId = _examSubjects.first['id'].toString();
     var tplId = _templates.first['id'].toString();
     final keyACtrl = TextEditingController(text: 'ABCDABCDABCDABCDABCD');
     final keyBCtrl = TextEditingController(text: '');
     final posCtrl = TextEditingController(text: '1.0');
     final negCtrl = TextEditingController(text: '0.25');
+    var confirmed = false;
 
-    final ok = await showCatalystDialog<bool>(
+    final ok = await showCleanStatefulSidePanel<bool>(
       context: context,
-      maxWidth: 600,
+      width: 520,
       title: 'Configure OMR Exam & Answer Key',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      subtitle: 'Link a scheduled exam paper with a Catalyst OMR template',
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Exam Paper',
+            expandTrigger: true,
+            value: esId,
+            options: _examSubjects
+                .map((es) => CleanDropdownOption<String>(
+                      value: es['id'].toString(),
+                      label:
+                          '${es['exams']?['name'] ?? 'Exam'} — ${es['subjects']?['code'] ?? ''} (Sec ${es['sections']?['name'] ?? ''})',
+                    ))
+                .toList(),
+            onChanged: (v) => setPanel(() => esId = v),
+          ),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Catalyst Sheet Template',
+            expandTrigger: true,
+            value: tplId,
+            options: _templates
+                .map((t) => CleanDropdownOption<String>(
+                      value: t['id'].toString(),
+                      label:
+                          '${t['name']} (${t['question_count']}Q, ${t['option_count']} opt)',
+                    ))
+                .toList(),
+            onChanged: (v) => setPanel(() => tplId = v),
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(
+            controller: keyACtrl,
+            label: 'Set A Answer Key (e.g. ABCDABCD... or 1:A,2:C)',
+            maxLines: 3,
+          ),
+          const SizedBox(height: 10),
+          CatalystTextField(
+            controller: keyBCtrl,
+            label: 'Set B Answer Key (Optional)',
+            maxLines: 2,
+          ),
+          const SizedBox(height: 12),
+          Row(
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: esId,
-                decoration: const InputDecoration(labelText: 'Exam Paper'),
-                items: _examSubjects
-                    .map((es) => DropdownMenuItem(
-                          value: es['id'].toString(),
-                          child: Text(
-                            '${es['exams']?['name'] ?? 'Exam'} — ${es['subjects']?['code'] ?? ''} (Sec ${es['sections']?['name'] ?? ''})',
-                          ),
-                        ))
-                    .toList(),
-                onChanged: (v) => setD(() => esId = v ?? esId),
+              Expanded(
+                child: CatalystTextField(
+                  controller: posCtrl,
+                  label: 'Correct Marks (+)',
+                  keyboardType: TextInputType.number,
+                ),
               ),
-              const SizedBox(height: CatalystSpacing.s12),
-              DropdownButtonFormField<String>(
-                initialValue: tplId,
-                decoration:
-                    const InputDecoration(labelText: 'Catalyst Sheet Template'),
-                items: _templates
-                    .map((t) => DropdownMenuItem(
-                          value: t['id'].toString(),
-                          child: Text(
-                              '${t['name']} (${t['question_count']}Q, ${t['option_count']} opt)'),
-                        ))
-                    .toList(),
-                onChanged: (v) => setD(() => tplId = v ?? tplId),
-              ),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystTextField(
-                controller: keyACtrl,
-                label: 'Set A Answer Key (e.g. ABCDABCD... or 1:A,2:C)',
-                maxLines: 2,
-              ),
-              const SizedBox(height: CatalystSpacing.s8),
-              CatalystTextField(
-                controller: keyBCtrl,
-                label: 'Set B Answer Key (Optional)',
-              ),
-              const SizedBox(height: CatalystSpacing.s12),
-              Row(
-                children: [
-                  Expanded(
-                    child: CatalystTextField(
-                      controller: posCtrl,
-                      label: 'Correct Marks (+)',
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                  const SizedBox(width: CatalystSpacing.s12),
-                  Expanded(
-                    child: CatalystTextField(
-                      controller: negCtrl,
-                      label: 'Negative Marking (-)',
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: CatalystTextField(
+                  controller: negCtrl,
+                  label: 'Negative Marking (-)',
+                  keyboardType: TextInputType.number,
+                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: c.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: c.borderLight),
+            ),
+            child: CheckboxListTile(
+              value: confirmed,
+              onChanged: (v) => setPanel(() => confirmed = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              title: Text(
+                'Confirm saving OMR exam template and answer keys.',
+                style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+              ),
+            ),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
+      footerBuilder: (ctx, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
             label: 'Cancel',
-            variant: CatalystButtonVariant.ghost,
-            onPressed: () => Navigator.pop(context, false)),
-        CatalystButton(
+            variant: CleanButtonVariant.outline,
+            onPressed: () => Navigator.pop(ctx, false),
+          ),
+          const SizedBox(width: 8),
+          CleanButton(
             label: 'Save OMR Config',
-            onPressed: () => Navigator.pop(context, true)),
-      ],
+            onPressed: confirmed ? () => Navigator.pop(ctx, true) : null,
+          ),
+        ],
+      ),
     );
 
     if (ok == true) {
@@ -753,146 +896,430 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
     }
   }
 
+  void _openOmrScannerDrawer(Map<String, dynamic> omr, String collegeId) {
+    final c = context.clean;
+    showGeneralDialog<void>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: true,
+      barrierLabel: 'OMR Scanner Review',
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogCtx, _, _) {
+        final screenW = MediaQuery.of(dialogCtx).size.width;
+        final panelW = math.min(920.0, screenW * 0.96);
+        return Align(
+          alignment: Alignment.centerRight,
+          child: SizedBox(
+            width: panelW,
+            height: double.infinity,
+            child: Material(
+              color: c.surfaceWhite,
+              elevation: 0,
+              shape: Border(left: BorderSide(color: c.borderLight)),
+              child: SafeArea(
+                child: OmrScannerDialog(
+                  omrExam: omr,
+                  collegeId: collegeId,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final collegeName =
         ref.watch(collegeProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            title: 'OMR Exam Setup & Scanning',
+            subtitle:
+                'Configure answer key -> Print Sheet PDF -> Open Scanner & Review -> Push Marks',
+            trailing: Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Text('OMR Exam Setup & Scanning',
-                    style: Theme.of(context).textTheme.headlineSmall),
-                Text(
-                  'Configure answer key -> Print Sheet PDF -> Open Scanner & Review (Camera or Batch Image Upload) -> Push Marks.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: CatalystSpacing.s8,
-              runSpacing: CatalystSpacing.s8,
-              children: [
-                CatalystButton(
+                CleanButton(
                   label: 'Instant Result via OMR Scan',
                   icon: Iconsax.flash_1_copy,
+                  size: CleanButtonSize.compact,
                   onPressed: () => context.go('/faculty/omr/instant'),
                 ),
-                CatalystButton(
+                CleanButton(
                   label: 'New OMR Exam',
-                  variant: CatalystButtonVariant.secondary,
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
                   icon: LucideIcons.plus,
                   onPressed: () => _createOmrExam(collegeId),
                 ),
               ],
             ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        if (_loading)
-          const CatalystLoadingState(message: 'Loading OMR configurations...')
-        else if (_omrExams.isEmpty)
-          CatalystEmptyState(
-            icon: LucideIcons.scanLine,
-            title: 'No OMR exams configured',
-            message:
-                'Use Instant Result via OMR Scan to enter exam details, tap MCQ answers, and scan sheets immediately — or configure an existing exam.',
-            actionLabel: 'Instant Result via OMR Scan',
-            onAction: () => context.go('/faculty/omr/instant'),
-          )
-        else
-          ..._omrExams.map((omr) {
-            final es = omr['exam_subjects'] as Map<String, dynamic>?;
-            final tpl = omr['omr_templates'] as Map<String, dynamic>?;
-            final qCount = (tpl?['question_count'] as num?)?.toInt() ?? 50;
-            final optCount = (tpl?['option_count'] as num?)?.toInt() ?? 4;
-            final pinDigits = (tpl?['pin_digits'] as num?)?.toInt() ?? 10;
+            child: _loading
+                ? Column(
+                    children: [
+                      for (var i = 0; i < 4; i++) ...[
+                        const ShadSkeleton(height: 68),
+                        if (i < 3) const SizedBox(height: 10),
+                      ],
+                    ],
+                  )
+                : _omrExams.isEmpty
+                    ? CatalystEmptyState(
+                        icon: LucideIcons.scanLine,
+                        title: 'No OMR exams configured',
+                        message:
+                            'Use Instant Result via OMR Scan to enter exam details, tap MCQ answers, and scan sheets immediately — or configure an existing exam.',
+                        actionLabel: 'Instant Result via OMR Scan',
+                        onAction: () => context.go('/faculty/omr/instant'),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var idx = 0; idx < _omrExams.length; idx++) ...[
+                            Builder(
+                              builder: (_) {
+                                final omr = _omrExams[idx];
+                                final es = omr['exam_subjects']
+                                    as Map<String, dynamic>?;
+                                final tpl = omr['omr_templates']
+                                    as Map<String, dynamic>?;
+                                final qCount =
+                                    (tpl?['question_count'] as num?)?.toInt() ??
+                                        50;
+                                final optCount =
+                                    (tpl?['option_count'] as num?)?.toInt() ??
+                                        4;
+                                final pinDigits =
+                                    (tpl?['pin_digits'] as num?)?.toInt() ?? 10;
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s12),
-              child: CatalystCard(
-                child: Wrap(
-                  spacing: CatalystSpacing.s12,
-                  runSpacing: CatalystSpacing.s8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${es?['exams']?['name'] ?? 'Exam'} — ${es?['subjects']?['code'] ?? ''} ${es?['subjects']?['name'] ?? ''}',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text(
-                          'Template: ${tpl?['name'] ?? ''} ($qCount Q, $optCount opts, $pinDigits PIN digits)  |  Sec ${es?['sections']?['name'] ?? ''}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: CatalystSpacing.s8,
-                      children: [
-                        CatalystButton(
-                          label: 'Edit Key / Recompute',
-                          variant: CatalystButtonVariant.ghost,
-                          size: CatalystButtonSize.compact,
-                          onPressed: () => _editKeysModal(omr),
-                        ),
-                        CatalystButton(
-                          label: 'Print Sheet PDF',
-                          variant: CatalystButtonVariant.secondary,
-                          size: CatalystButtonSize.compact,
-                          icon: LucideIcons.printer,
-                          onPressed: () async {
-                            final bytes =
-                                await CatalystPdfService.buildOmrSheetPdf(
-                              collegeName: collegeName,
-                              examTitle:
-                                  es?['exams']?['name']?.toString() ?? 'OMR Exam',
-                              subjectName:
-                                  '${es?['subjects']?['code'] ?? ''} ${es?['subjects']?['name'] ?? ''}',
-                              questionCount: qCount,
-                              optionCount: optCount,
-                              pinDigits: pinDigits,
-                            );
-                            await CatalystPdfService.shareOrPrintPdf(
-                              bytes: bytes,
-                              filename: 'Catalyst_OMR_${qCount}Q.pdf',
-                            );
-                          },
-                        ),
-                        CatalystButton(
-                          label: 'Open Scanner & Review',
-                          size: CatalystButtonSize.compact,
-                          icon: LucideIcons.scanLine,
-                          onPressed: () => showDialog<void>(
-                            context: context,
-                            useRootNavigator: false,
-                            builder: (_) => OmrScannerDialog(
-                              omrExam: omr,
-                              collegeId: collegeId,
+                                return Container(
+                                  margin: EdgeInsets.only(
+                                      bottom:
+                                          idx < _omrExams.length - 1 ? 10 : 0),
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: c.canvasBackground,
+                                    borderRadius: BorderRadius.circular(
+                                        AppTheme.radiusMd),
+                                    border: Border.all(color: c.borderLight),
+                                  ),
+                                  child: Wrap(
+                                    spacing: 12,
+                                    runSpacing: 12,
+                                    alignment: WrapAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${es?['exams']?['name'] ?? 'Exam'} — ${es?['subjects']?['code'] ?? ''} ${es?['subjects']?['name'] ?? ''}',
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: c.textPrimary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 6,
+                                            children: [
+                                              CleanStatusBadge(
+                                                label: tpl?['name']
+                                                        ?.toString() ??
+                                                    'OMR Sheet',
+                                                tone: CleanStatusTone.blue,
+                                              ),
+                                              CleanStatusBadge(
+                                                label:
+                                                    '$qCount Q • $optCount opts • $pinDigits PIN',
+                                                tone: CleanStatusTone.neutral,
+                                              ),
+                                              CleanStatusBadge(
+                                                label:
+                                                    'Sec ${es?['sections']?['name'] ?? '-'}',
+                                                tone: CleanStatusTone.neutral,
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          CleanButton(
+                                            label: 'Edit Key / Recompute',
+                                            variant: CleanButtonVariant.ghost,
+                                            size: CleanButtonSize.compact,
+                                            onPressed: () =>
+                                                _editKeysModal(omr),
+                                          ),
+                                          CleanButton(
+                                            label: 'Print Sheet PDF',
+                                            variant: CleanButtonVariant.outline,
+                                            size: CleanButtonSize.compact,
+                                            icon: LucideIcons.printer,
+                                            onPressed: () async {
+                                              final bytes =
+                                                  await CatalystPdfService
+                                                      .buildOmrSheetPdf(
+                                                collegeName: collegeName,
+                                                examTitle: es?['exams']?['name']
+                                                        ?.toString() ??
+                                                    'OMR Exam',
+                                                subjectName:
+                                                    '${es?['subjects']?['code'] ?? ''} ${es?['subjects']?['name'] ?? ''}',
+                                                questionCount: qCount,
+                                                optionCount: optCount,
+                                                pinDigits: pinDigits,
+                                              );
+                                              await CatalystPdfService
+                                                  .shareOrPrintPdf(
+                                                bytes: bytes,
+                                                filename:
+                                                    'Catalyst_OMR_${qCount}Q.pdf',
+                                              );
+                                            },
+                                          ),
+                                          CleanButton(
+                                            label: 'Open Scanner & Review',
+                                            size: CleanButtonSize.compact,
+                                            icon: LucideIcons.scanLine,
+                                            onPressed: () =>
+                                                _openOmrScannerDrawer(
+                                                    omr, collegeId),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          ],
+                        ],
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MarksRosterCard extends StatefulWidget {
+  const _MarksRosterCard({
+    required this.rows,
+    required this.isLocked,
+    required this.maxMarks,
+    required this.onToggleAbsent,
+  });
+
+  final List<_MarkRowState> rows;
+  final bool isLocked;
+  final double maxMarks;
+  final ValueChanged<_MarkRowState> onToggleAbsent;
+
+  @override
+  State<_MarksRosterCard> createState() => _MarksRosterCardState();
+}
+
+class _MarksRosterCardState extends State<_MarksRosterCard> {
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final filtered = widget.rows
+        .where((r) =>
+            q.isEmpty ||
+            r.fullName.toLowerCase().contains(q) ||
+            r.pinNumber.toLowerCase().contains(q))
+        .toList();
+
+    return CleanCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 220, maxWidth: 320),
+                  child: CleanSearchInput(
+                    controller: _searchCtrl,
+                    hint: 'Filter student by PIN or name...',
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                Text(
+                  '${filtered.length} of ${widget.rows.length} student(s) • Max ${widget.maxMarks.toStringAsFixed(0)}',
+                  style: TextStyle(fontSize: 12.5, color: c.textMuted),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: c.borderSubtle),
+          CatalystDataTable<_MarkRowState>(
+            embedded: true,
+            pageSize: 20,
+            items: filtered,
+            emptyTitle: 'No matching students',
+            emptyMessage: 'Adjust your search query to view enrolled students.',
+            columns: [
+              CatalystColumn(
+                label: 'PIN',
+                sortValue: (r) => r.pinNumber,
+                cellBuilder: (_, r) => Text(
+                  r.pinNumber,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            );
-          }),
-      ],
+              CatalystColumn(
+                label: 'STUDENT',
+                sortValue: (r) => r.fullName,
+                cellBuilder: (_, r) => Text(
+                  r.fullName,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    color: c.textPrimary,
+                  ),
+                ),
+              ),
+              CatalystColumn(
+                label: 'MARKS OBTAINED',
+                width: 150,
+                cellBuilder: (_, r) => SizedBox(
+                  width: 126,
+                  child: CatalystTextField(
+                    controller: r.controller,
+                    label: '',
+                    hint: '0 - ${widget.maxMarks.toStringAsFixed(0)}',
+                    minHeight: 34,
+                    enabled: !widget.isLocked && !r.isAbsent,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                ),
+              ),
+              CatalystColumn(
+                label: 'STATUS',
+                width: 130,
+                cellBuilder: (_, r) => InkWell(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  onTap: widget.isLocked
+                      ? null
+                      : () => widget.onToggleAbsent(r),
+                  child: CleanStatusBadge(
+                    label: r.isAbsent ? 'ABSENT (AB)' : 'PRESENT',
+                    tone: r.isAbsent
+                        ? CleanStatusTone.danger
+                        : CleanStatusTone.success,
+                  ),
+                ),
+              ),
+            ],
+            mobileCardBuilder: (_, r) => Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.fullName,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'PIN: ${r.pinNumber}',
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: 92,
+                  child: CatalystTextField(
+                    controller: r.controller,
+                    label: 'Marks',
+                    minHeight: 36,
+                    enabled: !widget.isLocked && !r.isAbsent,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  onTap: widget.isLocked
+                      ? null
+                      : () => widget.onToggleAbsent(r),
+                  child: CleanStatusBadge(
+                    label: r.isAbsent ? 'AB' : 'P',
+                    tone: r.isAbsent
+                        ? CleanStatusTone.danger
+                        : CleanStatusTone.success,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

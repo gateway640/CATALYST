@@ -74,21 +74,32 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
   }
 
   Future<void> _openForgotPassword() async {
+    final c = context.clean;
     if (widget.portalRole == AuthPortalRole.student) {
-      await showCatalystDialog<void>(
+      await showCleanSidePanel<void>(
         context: context,
-        title: 'Student password reset',
-        content: const Text(
-          'Student accounts use College Code + PIN authentication. '
-          'Ask your College Administrator or class mentor to issue a temporary password reset.',
-        ),
-        actions: [
-          CleanButton(
-            label: 'Close',
-            variant: CleanButtonVariant.outline,
-            onPressed: () => Navigator.of(context).pop(),
+        width: 440,
+        title: 'Student Password Reset',
+        subtitle: 'College Code + PIN authentication policy',
+        builder: (_) => CleanCard(
+          accentBorderColor: c.accentBlue,
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            'Student accounts use College Code + PIN authentication. '
+            'Ask your College Administrator or class mentor to issue a temporary password reset.',
+            style: TextStyle(fontSize: 13.5, color: c.textSecondary),
           ),
-        ],
+        ),
+        footerBuilder: (panelCtx) => Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Close',
+              variant: CleanButtonVariant.outline,
+              onPressed: () => Navigator.of(panelCtx).pop(),
+            ),
+          ],
+        ),
       );
       return;
     }
@@ -97,76 +108,75 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
     final resetFormKey = GlobalKey<FormState>();
     var sending = false;
 
-    await showCatalystDialog<void>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
-      title: 'Reset staff password',
-      content: StatefulBuilder(
-        builder: (ctx, setDialogState) => Form(
-          key: resetFormKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Enter your institutional email address to receive a password reset link.',
-              ),
-              const SizedBox(height: 16),
-              CatalystTextField(
-                label: 'Email address',
-                controller: resetCtrl,
-                keyboardType: TextInputType.emailAddress,
-                validator: (v) =>
-                    (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  CleanButton(
-                    label: 'Cancel',
-                    variant: CleanButtonVariant.outline,
-                    size: CleanButtonSize.compact,
-                    onPressed: sending ? null : () => Navigator.of(ctx).pop(),
-                  ),
-                  const SizedBox(width: 8),
-                  CleanButton(
-                    label: 'Send link',
-                    size: CleanButtonSize.compact,
-                    isLoading: sending,
-                    onPressed: () async {
-                      if (!(resetFormKey.currentState?.validate() ?? false)) {
-                        return;
-                      }
-                      setDialogState(() => sending = true);
-                      try {
-                        await ref
-                            .read(authRepositoryProvider)
-                            .sendStaffPasswordReset(resetCtrl.text);
-                        if (ctx.mounted) Navigator.of(ctx).pop();
-                        if (mounted) {
-                          CatalystToast.show(
-                            context,
-                            'Password reset email sent if the account exists.',
-                            tone: CatalystToastTone.success,
-                          );
-                        }
-                      } catch (e) {
-                        setDialogState(() => sending = false);
-                        if (mounted) {
-                          CatalystToast.show(
-                            context,
-                            e.toString(),
-                            tone: CatalystToastTone.danger,
-                          );
-                        }
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
+      width: 460,
+      title: 'Reset Staff Password',
+      subtitle: 'Receive a secure recovery link by institutional email',
+      builder: (ctx, setPanelState) => Form(
+        key: resetFormKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Enter your institutional email address to receive a password reset link.',
+              style: TextStyle(fontSize: 13.5, color: c.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            CatalystTextField(
+              label: 'Email address',
+              controller: resetCtrl,
+              keyboardType: TextInputType.emailAddress,
+              validator: (v) =>
+                  (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
+            ),
+          ],
         ),
+      ),
+      footerBuilder: (ctx, setPanelState) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            size: CleanButtonSize.compact,
+            onPressed: sending ? null : () => Navigator.of(ctx).pop(),
+          ),
+          const SizedBox(width: 8),
+          CleanButton(
+            label: 'Send Reset Link',
+            size: CleanButtonSize.compact,
+            isLoading: sending,
+            onPressed: () async {
+              if (!(resetFormKey.currentState?.validate() ?? false)) {
+                return;
+              }
+              setPanelState(() => sending = true);
+              try {
+                await ref
+                    .read(authRepositoryProvider)
+                    .sendStaffPasswordReset(resetCtrl.text);
+                if (ctx.mounted) Navigator.of(ctx).pop();
+                if (mounted) {
+                  CatalystToast.show(
+                    context,
+                    'Password reset email sent if the account exists.',
+                    tone: CatalystToastTone.success,
+                  );
+                }
+              } catch (e) {
+                setPanelState(() => sending = false);
+                if (mounted) {
+                  CatalystToast.show(
+                    context,
+                    e.toString(),
+                    tone: CatalystToastTone.danger,
+                  );
+                }
+              }
+            },
+          ),
+        ],
       ),
     );
     resetCtrl.dispose();

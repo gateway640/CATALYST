@@ -1,92 +1,74 @@
 # Catalyst: Architectural & Product Decisions (ADR)
 
-This document records the foundational product and technical decisions for **Catalyst**, including default options adopted per section 1.4 of the Master Specification. Any changes to these defaults require explicit sign-off.
+This document records the authoritative product and architecture decisions for **Catalyst** following the transition to the **Single-College, Multi-School** hierarchy.
 
 ---
 
 ## Decision Log
 
-### D1. User Roles & Permission Delegation
-- **Decision:** Four primary system roles:
-  1. `super_admin` (Platform Operator)
-  2. `college_admin` (Institution Administrator)
-  3. `faculty` (Educator / Staff)
-  4. `student` (Enrolled Learner)
-- **Delegation Model:** A College Admin can grant custom operational capabilities / designations to faculty members (e.g., Head of Department [HOD], Exam Controller, Academic Coordinator). These permissions are stored in a `faculty_permissions` / `department_heads` join table and checked dynamically via Supabase RLS policies and Edge Functions.
-- **Consequences:** Keeps core identity and authentication clean (4 fixed roles in `profiles.role`) while providing flexibility for institutional hierarchy without rigid role explosion.
+### D1. Roles & Scoped Governance
+- **Decision:** Four system roles mapped strictly to one fixed college:
+  1. `super_admin`: Chairperson / Principal owning the entire fixed College (`institution`), all Schools, college-wide defaults, cross-school governance, and comparative dashboards.
+  2. `school_admin` *(replaces `college_admin`)*: Dean / Head of a specific **School**, strictly bounded to their assigned `school_id` (`departments`, `programs`, `faculty`, `students`, exams, attendance, fees, certificates).
+  3. `faculty`: Educator belonging to a school (`faculty.school_id`), with optional `faculty_permissions` (`is_hod`, `is_exam_controller`, `can_manage_timetables`, `can_approve_leave`) AND optional approved cross-school teaching assignments.
+  4. `student`: Learner belonging to a school (`students.school_id`) with globally unique `pin_number`, plus optional cross-school open electives.
 
 ---
 
-### D2. Student PIN Authentication Mechanism
-- **Decision:** Students log in via **College Code + Student PIN + Password**.
+### D2. Student Authentication (PIN + Password Only)
+- **Decision:** Remove `college_code` entirely. Students sign in with **PIN Number + Password only**, with the college's logo and colors loaded dynamically on the login screen.
 - **Implementation:**
-  - Supabase Auth requires an email address. Catalyst maps student credentials to a deterministic synthetic email format:  
-    `{pin}@{college_code}.catalyst.app` (e.g., `21CS101@aec.catalyst.app`).
-  - Synthetic accounts are provisioned exclusively via backend Supabase Edge Functions using the service-role key.
-  - Initial provisioning sets a temporary password and flags `must_change_password = true`.
-  - On first login, the mobile/web client intercepts the session and forces a new password creation before granting access to dashboard routes.
-  - Password reset flows: Staff use email recovery; students use admin/faculty-assisted reset or secret token approved by College Admin. Phone OTP authentication is earmarked as a Phase 8 enhancement.
+  - `students.pin_number` enforces college-wide uniqueness (`UNIQUE(pin_number)`).
+  - `auth-login` looks up `students.pin_number` (case-insensitive) via `service_role` to resolve the user's hidden Auth email (supporting both legacy `@<old_code>.catalyst.app` accounts seamlessly during migration and new `@catalyst.internal` synthetic emails), verifying password cleanly without breaking existing logins.
+  - First-time login enforces `/force-password-change`.
 
 ---
 
-### D3. OMR Engine & Scanning Pipeline Architecture
-- **Decision:** Hybrid Cloud-assisted Architecture.
-  - **Capture:** Mobile devices utilize a custom Flutter camera document scanner (with OpenCV/MLKit live boundary quad detection, skew analysis, auto-capture on stabilization, and batch burst scanning). Web clients utilize high-resolution multi-file drag-and-drop / file picker.
-  - **Processing Engine:** A lightweight, containerized Python (FastAPI + OpenCV + NumPy) microservice wrapping `OMRChecker` deployed to **Google Cloud Run**.
-  - **Invocation:** The Flutter client uploads scans to a private Supabase Storage bucket (`omr-scans`), then invokes a secure Supabase Edge Function (`scan-omr`). The Edge Function validates tenant limits, calls the Cloud Run service with a signed URL, matches the detected PIN against the student roster, logs the audit event, and returns structured marks/confidence JSON.
-- **License Compliance:** The `OMRChecker` repository is confirmed licensed under the **MIT License** (Copyright 2024-present Udayraj Deshmukh). It is safe for closed-source commercial SaaS deployment without copyleft GPL obligations.
+### D3. OMR Engine & Pipeline
+- **Decision:** Containerized Python FastAPI + MIT-licensed `OMRChecker` on Google Cloud Run invoked exclusively via Supabase Edge Function (`omr-process`), checking `schools.omr_enabled` and matching scanned PINs across college/exam rosters cleanly. Instant OMR scan calculates scores even when a student PIN is unmatched so faculty can inspect/assign sheets effortlessly.
 
 ---
 
-### D4. OMR Sheet Standardization & Generator
-- **Decision:** Standardized Catalyst-owned OMR sheets generated dynamically from vector templates.
-- **Layouts Supported:**
-  1. **20 Questions** (4 or 5 options, 4-digit or 6-digit PIN grid, Sets A/B/C/D)
-  2. **50 Questions** (4 or 5 options, 6-digit to 10-digit PIN grid, Sets A/B/C/D)
-  3. **100 Questions** (4 or 5 options, 8-digit to 10-digit PIN grid, Sets A/B/C/D)
-- **Coupling Guarantee:** The Flutter/PDF generator generates the printable vector PDF and the exact `template.json` specification from a single source of truth (Dart schema definition), preventing dimensional drift between printed paper and computer vision coordinates.
+### D4. Standardized OMR Sheets & PDF Generation
+- **Decision:** Single-source Dart geometry definitions generate printable 20, 50, and 100 question sheets (4/5 options, configurable PIN digits, Set A/B/C/D) alongside canonical `template.json` specifications.
 
 ---
 
 ### D5. Fee Management Scope
-- **Decision:** Fee Structure Definition, Invoicing, and Manual Payment Recording with Receipt Generation (Phase 1-4).
-  - Admins can create fee categories, assign fee heads to programs/classes, generate dues, record manual bank transfer/cash/cheque payments, and issue digitally signed PDF receipts.
-  - Payment Gateway integration (Razorpay / Stripe) is designed as a modular plug-in scheduled for Phase 8.
+- **Decision:** School-scoped fee structures, student allocations, manual and simulated/recorded online fee payments with digitally formatted PDF receipts.
 
 ---
 
-### D6. AI Provider & Architecture
-- **Decision:** **Anthropic Claude 3.5 Sonnet / Claude 3.5 Haiku** (via Supabase Edge Functions).
-  - API keys reside solely in Supabase Vault / Edge Function secrets.
-  - Client sends prompts to Edge Function `ai-tutor`.
-  - Edge Function enforces college-level `ai_enabled` feature flags, checks daily token/request quotas per student in `ai_usage`, validates academic context (student's enrolled syllabus + approved model papers), and applies safety prompts.
+### D6. AI Exam Preparation
+- **Decision:** Anthropic Claude invoked server-side from Edge Function `ai-exam-prep`, checking `schools.ai_enabled`, per-student daily usage limits, PII scrubbing, and clear academic disclaimer.
 
 ---
 
-### D7. Internationalization (i18n) & Localization
-- **Decision:** English-first with strict Flutter ARB architecture (`intl` and `flutter_localizations`).
-  - No hardcoded strings anywhere in UI.
-  - Localization infrastructure prepared from Day 1 with language selectors for English (`en`), Telugu (`te`), and Hindi (`hi`).
+### D7. Localization
+- **Decision:** English first via Flutter ARB scaffolding (`en`, `te`, `hi` stubs maintained).
 
 ---
 
-### D8. Hosting Infrastructure for Auxiliary Microservices
-- **Decision:** **Google Cloud Run** (Serverless Containers).
-  - Hosts the Python FastAPI OMR service.
-  - Zero idle cost (scale to zero instances when no scans are active).
-  - Automatic HTTPS, rapid elasticity for burst exam seasons, and strict IAM / service-token authentication.
+### D8. Auxiliary Microservice Hosting
+- **Decision:** Google Cloud Run serverless container for `OMRChecker`.
 
 ---
 
-### D9. Campus & Institutional Hierarchy
-- **Decision:** Single College Tenant -> Multiple Departments -> Multiple Programs -> Multiple Batches/Classes.
-  - Multi-campus branch expansion is supported hierarchically through department-level campus tagging if required in future releases.
+### D9. Institutional Hierarchy (Overrides Multi-College SaaS)
+- **Decision:** **One Fixed College -> Multiple Schools -> Departments -> Programs -> Classes & Sections -> Subjects -> Faculty & Students**.
+- **Consequences:** All SaaS multi-tenancy tables (`colleges`), `college_code`, SaaS plans (`trial/starter/growth/enterprise`), trial expiry checks, billing fields, and `create-college` flows are permanently retired. `institution` (`id = 1`) stores the single college's identity.
 
 ---
 
-### D10. Deployment & Commercial Model
-- **Decision:** Multi-Tenant Software-as-a-Service (SaaS).
-  - One unified Postgres database with shared schema.
-  - Every tenant row is strictly partitioned by `college_id uuid not null`.
-  - Enforced by Postgres Row Level Security (RLS) on 100% of tables.
-  - Super Admin oversees tenant subscription tiers, quotas, feature toggles, and global health.
+### D10. First-Time Bootstrap Model
+- **Decision:** Public registration is disabled. A guarded one-time `bootstrap-super-admin` flow initializes the single `institution` record and first `super_admin` user when none exist.
+
+---
+
+### D11. Shared College Defaults & Controlled School Overrides
+- **Decision:** `academic_years`, `terms`, `holidays`, `grading_schemes`, `certificate_templates`, and `omr_templates` are created at the college level (`school_id IS NULL`) by `super_admin` and inherited by all schools. Schools can create overrides (`school_id = current_user_school_id()`) **only** when `institution_settings.allow_school_policy_overrides = true` (or school override flag enabled).
+
+---
+
+### D12. Cross-School Coordination & Result Publishing Gate
+- **Decision:** Student transfers across schools, visiting cross-school faculty, and cross-school open electives go through `cross_school_requests`, approved via Super Admin or dual School Admins, and recorded in `audit_logs`. An optional `institution_settings.require_super_admin_result_approval` switch lets the Chairperson/Principal hold final sign-off before school exam results publish.

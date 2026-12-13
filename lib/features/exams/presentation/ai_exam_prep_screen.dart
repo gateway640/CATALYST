@@ -80,88 +80,94 @@ class _AiExamPrepScreenState extends ConsumerState<AiExamPrepScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     if (!(boot?.aiEnabled ?? true)) {
-      return const Padding(
-        padding: EdgeInsets.all(CatalystSpacing.s24),
-        child: CatalystEmptyState(
-          icon: LucideIcons.ban,
-          title: 'AI Exam Prep Disabled',
-          message:
-              'Your institution has turned off the AI Exam Preparation module on this plan.',
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: CleanCard(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          title: 'AI Exam Preparation Assistant',
+          subtitle: 'Syllabus-grounded study assistant & practice generator',
+          child: const CatalystEmptyState(
+            icon: LucideIcons.ban,
+            title: 'AI Exam Prep Disabled',
+            message:
+                'Your institution has turned off the AI Exam Preparation module on this plan.',
+          ),
         ),
       );
     }
     final subjects = ref.watch(subjectsProvider).value ?? [];
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      onRefresh: _loadHistory,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
         children: [
-          Wrap(
-            spacing: CatalystSpacing.s12,
-            runSpacing: CatalystSpacing.s8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('AI Exam Preparation',
-                      style: Theme.of(context).textTheme.headlineMedium),
-                  const SizedBox(height: CatalystSpacing.s4),
-                  Text(
-                    'Syllabus-grounded explanations, practice quizzes, mock tests, and exam study plans.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-              if (_remainingToday != null)
-                CatalystBadge(
-                  label: '$_remainingToday prompts remaining today',
-                  tone: CatalystBadgeTone.accent,
-                ),
-            ],
-          ),
-          const SizedBox(height: CatalystSpacing.s12),
-          CatalystCard(
-            padding: const EdgeInsets.all(CatalystSpacing.s12),
+          CleanCard(
+            accentBorderColor: c.warning,
+            padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                Icon(LucideIcons.info, size: 18, color: c.warning),
-                const SizedBox(width: CatalystSpacing.s8),
+                Icon(LucideIcons.info, size: 17, color: c.warning),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Academic help only. Grounded in your uploaded syllabus units where available. AI can make mistakes — verify critical facts with your course textbook & faculty.',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: TextStyle(fontSize: 12.5, color: c.textSecondary),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: CatalystSpacing.s16),
-          CatalystCard(
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            title: 'AI Exam Preparation Assistant',
+            subtitle:
+                'Syllabus-grounded explanations, practice quizzes, mock tests, and exam study plans',
+            trailing: _remainingToday != null
+                ? CleanStatusBadge(
+                    label: '$_remainingToday prompts remaining today',
+                    tone: CleanStatusTone.blue,
+                  )
+                : null,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedSubjectId,
-                  decoration:
-                      const InputDecoration(labelText: 'Select Subject'),
-                  items: subjects
-                      .map((sub) => DropdownMenuItem(
-                            value: sub.id,
-                            child: Text('${sub.code} — ${sub.name}'),
-                          ))
-                      .toList(),
-                  onChanged: (val) => setState(() => _selectedSubjectId = val),
+                CleanDropdown<String>(
+                  label: 'Select Subject',
+                  expandTrigger: true,
+                  value: _selectedSubjectId ?? '',
+                  options: [
+                    const CleanDropdownOption(
+                      value: '',
+                      label: 'Choose a subject...',
+                    ),
+                    ...subjects.map(
+                      (sub) => CleanDropdownOption(
+                        value: sub.id,
+                        label: '${sub.code} — ${sub.name}',
+                      ),
+                    ),
+                  ],
+                  onChanged: (val) =>
+                      setState(() => _selectedSubjectId = val.isEmpty ? null : val),
                 ),
-                const SizedBox(height: CatalystSpacing.s12),
+                const SizedBox(height: 14),
+                Text(
+                  'Study Mode',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: c.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Wrap(
-                  spacing: CatalystSpacing.s8,
-                  runSpacing: CatalystSpacing.s8,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     for (final entry in const {
                       'explain': 'Explain Topic',
@@ -170,14 +176,42 @@ class _AiExamPrepScreenState extends ConsumerState<AiExamPrepScreen> {
                       'study_plan': 'Study Plan',
                       'summarize': 'Summarize Unit',
                     }.entries)
-                      ChoiceChip(
-                        label: Text(entry.value),
-                        selected: _mode == entry.key,
-                        onSelected: (_) => setState(() => _mode = entry.key),
+                      Material(
+                        color: _mode == entry.key ? c.primary : c.surfaceWhite,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                          onTap: () => setState(() => _mode = entry.key),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusMd),
+                              border: Border.all(
+                                color: _mode == entry.key
+                                    ? c.primary
+                                    : c.borderLight,
+                              ),
+                            ),
+                            child: Text(
+                              entry.value,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: _mode == entry.key
+                                    ? c.primaryForeground
+                                    : c.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),
-                const SizedBox(height: CatalystSpacing.s12),
+                const SizedBox(height: 14),
                 CatalystTextField(
                   controller: _promptController,
                   label: 'Topic or Study Goal',
@@ -185,10 +219,10 @@ class _AiExamPrepScreenState extends ConsumerState<AiExamPrepScreen> {
                       'e.g. Explain AVL Tree rotations with balance factor examples...',
                   maxLines: 3,
                 ),
-                const SizedBox(height: CatalystSpacing.s12),
+                const SizedBox(height: 14),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: CatalystButton(
+                  child: CleanButton(
                     label: 'Generate Study Aid',
                     icon: LucideIcons.sparkles,
                     isLoading: _generating,
@@ -199,18 +233,41 @@ class _AiExamPrepScreenState extends ConsumerState<AiExamPrepScreen> {
             ),
           ),
           if (_latestResponse != null) ...[
-            const SizedBox(height: CatalystSpacing.s20),
-            CatalystCard(
-              child: SelectableText(
-                _latestResponse!,
-                style: Theme.of(context).textTheme.bodyMedium,
+            const SizedBox(height: 16),
+            CleanCard(
+              accentBorderColor: c.accentBlue,
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CleanStatusBadge(
+                    label: 'AI Response',
+                    tone: CleanStatusTone.blue,
+                    icon: LucideIcons.sparkles,
+                  ),
+                  const SizedBox(height: 10),
+                  SelectableText(
+                    _latestResponse!,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.5,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
-          const SizedBox(height: CatalystSpacing.s24),
-          Text('Recent Study Sessions',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: CatalystSpacing.s12),
+          const SizedBox(height: 22),
+          Text(
+            'Recent Study Sessions',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: c.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 10),
           if (_history.isEmpty)
             const CatalystEmptyState(
               icon: LucideIcons.bookOpenCheck,
@@ -220,8 +277,9 @@ class _AiExamPrepScreenState extends ConsumerState<AiExamPrepScreen> {
             )
           else
             ..._history.map((s) => Padding(
-                  padding: const EdgeInsets.only(bottom: CatalystSpacing.s12),
-                  child: CatalystCard(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: CleanCard(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -231,26 +289,110 @@ class _AiExamPrepScreenState extends ConsumerState<AiExamPrepScreen> {
                             Expanded(
                               child: Text(
                                 s.prompt,
-                                style: Theme.of(context).textTheme.titleSmall,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
                               ),
                             ),
-                            IconButton(
-                              tooltip: 'Delete session',
-                              icon: const Icon(LucideIcons.trash2, size: 16),
+                            const SizedBox(width: 8),
+                            CleanButton(
+                              label: 'Delete',
+                              variant: CleanButtonVariant.ghost,
+                              size: CleanButtonSize.compact,
+                              icon: LucideIcons.trash2,
                               onPressed: () async {
-                                await ref
-                                    .read(examRepositoryProvider)
-                                    .deleteStudentAiSession(s.id);
-                                if (mounted) {
-                                  setState(() => _history
-                                      .removeWhere((item) => item.id == s.id));
+                                var confirmed = false;
+                                final ok =
+                                    await showCleanStatefulSidePanel<bool>(
+                                  context: context,
+                                  title: 'Delete Study Session',
+                                  subtitle:
+                                      'Remove this saved AI response from history',
+                                  builder: (ctx, setPanel) => Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.prompt,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: c.surfaceMuted,
+                                          borderRadius: BorderRadius.circular(
+                                              AppTheme.radiusMd),
+                                          border:
+                                              Border.all(color: c.borderLight),
+                                        ),
+                                        child: CheckboxListTile(
+                                          value: confirmed,
+                                          onChanged: (v) => setPanel(
+                                              () => confirmed = v ?? false),
+                                          controlAffinity:
+                                              ListTileControlAffinity.leading,
+                                          dense: true,
+                                          title: Text(
+                                            'Confirm permanently deleting this AI study session.',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              color: c.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  footerBuilder: (ctx, _) => Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      CleanButton(
+                                        label: 'Cancel',
+                                        variant: CleanButtonVariant.outline,
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, false),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      CleanButton(
+                                        label: 'Confirm & Delete',
+                                        variant: CleanButtonVariant.destructive,
+                                        onPressed: confirmed
+                                            ? () => Navigator.pop(ctx, true)
+                                            : null,
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (ok == true) {
+                                  await ref
+                                      .read(examRepositoryProvider)
+                                      .deleteStudentAiSession(s.id);
+                                  if (mounted) {
+                                    setState(() => _history.removeWhere(
+                                        (item) => item.id == s.id));
+                                  }
                                 }
                               },
                             ),
                           ],
                         ),
-                        const Divider(height: CatalystSpacing.s16),
-                        SelectableText(s.responseMarkdown),
+                        Divider(height: 20, color: c.borderSubtle),
+                        SelectableText(
+                          s.responseMarkdown,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.45,
+                            color: c.textSecondary,
+                          ),
+                        ),
                       ],
                     ),
                   ),

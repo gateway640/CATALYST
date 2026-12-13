@@ -256,7 +256,7 @@ class FacultyShell extends ConsumerWidget {
     return CatalystAdaptiveShell(
       title: destinations[safeIdx].label,
       subtitle:
-          '${destinations[safeIdx].group ?? 'Teaching'} • ${collegeProfile?['name'] ?? 'Faculty Portal'}',
+          '${destinations[safeIdx].group ?? 'Faculty Workspace'} • ${collegeProfile?['name'] ?? 'Faculty Portal'}',
       brandTitle: CatalystAdaptiveShell.formatBrandTitle(collegeProfile),
       brandTooltip: collegeProfile?['name']?.toString(),
       destinations: destinations,
@@ -350,20 +350,26 @@ class _FacultyDashboardScreenState
     if (mounted) setState(() => _loadingSlots = false);
   }
 
+  void _refreshAll() {
+    ref.invalidate(dashboardSummaryProvider);
+    ref.invalidate(pendingOfflineCountProvider);
+    _loadTodaySchedule();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final boot = ref.watch(bootControllerProvider).value;
     final summaryAsync = ref.watch(dashboardSummaryProvider);
     final pendingSync = ref.watch(pendingOfflineCountProvider).value ?? 0;
     final stats = summaryAsync.value ?? <String, dynamic>{};
-    final gradients = [
-      ShadcnColors.purpleGradient,
-      ShadcnColors.blueGradient,
-      ShadcnColors.amberGradient,
-      ShadcnColors.pinkGradient,
-      ShadcnColors.emeraldGradient,
-      ShadcnColors.cyanGradient,
+
+    const schedulePalettes = [
+      [Color(0xFF2563EB), Color(0xFF2563EB)],
+      [Color(0xFF059669), Color(0xFF059669)],
+      [Color(0xFF6366F1), Color(0xFF6366F1)],
+      [Color(0xFFD97706), Color(0xFFD97706)],
+      [Color(0xFF0891B2), Color(0xFF0891B2)],
+      [Color(0xFF7C3AED), Color(0xFF7C3AED)],
     ];
 
     final todayCount =
@@ -374,319 +380,461 @@ class _FacultyDashboardScreenState
     final pendingLeaves =
         (stats['pending_student_leaves'] as num?)?.toInt() ?? 0;
     final draftMarks = (stats['draft_marks'] as num?)?.toInt() ?? 0;
+    final remainingToday = (todayCount - takenToday).clamp(0, todayCount);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Welcome, ${boot?.fullName ?? 'Faculty'}',
-                    style: Theme.of(context).textTheme.headlineLarge,
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    final daySlices = [
+      for (var d = 1; d <= 6; d++)
+        CleanChartSlice(
+          label: weekdays[d - 1],
+          value: _weekSlots
+              .where((r) => (r['day_of_week'] as num?)?.toInt() == d)
+              .length
+              .toDouble(),
+          color: d == DateTime.now().weekday
+              ? const Color(0xFF2563EB)
+              : const Color(0xFF6366F1),
+        ),
+    ];
+
+    return RefreshIndicator(
+      onRefresh: () async => _refreshAll(),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      CleanStatusBadge(
+                        label: 'Today: $todayCount periods',
+                        tone: CleanStatusTone.blue,
+                      ),
+                      CleanStatusBadge(
+                        label: pendingSync > 0
+                            ? '$pendingSync Queued Offline'
+                            : 'All Synced',
+                        tone: pendingSync > 0
+                            ? CleanStatusTone.warning
+                            : CleanStatusTone.success,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Today\'s classes, attendance capture, LMS & OMR grading desk',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  CleanButton(
-                    label: 'Instant OMR Result',
-                    variant: CleanButtonVariant.outline,
-                    size: CleanButtonSize.compact,
-                    icon: Iconsax.flash_1_copy,
-                    onPressed: () => context.go('/faculty/omr/instant'),
-                  ),
-                  CleanButton(
-                    label: 'Take Attendance',
-                    size: CleanButtonSize.compact,
-                    icon: Iconsax.user_tick_copy,
-                    onPressed: () => context.go('/faculty/attendance'),
-                  ),
-                  CleanButton(
-                    label: 'Refresh',
-                    variant: CleanButtonVariant.ghost,
-                    size: CleanButtonSize.compact,
-                    icon: Iconsax.global_refresh_copy,
-                    onPressed: () {
-                      ref.invalidate(dashboardSummaryProvider);
-                      _loadTodaySchedule();
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          if (summaryAsync.hasError || _loadError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: CatalystErrorState(
-                message: _loadError ?? summaryAsync.error.toString(),
-                onRetry: () {
-                  ref.invalidate(dashboardSummaryProvider);
-                  _loadTodaySchedule();
-                },
-              ),
-            ),
-          LayoutBuilder(
-            builder: (ctx, constraints) {
-              final cols = constraints.maxWidth >= 1000
-                  ? 4
-                  : (constraints.maxWidth >= 560 ? 2 : 1);
-              final cardWidth =
-                  (constraints.maxWidth - 16 * (cols - 1)) / cols;
-              return Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  SizedBox(
-                    width: cardWidth,
-                    child: KpiMetricCard(
-                      icon: Iconsax.calendar_tick_copy,
-                      value: '$todayCount',
-                      label: 'Today\'s Periods',
-                      trendText: '$takenToday marked',
-                      trendPositive: takenToday > 0,
-                      comparisonText: 'scheduled today',
-                      onTap: () => context.go('/faculty/attendance'),
+                ),
+                const SizedBox(width: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    CleanButton(
+                      label: 'Instant OMR Result',
+                      variant: CleanButtonVariant.outline,
+                      size: CleanButtonSize.compact,
+                      icon: LucideIcons.sparkles,
+                      onPressed: () => context.go('/faculty/omr/instant'),
                     ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: KpiMetricCard(
-                      icon: Iconsax.book_1_copy,
-                      value: '$assignedSubjects',
-                      label: 'Assigned Subjects',
-                      trendText: '${_weekSlots.length} weekly',
-                      comparisonText: 'active slots',
-                      onTap: () => context.go('/faculty/teaching'),
+                    CleanButton(
+                      label: 'Take Attendance',
+                      size: CleanButtonSize.compact,
+                      icon: LucideIcons.userCheck,
+                      onPressed: () => context.go('/faculty/attendance'),
                     ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: KpiMetricCard(
-                      icon: Iconsax.clipboard_tick_copy,
-                      value: '$draftMarks',
-                      label: 'Marks & OMR Queue',
-                      trendText: draftMarks > 0 ? '$draftMarks draft' : 'Up to date',
-                      trendPositive: draftMarks == 0,
-                      comparisonText: 'papers',
-                      onTap: () => context.go('/faculty/exams'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: KpiMetricCard(
-                      icon: Iconsax.sms_notification_copy,
-                      value: '$pendingLeaves',
-                      label: 'Leaves & Sync',
-                      trendText: pendingSync > 0 ? '$pendingSync queued' : 'Synced',
-                      trendPositive: pendingSync == 0,
-                      comparisonText: 'offline queue',
-                      onTap: () => context.go('/faculty/leaves'),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (ctx, constraints) {
-              final cols = constraints.maxWidth >= 1000
-                  ? 4
-                  : (constraints.maxWidth >= 600 ? 2 : 1);
-              final cardWidth =
-                  (constraints.maxWidth - CatalystSpacing.s16 * (cols - 1)) /
-                      cols;
-              return Wrap(
-                spacing: CatalystSpacing.s16,
-                runSpacing: CatalystSpacing.s16,
-                children: [
-                  SizedBox(
-                    width: cardWidth,
-                    child: CatalystPipelineCard(
-                      title: 'Today Attendance Ready',
-                      accentColor: ShadcnColors.emerald,
-                      footerLabel:
-                          '${_todaySlots.length} classes scheduled today',
-                      actionLabel: 'Mark',
-                      onAction: () => context.go('/faculty/attendance'),
-                      items: [
-                        for (var i = 0; i < _todaySlots.take(3).length; i++)
-                          _attendanceItem(_todaySlots[i], gradients[i % 4].last),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: CatalystPipelineCard(
-                      title: 'Assessment Tools',
-                      accentColor: ShadcnColors.indigo,
-                      footerLabel: 'Marks, OMR scanner & quizzes',
-                      actionLabel: 'Open',
-                      onAction: () => context.go('/faculty/exams'),
-                      items: [
-                        CatalystPipelineItem(
-                          badgeCode: 'MK',
-                          badgeColor: ShadcnColors.indigo,
-                          title: 'Marks Entry & Submit',
-                          trailingText: '$draftMarks draft',
-                          onTap: () => context.go('/faculty/exams'),
-                        ),
-                        CatalystPipelineItem(
-                          badgeCode: 'IN',
-                          badgeColor: ShadcnColors.pink,
-                          title: 'Instant OMR Result',
-                          completed: true,
-                          onTap: () => context.go('/faculty/omr/instant'),
-                        ),
-                        CatalystPipelineItem(
-                          badgeCode: 'OM',
-                          badgeColor: ShadcnColors.violet,
-                          title: 'OMR Scanner & Review',
-                          completed: true,
-                          onTap: () => context.go('/faculty/omr'),
-                        ),
-                        CatalystPipelineItem(
-                          badgeCode: 'QZ',
-                          badgeColor: ShadcnColors.orange,
-                          title: 'Live Quizzes & Bank',
-                          completed: true,
-                          onTap: () => context.go('/faculty/quizzes'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: CatalystPipelineCard(
-                      title: 'LMS & Teaching',
-                      accentColor: ShadcnColors.blue,
-                      footerLabel: 'Assignments, materials & syllabus',
-                      actionLabel: 'Manage',
-                      onAction: () => context.go('/faculty/assignments'),
-                      items: [
-                        CatalystPipelineItem(
-                          badgeCode: 'AS',
-                          badgeColor: ShadcnColors.blue,
-                          title: 'Assignments & Grading',
-                          completed: true,
-                          onTap: () => context.go('/faculty/assignments'),
-                        ),
-                        CatalystPipelineItem(
-                          badgeCode: 'SM',
-                          badgeColor: ShadcnColors.cyan,
-                          title: 'Study Materials Upload',
-                          completed: true,
-                          onTap: () => context.go('/faculty/materials'),
-                        ),
-                        CatalystPipelineItem(
-                          badgeCode: 'SY',
-                          badgeColor: ShadcnColors.emerald,
-                          title: 'Syllabus Unit Progress',
-                          completed: true,
-                          onTap: () => context.go('/faculty/syllabus'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: cardWidth,
-                    child: CatalystPipelineCard(
-                      title: 'Student Care & Support',
-                      accentColor: ShadcnColors.rose,
-                      footerLabel: 'Mentoring, leaves & seating',
-                      actionLabel: 'View',
-                      onAction: () => context.go('/faculty/mentees'),
-                      items: [
-                        CatalystPipelineItem(
-                          badgeCode: 'MN',
-                          badgeColor: ShadcnColors.rose,
-                          title: 'Mentor Groups & Notes',
-                          completed: true,
-                          onTap: () => context.go('/faculty/mentees'),
-                        ),
-                        CatalystPipelineItem(
-                          badgeCode: 'LV',
-                          badgeColor: ShadcnColors.amber,
-                          title: 'Student Leave Requests',
-                          trailingText: '$pendingLeaves',
-                          onTap: () => context.go('/faculty/leaves'),
-                        ),
-                        CatalystPipelineItem(
-                          badgeCode: 'IN',
-                          badgeColor: ShadcnColors.violet,
-                          title: 'Seating & Invigilation',
-                          completed: true,
-                          onTap: () => context.go('/faculty/services'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: CatalystSpacing.s20),
-          if (_loadingSlots)
-            const CatalystLoadingState(message: 'Loading weekly teaching desk...')
-          else
-            CatalystWeeklySchedule(
-              title: 'My Weekly Teaching Schedule',
-              emptyTitle: 'No scheduled periods mapped yet',
-              emptyMessage:
-                  'Ask your College Admin to assign teaching slots, or take ad-hoc attendance directly.',
-              emptyActionLabel: 'Take Ad-hoc Attendance',
-              onEmptyAction: () => context.go('/faculty/attendance'),
-              blocks: [
-                for (var idx = 0; idx < _weekSlots.length; idx++)
-                  _facultyBlock(
-                    _weekSlots[idx],
-                    gradients[idx % gradients.length],
-                  ),
+                  ],
+                ),
               ],
             ),
-          const SizedBox(height: CatalystSpacing.s12),
-          Text(
-            'Tap any class block above to open Attendance Marking directly for that section and subject.',
-            style: TextStyle(fontSize: 12, color: c.textMuted),
-          ),
-        ],
-      ),
-    );
-  }
+            const SizedBox(height: 16),
+            if (summaryAsync.hasError || _loadError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: CatalystErrorState(
+                  message: _loadError ?? summaryAsync.error.toString(),
+                  onRetry: _refreshAll,
+                ),
+              ),
+            LayoutBuilder(
+              builder: (ctx, constraints) {
+                final cols = constraints.maxWidth >= 1000
+                    ? 4
+                    : (constraints.maxWidth >= 560 ? 2 : 1);
+                final cardWidth =
+                    (constraints.maxWidth - 16 * (cols - 1)) / cols;
+                return Wrap(
+                  spacing: 16,
+                  runSpacing: 16,
+                  children: [
+                    SizedBox(
+                      width: cardWidth,
+                      child: KpiMetricCard(
+                        icon: LucideIcons.calendarCheck,
+                        value: '$todayCount',
+                        label: 'Today\'s Periods',
+                        trendText: '$takenToday marked',
+                        trendPositive: takenToday > 0,
+                        comparisonText: 'scheduled today',
+                        onTap: () => context.go('/faculty/attendance'),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: KpiMetricCard(
+                        icon: LucideIcons.bookOpen,
+                        value: '$assignedSubjects',
+                        label: 'Assigned Subjects',
+                        trendText: '${_weekSlots.length} weekly',
+                        comparisonText: 'active slots',
+                        onTap: () => context.go('/faculty/teaching'),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: KpiMetricCard(
+                        icon: LucideIcons.clipboardCheck,
+                        value: '$draftMarks',
+                        label: 'Marks & OMR Queue',
+                        trendText:
+                            draftMarks > 0 ? '$draftMarks draft' : 'Up to date',
+                        trendPositive: draftMarks == 0,
+                        comparisonText: 'papers',
+                        onTap: () => context.go('/faculty/exams'),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardWidth,
+                      child: KpiMetricCard(
+                        icon: LucideIcons.inbox,
+                        value: '$pendingLeaves',
+                        label: 'Leaves & Sync',
+                        trendText:
+                            pendingSync > 0 ? '$pendingSync queued' : 'Synced',
+                        trendPositive: pendingSync == 0,
+                        comparisonText: 'offline queue',
+                        onTap: () => context.go('/faculty/leaves'),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (_, constraints) {
+                final w = constraints.maxWidth;
+                final cols = w >= 1080 ? 3 : (w >= 640 ? 2 : 1);
+                const gap = 16.0;
+                final cardW = (w - gap * (cols - 1)) / cols;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    SizedBox(
+                      width: cardW,
+                      child: CleanCard(
+                        padding: const EdgeInsets.all(18),
+                        title: 'Weekly Class Load',
+                        subtitle: 'Periods across Monday – Saturday',
+                        child: SizedBox(
+                          height: 196,
+                          child: CleanStepBarChart(
+                            height: 170,
+                            slices: daySlices,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardW,
+                      child: CleanCard(
+                        padding: const EdgeInsets.all(18),
+                        title: 'Today\'s Attendance Progress',
+                        subtitle: 'Sessions marked vs remaining today',
+                        child: SizedBox(
+                          height: 196,
+                          child: CleanSemiGaugeChart(
+                            primaryLabel: 'Marked',
+                            primaryCount: takenToday,
+                            secondaryLabel: 'Remaining',
+                            secondaryCount: remainingToday,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: cardW,
+                      child: CleanCard(
+                        padding: const EdgeInsets.all(18),
+                        title: 'Assessment & OMR Overview',
+                        subtitle: 'Workload & pending faculty items',
+                        child: SizedBox(
+                          height: 196,
+                          child: CleanDonutChart(
+                            centerValue: '${assignedSubjects + draftMarks + pendingLeaves}',
+                            centerLabel: 'Items',
+                            slices: [
+                              CleanChartSlice(
+                                label: 'Subjects',
+                                value: assignedSubjects.toDouble(),
+                                color: const Color(0xFF2563EB),
+                              ),
+                              CleanChartSlice(
+                                label: 'Draft Marks',
+                                value: draftMarks.toDouble(),
+                                color: const Color(0xFFD97706),
+                              ),
+                              CleanChartSlice(
+                                label: 'Leaves',
+                                value: pendingLeaves.toDouble(),
+                                color: const Color(0xFF10B981),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (_, constraints) {
+                final wide = constraints.maxWidth >= 960;
+                final todayCard = CleanCard(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                  title: 'Today\'s Scheduled Classes (${_todaySlots.length})',
+                  subtitle: 'Tap any session to open period attendance marking',
+                  trailing: CleanButton(
+                    label: 'All Attendance',
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
+                    onPressed: () => context.go('/faculty/attendance'),
+                  ),
+                  child: _loadingSlots
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: ShadSkeleton(height: 140),
+                        )
+                      : CatalystDataTable<Map<String, dynamic>>(
+                          items: _todaySlots,
+                          embedded: true,
+                          pageSize: 6,
+                          emptyTitle: 'No Classes Scheduled Today',
+                          emptyMessage:
+                              'Use Take Attendance to record an ad-hoc session.',
+                          columns: [
+                            CatalystColumn<Map<String, dynamic>>(
+                              label: 'Subject',
+                              cellBuilder: (_, row) {
+                                final sub =
+                                    row['subjects'] as Map<String, dynamic>?;
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      sub?['name']?.toString() ?? 'Class',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                    Text(
+                                      sub?['code']?.toString() ?? '—',
+                                      style:
+                                          catalystMonoStyle(context, fontSize: 12),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                            CatalystColumn<Map<String, dynamic>>(
+                              label: 'Section & Room',
+                              cellBuilder: (_, row) {
+                                final sec =
+                                    row['sections'] as Map<String, dynamic>?;
+                                return Text(
+                                  'Sec ${sec?['name'] ?? '-'}  •  Rm ${row['rooms']?['name'] ?? '-'}',
+                                );
+                              },
+                            ),
+                            CatalystColumn<Map<String, dynamic>>(
+                              label: 'Timing',
+                              cellBuilder: (_, row) {
+                                final period = row['timetable_slots']
+                                    as Map<String, dynamic>?;
+                                return Text(
+                                  '${period?['start_time'] ?? '09:00'} – ${period?['end_time'] ?? '10:00'}',
+                                  style: const TextStyle(
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            CatalystColumn<Map<String, dynamic>>(
+                              label: 'Action',
+                              cellBuilder: (_, row) {
+                                final secId =
+                                    row['section_id']?.toString() ?? '';
+                                final subId =
+                                    row['subject_id']?.toString() ?? '';
+                                return CleanButton(
+                                  label: 'Mark Attendance',
+                                  size: CleanButtonSize.compact,
+                                  onPressed: () => context.go(
+                                    '/faculty/attendance?sectionId=$secId&subjectId=$subId',
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                          mobileCardBuilder: (_, row) {
+                            final sub = row['subjects'] as Map<String, dynamic>?;
+                            final sec = row['sections'] as Map<String, dynamic>?;
+                            final secId = row['section_id']?.toString() ?? '';
+                            final subId = row['subject_id']?.toString() ?? '';
+                            return Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${sub?['code'] ?? ''} ${sub?['name'] ?? 'Class'}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleSmall,
+                                        ),
+                                        Text(
+                                          'Sec ${sec?['name'] ?? '-'} • Rm ${row['rooms']?['name'] ?? '-'}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  CleanButton(
+                                    label: 'Mark',
+                                    size: CleanButtonSize.compact,
+                                    onPressed: () => context.go(
+                                      '/faculty/attendance?sectionId=$secId&subjectId=$subId',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                );
 
-  CatalystPipelineItem _attendanceItem(Map<String, dynamic> slot, Color color) {
-    final sub = slot['subjects'] as Map<String, dynamic>?;
-    final sec = slot['sections'] as Map<String, dynamic>?;
-    final secId = slot['section_id']?.toString() ?? '';
-    final subId = slot['subject_id']?.toString() ?? '';
-    return CatalystPipelineItem(
-      badgeCode: (sub?['code']?.toString() ?? 'CL')
-          .padRight(2)
-          .substring(0, 2)
-          .toUpperCase(),
-      badgeColor: color,
-      title: '${sub?['name'] ?? 'Class'} (Sec ${sec?['name'] ?? '-'})',
-      trailingText: 'Take',
-      onTap: () => context.go(
-        '/faculty/attendance?sectionId=$secId&subjectId=$subId',
+                final deskCard = CleanCard(
+                  padding: const EdgeInsets.all(16),
+                  title: 'Teaching Workspace',
+                  subtitle: 'Direct shortcuts across modules',
+                  child: Column(
+                    children: [
+                      _QuickActionRow(
+                        icon: LucideIcons.sparkles,
+                        title: 'Instant OMR Grading',
+                        subtitle: 'Define answer key & scan sheets',
+                        onTap: () => context.go('/faculty/omr/instant'),
+                      ),
+                      const ShadDivider(),
+                      _QuickActionRow(
+                        icon: LucideIcons.scanBarcode,
+                        title: 'OMR Scanner & Review',
+                        subtitle: 'Exam-linked sheet processing',
+                        onTap: () => context.go('/faculty/omr'),
+                      ),
+                      const ShadDivider(),
+                      _QuickActionRow(
+                        icon: LucideIcons.zap,
+                        title: 'Quizzes & Question Bank',
+                        subtitle: 'Online tests & question authoring',
+                        onTap: () => context.go('/faculty/quizzes'),
+                      ),
+                      const ShadDivider(),
+                      _QuickActionRow(
+                        icon: LucideIcons.clipboardList,
+                        title: 'Assignments & Grading',
+                        subtitle: 'Review student work & marks',
+                        onTap: () => context.go('/faculty/assignments'),
+                      ),
+                      const ShadDivider(),
+                      _QuickActionRow(
+                        icon: LucideIcons.bookOpenCheck,
+                        title: 'Syllabus Unit Progress',
+                        subtitle: 'Log hours & completed topics',
+                        onTap: () => context.go('/faculty/syllabus'),
+                      ),
+                      const ShadDivider(),
+                      _QuickActionRow(
+                        icon: LucideIcons.calendarOff,
+                        title: 'Student Leaves & Approvals',
+                        subtitle: '$pendingLeaves awaiting review',
+                        onTap: () => context.go('/faculty/leaves'),
+                      ),
+                    ],
+                  ),
+                );
+
+                if (!wide) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      todayCard,
+                      const SizedBox(height: 16),
+                      deskCard,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: todayCard),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 2, child: deskCard),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            if (_loadingSlots)
+              const ShadSkeleton(height: 220)
+            else
+              CatalystWeeklySchedule(
+                title: 'My Weekly Teaching Schedule',
+                emptyTitle: 'No scheduled periods mapped yet',
+                emptyMessage:
+                    'Ask your College Admin to assign teaching slots, or take ad-hoc attendance directly.',
+                emptyActionLabel: 'Take Ad-hoc Attendance',
+                onEmptyAction: () => context.go('/faculty/attendance'),
+                blocks: [
+                  for (var idx = 0; idx < _weekSlots.length; idx++)
+                    _facultyBlock(
+                      _weekSlots[idx],
+                      schedulePalettes[idx % schedulePalettes.length],
+                    ),
+                ],
+              ),
+            const SizedBox(height: 10),
+            Text(
+              'Tap any class block above to open Attendance Marking directly for that section and subject.',
+              style: TextStyle(fontSize: 12, color: c.textMuted),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -712,6 +860,57 @@ class _FacultyDashboardScreenState
       badgeCount: sec?['name']?.toString(),
       onTap: () => context.go(
         '/faculty/attendance?sectionId=$secId&subjectId=$subId',
+      ),
+    );
+  }
+}
+
+class _QuickActionRow extends StatelessWidget {
+  const _QuickActionRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: c.surfaceMuted,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                border: Border.all(color: c.borderLight),
+              ),
+              child: Icon(icon, size: 16, color: c.textPrimary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleSmall),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 16, color: c.textMuted),
+          ],
+        ),
       ),
     );
   }

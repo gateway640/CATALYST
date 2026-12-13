@@ -30,8 +30,7 @@ class PeopleManagementScreen extends ConsumerStatefulWidget {
       _PeopleManagementScreenState();
 }
 
-class _PeopleManagementScreenState
-    extends ConsumerState<PeopleManagementScreen>
+class _PeopleManagementScreenState extends ConsumerState<PeopleManagementScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabCtrl;
 
@@ -102,6 +101,7 @@ class _StudentsTab extends ConsumerStatefulWidget {
 
 class _StudentsTabState extends ConsumerState<_StudentsTab> {
   final _searchCtrl = TextEditingController();
+  String _query = '';
 
   @override
   void dispose() {
@@ -112,6 +112,7 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
   Future<void> _openCreateStudent(String collegeId) async {
     final sections = ref.read(sectionsProvider).value ?? [];
     final years = ref.read(academicYearsProvider).value ?? [];
+    final formKey = GlobalKey<FormState>();
     final nameCtrl = TextEditingController();
     final pinCtrl = TextEditingController();
     final parentCtrl = TextEditingController();
@@ -120,112 +121,163 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
     var secId = sections.isNotEmpty ? sections.first.id : null;
     final ayId = years.isNotEmpty ? years.first.id : null;
     var saving = false;
+    var confirmed = false;
 
-    await showCatalystDialog<void>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Enroll Student',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CatalystTextField(controller: nameCtrl, label: 'Full Name'),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystTextField(
-                  controller: pinCtrl, label: 'PIN Number (unique per college)'),
-              const SizedBox(height: CatalystSpacing.s12),
-              if (sections.isNotEmpty) ...[
-                DropdownButtonFormField<String>(
-                  initialValue: secId,
-                  decoration: const InputDecoration(labelText: 'Initial Section'),
-                  items: sections
-                      .map((s) => DropdownMenuItem(
-                          value: s.id, child: Text('Section ${s.name}')))
-                      .toList(),
-                  onChanged: (v) => setD(() => secId = v),
-                ),
-                const SizedBox(height: CatalystSpacing.s12),
-              ],
-              Row(
-                children: [
-                  Expanded(
-                    child: CatalystTextField(
-                        controller: parentCtrl, label: 'Guardian Name'),
-                  ),
-                  const SizedBox(width: CatalystSpacing.s12),
-                  Expanded(
-                    child: CatalystTextField(
-                        controller: parentPhoneCtrl, label: 'Guardian Phone'),
-                  ),
+      subtitle: 'Create student PIN login credentials and initial class placement',
+      width: 460,
+      builder: (ctx, setPanel) => Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CatalystTextField(
+              controller: nameCtrl,
+              label: 'Full Name',
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Full name required' : null,
+            ),
+            const SizedBox(height: 12),
+            CatalystTextField(
+              controller: pinCtrl,
+              label: 'PIN Number (unique per college)',
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'PIN number required' : null,
+            ),
+            if (sections.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              CleanDropdown<String>(
+                label: 'Initial Section',
+                height: 40,
+                expandTrigger: true,
+                value: secId ?? sections.first.id,
+                options: [
+                  for (final s in sections)
+                    CleanDropdownOption(value: s.id, label: 'Section ${s.name}'),
                 ],
+                onChanged: (v) => setPanel(() => secId = v),
               ),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystTextField(
-                  controller: pwdCtrl, label: 'Temporary Password'),
-              const SizedBox(height: CatalystSpacing.s16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  CatalystButton(
-                    label: 'Cancel',
-                    variant: CatalystButtonVariant.ghost,
-                    onPressed: () => Navigator.pop(ctx),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: CatalystTextField(
+                    controller: parentCtrl,
+                    label: 'Guardian Name',
                   ),
-                  const SizedBox(width: CatalystSpacing.s8),
-                  CatalystButton(
-                    label: 'Create Student',
-                    isLoading: saving,
-                    onPressed: () async {
-                      if (nameCtrl.text.trim().isEmpty ||
-                          pinCtrl.text.trim().isEmpty) {
-                        return;
-                      }
-                      setD(() => saving = true);
-                      try {
-                        await ref
-                            .read(academicRepositoryProvider)
-                            .provisionSingleUser(
-                              role: 'student',
-                              collegeId: collegeId,
-                              fullName: nameCtrl.text,
-                              pin: pinCtrl.text,
-                              temporaryPassword: pwdCtrl.text.trim(),
-                              parentName: parentCtrl.text.trim().isEmpty
-                                  ? null
-                                  : parentCtrl.text.trim(),
-                              parentPhone: parentPhoneCtrl.text.trim().isEmpty
-                                  ? null
-                                  : parentPhoneCtrl.text.trim(),
-                              sectionId: secId,
-                              academicYearId: ayId,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: CatalystTextField(
+                    controller: parentPhoneCtrl,
+                    label: 'Guardian Phone',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            CatalystTextField(
+              controller: pwdCtrl,
+              label: 'Temporary Password (8+ chars)',
+              validator: (v) =>
+                  (v == null || v.trim().length < 8) ? 'Min 8 characters' : null,
+            ),
+          ],
+        ),
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm enrolling this student and copying their temporary password.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: panelCtx.clean.textPrimary,
+              ),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Enroll',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (!(formKey.currentState?.validate() ?? false)) {
+                          return;
+                        }
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .provisionSingleUser(
+                                role: 'student',
+                                collegeId: collegeId,
+                                fullName: nameCtrl.text,
+                                pin: pinCtrl.text,
+                                temporaryPassword: pwdCtrl.text.trim(),
+                                parentName: parentCtrl.text.trim().isEmpty
+                                    ? null
+                                    : parentCtrl.text.trim(),
+                                parentPhone: parentPhoneCtrl.text.trim().isEmpty
+                                    ? null
+                                    : parentPhoneCtrl.text.trim(),
+                                sectionId: secId,
+                                academicYearId: ayId,
+                              );
+                          await Clipboard.setData(
+                              ClipboardData(text: pwdCtrl.text.trim()));
+                          ref.invalidate(studentsListProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              'Student enrolled & temporary password copied.',
+                              tone: CatalystToastTone.success,
                             );
-                        await Clipboard.setData(
-                            ClipboardData(text: pwdCtrl.text.trim()));
-                        ref.invalidate(studentsListProvider);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (mounted) {
-                          CatalystToast.show(
-                            context,
-                            'Student created & temporary password copied.',
-                            tone: CatalystToastTone.success,
-                          );
-                        }
-                      } catch (e) {
-                        setD(() => saving = false);
-                        if (mounted) {
-                          CatalystToast.show(context, 'Error: $e',
-                              tone: CatalystToastTone.danger);
+                          }
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (mounted) {
+                            CatalystToast.show(context, 'Error: $e',
+                                tone: CatalystToastTone.danger);
+                          }
                         }
                       }
-                    },
-                  ),
-                ],
+                    : null,
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
+
+    nameCtrl.dispose();
+    pinCtrl.dispose();
+    parentCtrl.dispose();
+    parentPhoneCtrl.dispose();
+    pwdCtrl.dispose();
   }
 
   Future<void> _openStudentDetail(StudentRecord s) async {
@@ -246,478 +298,186 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
     var targetSec = sections.isNotEmpty ? sections.first.id : null;
     final reasonCtrl =
         TextEditingController(text: 'Administrative section transfer');
+    var savingProfile = false;
+    var transferring = false;
+    var resettingPwd = false;
+    var saveConfirmed = false;
+    var pendingResetConfirm = false;
+    String? lastResetPwd;
 
-    await showCatalystDialog<void>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
-      maxWidth: 660,
       title: '${s.profiles?['full_name'] ?? 'Student'} — ${s.pinNumber}',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Profile & Guardian Details',
-                  style: Theme.of(ctx).textTheme.titleSmall),
-              const SizedBox(height: CatalystSpacing.s8),
-              CatalystTextField(controller: editNameCtrl, label: 'Full Name'),
-              const SizedBox(height: CatalystSpacing.s8),
-              Row(
+      subtitle: 'Profile, enrollments, section transfers & verified documents',
+      width: 500,
+      builder: (ctx, setPanel) {
+        final c = ctx.clean;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'PROFILE & GUARDIAN',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.7,
+                color: c.textMuted,
+              ),
+            ),
+            const SizedBox(height: 10),
+            CatalystTextField(controller: editNameCtrl, label: 'Full Name'),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: CatalystTextField(
+                    controller: editParentCtrl,
+                    label: 'Guardian Name',
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: CatalystTextField(
+                    controller: editParentPhoneCtrl,
+                    label: 'Guardian Phone',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: c.canvasBackground,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                border: Border.all(color: c.borderLight),
+              ),
+              child: Row(
                 children: [
                   Expanded(
-                    child: CatalystTextField(
-                        controller: editParentCtrl, label: 'Guardian Name'),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Student Active Account',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          activeState
+                              ? 'Allowed to sign in and mark attendance'
+                              : 'Account suspended from login',
+                          style: TextStyle(fontSize: 11.5, color: c.textMuted),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: CatalystSpacing.s8),
-                  Expanded(
-                    child: CatalystTextField(
-                        controller: editParentPhoneCtrl,
-                        label: 'Guardian Phone'),
+                  CleanSwitch(
+                    value: activeState,
+                    onChanged: (v) => setPanel(() => activeState = v),
                   ),
                 ],
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Student Active Account'),
-                value: activeState,
-                onChanged: (v) => setD(() => activeState = v),
+            ),
+            const SizedBox(height: 18),
+            const ShadDivider(),
+            const SizedBox(height: 14),
+            Text(
+              'ENROLLMENT HISTORY & TRANSFER',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.7,
+                color: c.textMuted,
               ),
-              CatalystButton(
-                label: 'Save Profile Changes',
-                size: CatalystButtonSize.compact,
-                onPressed: () async {
-                  await repo.updateStudentProfile(
-                    studentId: s.id,
-                    profileId: s.profileId,
-                    fullName: editNameCtrl.text,
-                    parentName: editParentCtrl.text,
-                    parentPhone: editParentPhoneCtrl.text,
-                    isActive: activeState,
-                  );
-                  ref.invalidate(studentsListProvider);
-                  if (ctx.mounted) {
-                    CatalystToast.show(ctx, 'Student updated.',
-                        tone: CatalystToastTone.success);
-                  }
-                },
-              ),
-              const Divider(height: CatalystSpacing.s24),
-              Text('Enrollment History & Transfer',
-                  style: Theme.of(ctx).textTheme.titleSmall),
-              const SizedBox(height: CatalystSpacing.s4),
-              if (enrollments.isEmpty)
-                const Text('No active class enrollment recorded yet.')
-              else
-                ...enrollments.map((e) => Padding(
-                      padding: const EdgeInsets.only(bottom: CatalystSpacing.s4),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '${e['sections']?['classes']?['name'] ?? 'Class'} — Sec ${e['sections']?['name'] ?? ''} (${e['academic_years']?['name'] ?? ''})',
-                          ),
-                          CatalystBadge(
-                            label: e['status'].toString(),
-                            tone: e['status'] == 'active'
-                                ? CatalystBadgeTone.success
-                                : CatalystBadgeTone.neutral,
-                          ),
-                        ],
-                      ),
-                    )),
-              if (sections.isNotEmpty) ...[
-                const SizedBox(height: CatalystSpacing.s8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: targetSec,
-                        decoration:
-                            const InputDecoration(labelText: 'Transfer Section'),
-                        items: sections
-                            .map((sec) => DropdownMenuItem(
-                                value: sec.id,
-                                child: Text('Section ${sec.name}')))
-                            .toList(),
-                        onChanged: (v) => setD(() => targetSec = v),
-                      ),
+            ),
+            const SizedBox(height: 8),
+            if (enrollments.isEmpty)
+              Text(
+                'No active class enrollment recorded yet.',
+                style: TextStyle(fontSize: 12.5, color: c.textMuted),
+              )
+            else
+              for (final e in enrollments)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: c.canvasBackground,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                      border: Border.all(color: c.borderLight),
                     ),
-                    const SizedBox(width: CatalystSpacing.s8),
-                    CatalystButton(
-                      label: 'Transfer',
-                      size: CatalystButtonSize.compact,
-                      onPressed: () async {
-                        if (targetSec == null) return;
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${e['sections']?['classes']?['name'] ?? 'Class'} — Sec ${e['sections']?['name'] ?? ''} (${e['academic_years']?['name'] ?? ''})',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                        ),
+                        CleanStatusBadge(
+                          label: e['status'].toString(),
+                          tone: e['status'] == 'active'
+                              ? CleanStatusTone.success
+                              : CleanStatusTone.neutral,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            if (sections.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: CleanDropdown<String>(
+                      label: 'Transfer Section',
+                      height: 40,
+                      expandTrigger: true,
+                      value: targetSec ?? sections.first.id,
+                      options: [
+                        for (final sec in sections)
+                          CleanDropdownOption(
+                            value: sec.id,
+                            label: 'Section ${sec.name}',
+                          ),
+                      ],
+                      onChanged: (v) => setPanel(() => targetSec = v),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  CleanButton(
+                    label: 'Transfer',
+                    size: CleanButtonSize.compact,
+                    variant: CleanButtonVariant.outline,
+                    isLoading: transferring,
+                    onPressed: () async {
+                      if (targetSec == null) return;
+                      setPanel(() => transferring = true);
+                      try {
                         await repo.transferStudent(
                           studentId: s.id,
                           targetSectionId: targetSec!,
                           reason: reasonCtrl.text,
                         );
-                        if (ctx.mounted) {
-                          CatalystToast.show(ctx, 'Student transferred.',
+                        setPanel(() => transferring = false);
+                        if (mounted) {
+                          CatalystToast.show(context, 'Student transferred.',
                               tone: CatalystToastTone.success);
                         }
-                      },
-                    ),
-                  ],
-                ),
-              ],
-              const Divider(height: CatalystSpacing.s24),
-              Wrap(
-                spacing: CatalystSpacing.s8,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text('Student Documents (${docs.length})',
-                      style: Theme.of(ctx).textTheme.titleSmall),
-                  CatalystButton(
-                    label: 'Upload Document',
-                    size: CatalystButtonSize.compact,
-                    variant: CatalystButtonVariant.secondary,
-                    icon: LucideIcons.upload,
-                    onPressed: () async {
-                      final f = await FilePicker.pickFile();
-                      if (f == null) return;
-                      final bytes = await f.readAsBytes();
-                      await repo.uploadStudentDocument(
-                        collegeId: s.collegeId,
-                        studentId: s.id,
-                        title: f.name,
-                        documentType: 'academic_record',
-                        bytes: bytes,
-                        fileName: f.name,
-                      );
-                      docs = await repo.fetchStudentDocuments(s.id);
-                      setD(() {});
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: CatalystSpacing.s8),
-              ...docs.map((d) => ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(d['title']?.toString() ?? 'Document'),
-                    subtitle: Text(d['verified'] == true
-                        ? 'Verified'
-                        : 'Pending verification'),
-                    trailing: Wrap(
-                      spacing: CatalystSpacing.s4,
-                      children: [
-                        CatalystButton(
-                          label: d['verified'] == true ? 'Verified' : 'Verify',
-                          size: CatalystButtonSize.compact,
-                          variant: CatalystButtonVariant.ghost,
-                          onPressed: () async {
-                            await repo.verifyStudentDocument(
-                                d['id'].toString(), !(d['verified'] == true));
-                            docs = await repo.fetchStudentDocuments(s.id);
-                            setD(() {});
-                          },
-                        ),
-                        IconButton(
-                          icon: const Icon(LucideIcons.externalLink, size: 16),
-                          onPressed: () async {
-                            final url = await repo.getStudentDocumentSignedUrl(
-                                d['storage_path'].toString());
-                            await launchUrl(Uri.parse(url));
-                          },
-                        ),
-                      ],
-                    ),
-                  )),
-              const Divider(height: CatalystSpacing.s20),
-              Wrap(
-                spacing: CatalystSpacing.s8,
-                runSpacing: CatalystSpacing.s8,
-                children: [
-                  CatalystButton(
-                    label: 'Download ID Card PDF',
-                    variant: CatalystButtonVariant.secondary,
-                    size: CatalystButtonSize.compact,
-                    icon: LucideIcons.idCard,
-                    onPressed: () async {
-                      final bytes =
-                          await CatalystPdfService.buildStudentIdCardPdf(
-                        collegeName: collegeName,
-                        studentName:
-                            s.profiles?['full_name']?.toString() ?? 'Student',
-                        pinNumber: s.pinNumber,
-                        guardianPhone: s.parentPhone,
-                      );
-                      await CatalystPdfService.shareOrPrintPdf(
-                        bytes: bytes,
-                        filename: 'ID_${s.pinNumber}.pdf',
-                      );
-                    },
-                  ),
-                  CatalystButton(
-                    label: 'Reset Password',
-                    variant: CatalystButtonVariant.ghost,
-                    size: CatalystButtonSize.compact,
-                    onPressed: () async {
-                      final temp = _randomTempPassword();
-                      await repo.resetUserPassword(
-                        targetProfileId: s.profileId,
-                        temporaryPassword: temp,
-                      );
-                      await Clipboard.setData(ClipboardData(text: temp));
-                      if (ctx.mounted) {
-                        CatalystToast.show(
-                          ctx,
-                          'Temporary password copied: $temp',
-                          tone: CatalystToastTone.success,
-                        );
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        CatalystButton(
-          label: 'Close',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context),
-        ),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider);
-    final studentsAsync = ref.watch(studentsListProvider);
-    if (collegeId == null) return const SizedBox.shrink();
-
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          runSpacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 320,
-              child: CatalystTextField(
-                controller: _searchCtrl,
-                label: 'Filter students',
-                hint: 'Name or PIN...',
-                prefixIcon: LucideIcons.search,
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
-            Wrap(
-              spacing: CatalystSpacing.s8,
-              children: [
-                if (studentsAsync.hasValue && studentsAsync.value!.isNotEmpty)
-                  CatalystButton(
-                    label: 'Copy CSV',
-                    variant: CatalystButtonVariant.secondary,
-                    icon: LucideIcons.download,
-                    onPressed: () async {
-                      final buf = StringBuffer(
-                          'pin_number,full_name,parent_name,parent_phone,is_active\n');
-                      for (final s in studentsAsync.value!) {
-                        buf.writeln(
-                            '"${s.pinNumber}","${s.profiles?['full_name'] ?? ''}","${s.parentName ?? ''}","${s.parentPhone ?? ''}","${s.isActive}"');
-                      }
-                      await Clipboard.setData(
-                          ClipboardData(text: buf.toString()));
-                      if (context.mounted) {
-                        CatalystToast.show(
-                            context, 'Student directory copied as CSV.',
-                            tone: CatalystToastTone.success);
-                      }
-                    },
-                  ),
-                CatalystButton(
-                  label: 'Add Student',
-                  icon: LucideIcons.userPlus,
-                  onPressed: () => _openCreateStudent(collegeId),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        studentsAsync.when(
-          loading: () =>
-              const CatalystLoadingState(message: 'Loading student directory...'),
-          error: (e, _) => CatalystErrorState(
-            message: e.toString(),
-            onRetry: () => ref.invalidate(studentsListProvider),
-          ),
-          data: (list) {
-            final q = _searchCtrl.text.trim().toLowerCase();
-            final filtered = q.isEmpty
-                ? list
-                : list
-                    .where((s) =>
-                        s.pinNumber.toLowerCase().contains(q) ||
-                        (s.profiles?['full_name']?.toString() ?? '')
-                            .toLowerCase()
-                            .contains(q))
-                    .toList();
-
-            if (filtered.isEmpty) {
-              return const CatalystEmptyState(
-                icon: LucideIcons.graduationCap,
-                title: 'No matching students',
-                message: 'Enroll students individually or via Bulk CSV Import.',
-              );
-            }
-
-            return Column(
-              children: filtered
-                  .map((s) => Padding(
-                        padding:
-                            const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                        child: CatalystCard(
-                          onTap: () => _openStudentDetail(s),
-                          child: Wrap(
-                            spacing: CatalystSpacing.s12,
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    s.profiles?['full_name']?.toString() ??
-                                        'Student',
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
-                                  ),
-                                  Text(
-                                    'PIN: ${s.pinNumber}  |  Guardian: ${s.parentName ?? '-'}',
-                                    style: Theme.of(context).textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                              Wrap(
-                                spacing: CatalystSpacing.s8,
-                                children: [
-                                  CatalystBadge(
-                                    label: s.isActive ? 'active' : 'inactive',
-                                    tone: s.isActive
-                                        ? CatalystBadgeTone.success
-                                        : CatalystBadgeTone.neutral,
-                                  ),
-                                  const Icon(LucideIcons.chevronRight, size: 16),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ))
-                  .toList(),
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _FacultyPermissionsTab extends ConsumerWidget {
-  const _FacultyPermissionsTab();
-
-  Future<void> _openCreateFaculty(
-      BuildContext context, WidgetRef ref, String collegeId) async {
-    final depts = ref.read(departmentsProvider).value ?? [];
-    if (depts.isEmpty) {
-      CatalystToast.show(context, 'Create a department first.',
-          tone: CatalystToastTone.warning);
-      return;
-    }
-    final nameCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
-    final empCtrl = TextEditingController();
-    final desigCtrl = TextEditingController(text: 'Assistant Professor');
-    final pwdCtrl = TextEditingController(text: _randomTempPassword());
-    var deptId = depts.first.id;
-    var saving = false;
-
-    await showCatalystDialog<void>(
-      context: context,
-      title: 'Add Faculty Member',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CatalystTextField(controller: nameCtrl, label: 'Full Name'),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystTextField(controller: emailCtrl, label: 'Work Email'),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystTextField(controller: empCtrl, label: 'Employee ID'),
-              const SizedBox(height: CatalystSpacing.s12),
-              DropdownButtonFormField<String>(
-                initialValue: deptId,
-                decoration: const InputDecoration(labelText: 'Department'),
-                items: depts
-                    .map((d) => DropdownMenuItem(value: d.id, child: Text(d.name)))
-                    .toList(),
-                onChanged: (v) => setD(() => deptId = v ?? deptId),
-              ),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystTextField(controller: desigCtrl, label: 'Designation'),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystTextField(
-                  controller: pwdCtrl, label: 'Temporary Password'),
-              const SizedBox(height: CatalystSpacing.s16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  CatalystButton(
-                      label: 'Cancel',
-                      variant: CatalystButtonVariant.ghost,
-                      onPressed: () => Navigator.pop(ctx)),
-                  const SizedBox(width: CatalystSpacing.s8),
-                  CatalystButton(
-                    label: 'Create Faculty',
-                    isLoading: saving,
-                    onPressed: () async {
-                      if (nameCtrl.text.trim().isEmpty ||
-                          emailCtrl.text.trim().isEmpty ||
-                          empCtrl.text.trim().isEmpty) {
-                        return;
-                      }
-                      setD(() => saving = true);
-                      try {
-                        await ref
-                            .read(academicRepositoryProvider)
-                            .provisionSingleUser(
-                              role: 'faculty',
-                              collegeId: collegeId,
-                              fullName: nameCtrl.text,
-                              email: emailCtrl.text,
-                              employeeId: empCtrl.text,
-                              departmentId: deptId,
-                              designation: desigCtrl.text,
-                              temporaryPassword: pwdCtrl.text.trim(),
-                            );
-                        await Clipboard.setData(
-                            ClipboardData(text: pwdCtrl.text.trim()));
-                        ref.invalidate(facultyListProvider);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (context.mounted) {
-                          CatalystToast.show(
-                            context,
-                            'Faculty added & temporary password copied.',
-                            tone: CatalystToastTone.success,
-                          );
-                        }
                       } catch (e) {
-                        setD(() => saving = false);
-                        if (context.mounted) {
-                          CatalystToast.show(context, 'Failed: $e',
+                        setPanel(() => transferring = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
                               tone: CatalystToastTone.danger);
                         }
                       }
@@ -726,218 +486,1362 @@ class _FacultyPermissionsTab extends ConsumerWidget {
                 ],
               ),
             ],
+            const SizedBox(height: 18),
+            const ShadDivider(),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'DOCUMENTS (${docs.length})',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.7,
+                      color: c.textMuted,
+                    ),
+                  ),
+                ),
+                CleanButton(
+                  label: 'Upload Document',
+                  size: CleanButtonSize.compact,
+                  variant: CleanButtonVariant.outline,
+                  icon: LucideIcons.upload,
+                  onPressed: () async {
+                    final f = await FilePicker.pickFile();
+                    if (f == null) return;
+                    final bytes = await f.readAsBytes();
+                    await repo.uploadStudentDocument(
+                      collegeId: s.collegeId,
+                      studentId: s.id,
+                      title: f.name,
+                      documentType: 'academic_record',
+                      bytes: bytes,
+                      fileName: f.name,
+                    );
+                    docs = await repo.fetchStudentDocuments(s.id);
+                    setPanel(() {});
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (docs.isEmpty)
+              Text(
+                'No uploaded student documents yet.',
+                style: TextStyle(fontSize: 12.5, color: c.textMuted),
+              )
+            else
+              for (final d in docs)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: c.canvasBackground,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                    border: Border.all(color: c.borderLight),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              d['title']?.toString() ?? 'Document',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              d['verified'] == true
+                                  ? 'Verified'
+                                  : 'Pending verification',
+                              style:
+                                  TextStyle(fontSize: 11.5, color: c.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      CleanButton(
+                        label: d['verified'] == true ? 'Verified' : 'Verify',
+                        size: CleanButtonSize.compact,
+                        variant: CleanButtonVariant.outline,
+                        onPressed: () async {
+                          await repo.verifyStudentDocument(
+                              d['id'].toString(), !(d['verified'] == true));
+                          docs = await repo.fetchStudentDocuments(s.id);
+                          setPanel(() {});
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      _SmallSquareIconBtn(
+                        icon: LucideIcons.externalLink,
+                        tooltip: 'Open document',
+                        onTap: () async {
+                          final url = await repo.getStudentDocumentSignedUrl(
+                              d['storage_path'].toString());
+                          await launchUrl(Uri.parse(url));
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                CleanButton(
+                  label: 'Download ID Card PDF',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.idCard,
+                  onPressed: () async {
+                    final bytes = await CatalystPdfService.buildStudentIdCardPdf(
+                      collegeName: collegeName,
+                      studentName:
+                          s.profiles?['full_name']?.toString() ?? 'Student',
+                      pinNumber: s.pinNumber,
+                      guardianPhone: s.parentPhone,
+                    );
+                    await CatalystPdfService.shareOrPrintPdf(
+                      bytes: bytes,
+                      filename: 'ID_${s.pinNumber}.pdf',
+                    );
+                  },
+                ),
+                CleanButton(
+                  label: 'Reset Password',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.keyRound,
+                  onPressed: () =>
+                      setPanel(() => pendingResetConfirm = !pendingResetConfirm),
+                ),
+              ],
+            ),
+            if (pendingResetConfirm) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.warningBg,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: c.warningBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Confirm generating a new temporary password for ${s.pinNumber}?',
+                      style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        CleanButton(
+                          label: 'Cancel',
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () =>
+                              setPanel(() => pendingResetConfirm = false),
+                        ),
+                        const SizedBox(width: 8),
+                        CleanButton(
+                          label: 'Confirm Reset',
+                          size: CleanButtonSize.compact,
+                          isLoading: resettingPwd,
+                          onPressed: () async {
+                            setPanel(() => resettingPwd = true);
+                            final temp = _randomTempPassword();
+                            try {
+                              await repo.resetUserPassword(
+                                targetProfileId: s.profileId,
+                                temporaryPassword: temp,
+                              );
+                              await Clipboard.setData(ClipboardData(text: temp));
+                              setPanel(() {
+                                resettingPwd = false;
+                                pendingResetConfirm = false;
+                                lastResetPwd = temp;
+                              });
+                              if (mounted) {
+                                CatalystToast.show(
+                                  context,
+                                  'Temporary password copied.',
+                                  tone: CatalystToastTone.success,
+                                );
+                              }
+                            } catch (e) {
+                              setPanel(() => resettingPwd = false);
+                              if (mounted) {
+                                CatalystToast.show(context, e.toString(),
+                                    tone: CatalystToastTone.danger);
+                              }
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (lastResetPwd != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: c.successBg,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: c.successBorder),
+                ),
+                child: SelectableText(
+                  'Temporary password (copied): $lastResetPwd',
+                  style: TextStyle(fontSize: 12, color: c.success),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: saveConfirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm saving profile & active status updates for ${s.pinNumber}.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: panelCtx.clean.textPrimary,
+              ),
+            ),
+            onChanged: (v) => setPanel(() => saveConfirmed = v ?? false),
           ),
-        ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Close',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed: savingProfile
+                    ? null
+                    : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Save',
+                size: CleanButtonSize.compact,
+                isLoading: savingProfile,
+                onPressed: saveConfirmed
+                    ? () async {
+                        setPanel(() => savingProfile = true);
+                        try {
+                          await repo.updateStudentProfile(
+                            studentId: s.id,
+                            profileId: s.profileId,
+                            fullName: editNameCtrl.text,
+                            parentName: editParentCtrl.text,
+                            parentPhone: editParentPhoneCtrl.text,
+                            isActive: activeState,
+                          );
+                          ref.invalidate(studentsListProvider);
+                          if (panelCtx.mounted) {
+                            Navigator.of(panelCtx).pop();
+                          }
+                          if (mounted) {
+                            CatalystToast.show(context, 'Student updated.',
+                                tone: CatalystToastTone.success);
+                          }
+                        } catch (e) {
+                          setPanel(() => savingProfile = false);
+                          if (mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    editNameCtrl.dispose();
+    editParentCtrl.dispose();
+    editParentPhoneCtrl.dispose();
+    reasonCtrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    final collegeId = ref.watch(collegeIdProvider);
+    final studentsAsync = ref.watch(studentsListProvider);
+    if (collegeId == null) return const SizedBox.shrink();
+
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(studentsListProvider),
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LayoutBuilder(
+                  builder: (_, constraints) {
+                    final compact = constraints.maxWidth < 680;
+                    final search = CleanSearchInput(
+                      height: 36,
+                      controller: _searchCtrl,
+                      hint: 'Search students by name or PIN...',
+                      onChanged: (v) =>
+                          setState(() => _query = v.trim().toLowerCase()),
+                    );
+                    final actions = Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (studentsAsync.hasValue &&
+                            studentsAsync.value!.isNotEmpty)
+                          CleanButton(
+                            label: 'Copy CSV',
+                            variant: CleanButtonVariant.outline,
+                            size: CleanButtonSize.compact,
+                            icon: LucideIcons.download,
+                            onPressed: () async {
+                              final buf = StringBuffer(
+                                  'pin_number,full_name,parent_name,parent_phone,is_active\n');
+                              for (final s in studentsAsync.value!) {
+                                buf.writeln(
+                                    '"${s.pinNumber}","${s.profiles?['full_name'] ?? ''}","${s.parentName ?? ''}","${s.parentPhone ?? ''}","${s.isActive}"');
+                              }
+                              await Clipboard.setData(
+                                  ClipboardData(text: buf.toString()));
+                              if (context.mounted) {
+                                CatalystToast.show(
+                                    context, 'Student directory copied as CSV.',
+                                    tone: CatalystToastTone.success);
+                              }
+                            },
+                          ),
+                        CleanButton(
+                          label: 'Add Student',
+                          icon: LucideIcons.userPlus,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _openCreateStudent(collegeId),
+                        ),
+                      ],
+                    );
+
+                    if (compact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          search,
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: actions,
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        SizedBox(width: 280, child: search),
+                        const Spacer(),
+                        actions,
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                studentsAsync.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: ShadSkeleton(height: 220),
+                  ),
+                  error: (e, _) => CatalystErrorState(
+                    message: e.toString(),
+                    onRetry: () => ref.invalidate(studentsListProvider),
+                  ),
+                  data: (list) {
+                    final filtered = _query.isEmpty
+                        ? list
+                        : list
+                            .where((s) =>
+                                s.pinNumber.toLowerCase().contains(_query) ||
+                                (s.profiles?['full_name']?.toString() ?? '')
+                                    .toLowerCase()
+                                    .contains(_query))
+                            .toList();
+
+                    return CatalystDataTable<StudentRecord>(
+                      items: filtered,
+                      embedded: true,
+                      pageSize: 10,
+                      emptyTitle: 'No matching students',
+                      emptyMessage:
+                          'Enroll students individually or via Bulk CSV Import.',
+                      columns: [
+                        CatalystColumn(
+                          label: 'Student',
+                          sortValue: (s) =>
+                              s.profiles?['full_name']?.toString() ??
+                              s.pinNumber,
+                          cellBuilder: (_, s) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CatalystAvatar(
+                                name: s.profiles?['full_name']?.toString() ??
+                                    'Student',
+                                size: 30,
+                              ),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  s.profiles?['full_name']?.toString() ??
+                                      'Student',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: c.surfaceMuted,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  s.pinNumber,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textSecondary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        CatalystColumn(
+                          label: 'Guardian',
+                          sortValue: (s) => s.parentName ?? '',
+                          cellBuilder: (_, s) => Text(
+                            [
+                              if ((s.parentName ?? '').isNotEmpty)
+                                s.parentName!,
+                              if ((s.parentPhone ?? '').isNotEmpty)
+                                s.parentPhone!,
+                            ].join(' • ').isEmpty
+                                ? '—'
+                                : [
+                                    if ((s.parentName ?? '').isNotEmpty)
+                                      s.parentName!,
+                                    if ((s.parentPhone ?? '').isNotEmpty)
+                                      s.parentPhone!,
+                                  ].join(' • '),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                        CatalystColumn(
+                          label: 'Status',
+                          sortValue: (s) => s.isActive ? 'active' : 'inactive',
+                          cellBuilder: (_, s) => CleanStatusBadge(
+                            label: s.isActive ? 'Active' : 'Inactive',
+                            tone: s.isActive
+                                ? CleanStatusTone.success
+                                : CleanStatusTone.neutral,
+                          ),
+                        ),
+                        CatalystColumn(
+                          label: 'Actions',
+                          numeric: true,
+                          cellBuilder: (_, s) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _SmallSquareIconBtn(
+                                icon: LucideIcons.pencil,
+                                tooltip: 'Manage student profile & transfer',
+                                onTap: () => _openStudentDetail(s),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      mobileCardBuilder: (_, s) => InkWell(
+                        onTap: () => _openStudentDetail(s),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.profiles?['full_name']?.toString() ??
+                                        'Student',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'PIN: ${s.pinNumber} • Guardian: ${s.parentName ?? '-'}',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            CleanStatusBadge(
+                              label: s.isActive ? 'Active' : 'Inactive',
+                              tone: s.isActive
+                                  ? CleanStatusTone.success
+                                  : CleanStatusTone.neutral,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
+}
 
-  Future<void> _editPermissions(BuildContext context, WidgetRef ref,
-      FacultyMember f, String collegeId) async {
+class _FacultyPermissionsTab extends ConsumerStatefulWidget {
+  const _FacultyPermissionsTab();
+
+  @override
+  ConsumerState<_FacultyPermissionsTab> createState() =>
+      _FacultyPermissionsTabState();
+}
+
+class _FacultyPermissionsTabState
+    extends ConsumerState<_FacultyPermissionsTab> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openCreateFaculty(String collegeId) async {
+    final depts = ref.read(departmentsProvider).value ?? [];
+    if (depts.isEmpty) {
+      CatalystToast.show(context, 'Create a department first.',
+          tone: CatalystToastTone.warning);
+      return;
+    }
+    final formKey = GlobalKey<FormState>();
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final empCtrl = TextEditingController();
+    final desigCtrl = TextEditingController(text: 'Assistant Professor');
+    final pwdCtrl = TextEditingController(text: _randomTempPassword());
+    var deptId = depts.first.id;
+    var saving = false;
+    var confirmed = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Add Faculty Member',
+      subtitle: 'Provision faculty login and department assignment',
+      width: 460,
+      builder: (ctx, setPanel) => Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CatalystTextField(
+              controller: nameCtrl,
+              label: 'Full Name',
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+            ),
+            const SizedBox(height: 12),
+            CatalystTextField(
+              controller: emailCtrl,
+              label: 'Work Email',
+              keyboardType: TextInputType.emailAddress,
+              validator: (v) =>
+                  (v == null || !v.contains('@')) ? 'Valid email required' : null,
+            ),
+            const SizedBox(height: 12),
+            CatalystTextField(
+              controller: empCtrl,
+              label: 'Employee ID',
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Required' : null,
+            ),
+            const SizedBox(height: 12),
+            CleanDropdown<String>(
+              label: 'Department',
+              height: 40,
+              expandTrigger: true,
+              value: deptId,
+              options: [
+                for (final d in depts)
+                  CleanDropdownOption(value: d.id, label: d.name),
+              ],
+              onChanged: (v) => setPanel(() => deptId = v),
+            ),
+            const SizedBox(height: 12),
+            CatalystTextField(controller: desigCtrl, label: 'Designation'),
+            const SizedBox(height: 12),
+            CatalystTextField(
+              controller: pwdCtrl,
+              label: 'Temporary Password (8+ chars)',
+              validator: (v) =>
+                  (v == null || v.trim().length < 8) ? 'Min 8 characters' : null,
+            ),
+          ],
+        ),
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm creating faculty credentials and copying temporary password.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: panelCtx.clean.textPrimary,
+              ),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Create',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (!(formKey.currentState?.validate() ?? false)) {
+                          return;
+                        }
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .provisionSingleUser(
+                                role: 'faculty',
+                                collegeId: collegeId,
+                                fullName: nameCtrl.text,
+                                email: emailCtrl.text,
+                                employeeId: empCtrl.text,
+                                departmentId: deptId,
+                                designation: desigCtrl.text,
+                                temporaryPassword: pwdCtrl.text.trim(),
+                              );
+                          await Clipboard.setData(
+                              ClipboardData(text: pwdCtrl.text.trim()));
+                          ref.invalidate(facultyListProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              'Faculty added & temporary password copied.',
+                              tone: CatalystToastTone.success,
+                            );
+                          }
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (mounted) {
+                            CatalystToast.show(context, 'Failed: $e',
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    empCtrl.dispose();
+    desigCtrl.dispose();
+    pwdCtrl.dispose();
+  }
+
+  Future<void> _editPermissions(FacultyMember f, String collegeId) async {
     final existing = await ref
         .read(academicRepositoryProvider)
         .fetchFacultyPermissions(f.id);
-    if (!context.mounted) return;
+    if (!mounted) return;
     var tt = existing['can_manage_timetables'] == true;
     var att = existing['can_manage_attendance_exceptions'] == true;
     var ex = existing['can_manage_exams'] == true;
     var pub = existing['can_publish_results'] == true;
     var lv = existing['can_approve_leave'] == true;
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
-      title:
-          'Delegated Permissions — ${f.profiles?['full_name'] ?? f.employeeId}',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
+      title: 'Delegated Permissions',
+      subtitle: '${f.profiles?['full_name'] ?? f.employeeId} (${f.employeeId})',
+      width: 440,
+      builder: (ctx, setPanel) {
+        final c = ctx.clean;
+        Widget toggleRow(
+            String title, String sub, bool val, ValueChanged<bool> onChanged) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        sub,
+                        style: TextStyle(fontSize: 11.5, color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                CleanSwitch(value: val, onChanged: onChanged),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SwitchListTile(
-              title: const Text('HOD / Timetable Management'),
-              value: tt,
-              onChanged: (v) => setD(() => tt = v),
+            toggleRow(
+              'HOD / Timetable Management',
+              'Edit schedules and department timetables',
+              tt,
+              (v) => setPanel(() => tt = v),
             ),
-            SwitchListTile(
-              title: const Text('Attendance Corrections Override'),
-              value: att,
-              onChanged: (v) => setD(() => att = v),
+            Divider(height: 1, color: c.borderSubtle),
+            toggleRow(
+              'Attendance Corrections Override',
+              'Approve late attendance unlock requests',
+              att,
+              (v) => setPanel(() => att = v),
             ),
-            SwitchListTile(
-              title: const Text('Exam Controller (Validate Marks)'),
-              value: ex,
-              onChanged: (v) => setD(() => ex = v),
+            Divider(height: 1, color: c.borderSubtle),
+            toggleRow(
+              'Exam Controller (Validate Marks)',
+              'Review and approve submitted marksheets',
+              ex,
+              (v) => setPanel(() => ex = v),
             ),
-            SwitchListTile(
-              title: const Text('Publish Exam Results'),
-              value: pub,
-              onChanged: (v) => setD(() => pub = v),
+            Divider(height: 1, color: c.borderSubtle),
+            toggleRow(
+              'Publish Exam Results',
+              'Lock and release final result grades',
+              pub,
+              (v) => setPanel(() => pub = v),
             ),
-            SwitchListTile(
-              title: const Text('Approve Student Leave'),
-              value: lv,
-              onChanged: (v) => setD(() => lv = v),
+            Divider(height: 1, color: c.borderSubtle),
+            toggleRow(
+              'Approve Student Leave',
+              'Review assigned class student leave requests',
+              lv,
+              (v) => setPanel(() => lv = v),
             ),
           ],
-        ),
+        );
+      },
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm applying delegated permissions for ${f.profiles?['full_name'] ?? f.employeeId}.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: panelCtx.clean.textPrimary,
+              ),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Save',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .updateFacultyPermissions(
+                                collegeId: collegeId,
+                                facultyId: f.id,
+                                canManageTimetables: tt,
+                                canManageAttendanceExceptions: att,
+                                canManageExams: ex,
+                                canPublishResults: pub,
+                                canApproveLeave: lv,
+                              );
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              'Faculty permissions updated.',
+                              tone: CatalystToastTone.success,
+                            );
+                          }
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-            label: 'Cancel',
-            variant: CatalystButtonVariant.ghost,
-            onPressed: () => Navigator.pop(context, false)),
-        CatalystButton(
-            label: 'Save Permissions',
-            onPressed: () => Navigator.pop(context, true)),
-      ],
     );
-    if (ok == true) {
-      await ref.read(academicRepositoryProvider).updateFacultyPermissions(
-            collegeId: collegeId,
-            facultyId: f.id,
-            canManageTimetables: tt,
-            canManageAttendanceExceptions: att,
-            canManageExams: ex,
-            canPublishResults: pub,
-            canApproveLeave: lv,
-          );
-      if (context.mounted) {
-        CatalystToast.show(context, 'Faculty permissions updated.',
-            tone: CatalystToastTone.success);
-      }
-    }
+  }
+
+  Future<void> _confirmToggleStatus(FacultyMember f) async {
+    final nextVal = !f.isActive;
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: nextVal ? 'Reactivate Faculty Account' : 'Suspend Faculty Account',
+      subtitle: '${f.profiles?['full_name'] ?? f.employeeId} (${f.employeeId})',
+      width: 420,
+      builder: (ctx, _) {
+        final c = ctx.clean;
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: nextVal ? c.successBg : c.warningBg,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            border:
+                Border.all(color: nextVal ? c.successBorder : c.warningBorder),
+          ),
+          child: Text(
+            nextVal
+                ? 'Reactivating restores portal sign-in and teaching access for this faculty member.'
+                : 'Suspending immediately prevents this faculty member from signing in without deleting records.',
+            style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+          ),
+        );
+      },
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              nextVal
+                  ? 'Confirm reactivating ${f.employeeId}.'
+                  : 'Confirm suspending ${f.employeeId}.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: panelCtx.clean.textPrimary,
+              ),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: nextVal ? 'Confirm Reactivate' : 'Confirm Suspend',
+                variant: nextVal
+                    ? CleanButtonVariant.primary
+                    : CleanButtonVariant.destructive,
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .setFacultyActiveStatus(
+                                facultyId: f.id,
+                                profileId: f.profileId,
+                                isActive: nextVal,
+                              );
+                          ref.invalidate(facultyListProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              nextVal
+                                  ? 'Faculty reactivated.'
+                                  : 'Faculty suspended.',
+                              tone: CatalystToastTone.success,
+                            );
+                          }
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmResetPassword(FacultyMember f) async {
+    final passCtrl = TextEditingController(text: _randomTempPassword());
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Reset Faculty Password',
+      subtitle: '${f.profiles?['full_name'] ?? f.employeeId} (${f.employeeId})',
+      width: 420,
+      builder: (ctx, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(
+            controller: passCtrl,
+            label: 'New Temporary Password (copied on confirm)',
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm forcing password reset for ${f.profiles?['full_name'] ?? f.employeeId}.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: panelCtx.clean.textPrimary,
+              ),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Reset',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (passCtrl.text.trim().length < 8) return;
+                        setPanel(() => saving = true);
+                        final temp = passCtrl.text.trim();
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .resetUserPassword(
+                                targetProfileId: f.profileId,
+                                temporaryPassword: temp,
+                              );
+                          await Clipboard.setData(ClipboardData(text: temp));
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              'Password copied: $temp',
+                              tone: CatalystToastTone.success,
+                            );
+                          }
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    passCtrl.dispose();
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final facultyAsync = ref.watch(facultyListProvider);
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text('Faculty & Delegated Roles',
-                style: Theme.of(context).textTheme.headlineSmall),
-            CatalystButton(
-              label: 'Add Faculty',
-              icon: LucideIcons.userPlus,
-              onPressed: () => _openCreateFaculty(context, ref, collegeId),
-            ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        facultyAsync.when(
-          loading: () =>
-              const CatalystLoadingState(message: 'Loading faculty...'),
-          error: (e, _) => CatalystErrorState(
-              message: e.toString(),
-              onRetry: () => ref.invalidate(facultyListProvider)),
-          data: (list) => list.isEmpty
-              ? const CatalystEmptyState(
-                  icon: LucideIcons.users,
-                  title: 'No faculty members',
-                  message: 'Create faculty accounts or bulk import via CSV.',
-                )
-              : Column(
-                  children: list
-                      .map((f) => Padding(
-                            padding: const EdgeInsets.only(
-                                bottom: CatalystSpacing.s8),
-                            child: CatalystCard(
-                              child: Wrap(
-                                spacing: CatalystSpacing.s12,
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        f.profiles?['full_name']?.toString() ??
-                                            f.employeeId,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
-                                      Text(
-                                        '${f.employeeId}  |  ${f.designation}  |  ${f.departments?['code'] ?? ''}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                  Wrap(
-                                    spacing: CatalystSpacing.s8,
-                                    children: [
-                                      CatalystBadge(
-                                        label: f.isActive ? 'active' : 'suspended',
-                                        tone: f.isActive
-                                            ? CatalystBadgeTone.success
-                                            : CatalystBadgeTone.danger,
-                                      ),
-                                      CatalystButton(
-                                        label: 'Permissions',
-                                        variant: CatalystButtonVariant.secondary,
-                                        size: CatalystButtonSize.compact,
-                                        onPressed: () => _editPermissions(
-                                            context, ref, f, collegeId),
-                                      ),
-                                      CatalystButton(
-                                        label: f.isActive
-                                            ? 'Deactivate'
-                                            : 'Reactivate',
-                                        variant: CatalystButtonVariant.ghost,
-                                        size: CatalystButtonSize.compact,
-                                        onPressed: () async {
-                                          await ref
-                                              .read(academicRepositoryProvider)
-                                              .setFacultyActiveStatus(
-                                                facultyId: f.id,
-                                                profileId: f.profileId,
-                                                isActive: !f.isActive,
-                                              );
-                                          ref.invalidate(facultyListProvider);
-                                        },
-                                      ),
-                                      CatalystButton(
-                                        label: 'Reset PWD',
-                                        variant: CatalystButtonVariant.ghost,
-                                        size: CatalystButtonSize.compact,
-                                        onPressed: () async {
-                                          final temp = _randomTempPassword();
-                                          await ref
-                                              .read(academicRepositoryProvider)
-                                              .resetUserPassword(
-                                                targetProfileId: f.profileId,
-                                                temporaryPassword: temp,
-                                              );
-                                          await Clipboard.setData(
-                                              ClipboardData(text: temp));
-                                          if (context.mounted) {
-                                            CatalystToast.show(
-                                              context,
-                                              'Password copied: $temp',
-                                              tone: CatalystToastTone.success,
-                                            );
-                                          }
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ))
-                      .toList(),
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(facultyListProvider),
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LayoutBuilder(
+                  builder: (_, constraints) {
+                    final compact = constraints.maxWidth < 600;
+                    final search = CleanSearchInput(
+                      height: 36,
+                      controller: _searchCtrl,
+                      hint: 'Search faculty by name, ID, or department...',
+                      onChanged: (v) =>
+                          setState(() => _query = v.trim().toLowerCase()),
+                    );
+                    final addBtn = CleanButton(
+                      label: 'Add Faculty',
+                      icon: LucideIcons.userPlus,
+                      size: CleanButtonSize.compact,
+                      onPressed: () => _openCreateFaculty(collegeId),
+                    );
+                    if (compact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          search,
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: addBtn,
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        SizedBox(width: 280, child: search),
+                        const Spacer(),
+                        addBtn,
+                      ],
+                    );
+                  },
                 ),
-        ),
-      ],
+                const SizedBox(height: 12),
+                facultyAsync.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: ShadSkeleton(height: 200),
+                  ),
+                  error: (e, _) => CatalystErrorState(
+                    message: e.toString(),
+                    onRetry: () => ref.invalidate(facultyListProvider),
+                  ),
+                  data: (list) {
+                    final filtered = _query.isEmpty
+                        ? list
+                        : list.where((f) {
+                            final name =
+                                (f.profiles?['full_name'] ?? '').toString().toLowerCase();
+                            final dept = (f.departments?['code'] ?? '')
+                                .toString()
+                                .toLowerCase();
+                            return name.contains(_query) ||
+                                f.employeeId.toLowerCase().contains(_query) ||
+                                dept.contains(_query);
+                          }).toList();
+
+                    return CatalystDataTable<FacultyMember>(
+                      items: filtered,
+                      embedded: true,
+                      pageSize: 10,
+                      emptyTitle: 'No faculty members',
+                      emptyMessage:
+                          'Create faculty accounts or bulk import via CSV.',
+                      columns: [
+                        CatalystColumn(
+                          label: 'Faculty',
+                          sortValue: (f) =>
+                              f.profiles?['full_name']?.toString() ??
+                              f.employeeId,
+                          cellBuilder: (_, f) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CatalystAvatar(
+                                name: f.profiles?['full_name']?.toString() ??
+                                    f.employeeId,
+                                size: 30,
+                              ),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  f.profiles?['full_name']?.toString() ??
+                                      f.employeeId,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: c.surfaceMuted,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  f.employeeId,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        CatalystColumn(
+                          label: 'Role & Dept',
+                          sortValue: (f) => f.designation,
+                          cellBuilder: (_, f) => Text(
+                            '${f.designation}${(f.departments?['code'] ?? '').toString().isNotEmpty ? ' • ${f.departments!['code']}' : ''}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                        CatalystColumn(
+                          label: 'Status',
+                          sortValue: (f) => f.isActive ? 'active' : 'suspended',
+                          cellBuilder: (_, f) => CleanStatusBadge(
+                            label: f.isActive ? 'Active' : 'Suspended',
+                            tone: f.isActive
+                                ? CleanStatusTone.success
+                                : CleanStatusTone.danger,
+                          ),
+                        ),
+                        CatalystColumn(
+                          label: 'Actions',
+                          numeric: true,
+                          cellBuilder: (_, f) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _SmallSquareIconBtn(
+                                icon: LucideIcons.slidersHorizontal,
+                                tooltip: 'Delegated Permissions',
+                                onTap: () => _editPermissions(f, collegeId),
+                              ),
+                              const SizedBox(width: 6),
+                              _SmallSquareIconBtn(
+                                icon: LucideIcons.keyRound,
+                                tooltip: 'Reset Password',
+                                onTap: () => _confirmResetPassword(f),
+                              ),
+                              const SizedBox(width: 6),
+                              _SmallSquareIconBtn(
+                                icon: f.isActive
+                                    ? LucideIcons.ban
+                                    : LucideIcons.rotateCcw,
+                                tooltip: f.isActive
+                                    ? 'Suspend Faculty'
+                                    : 'Reactivate Faculty',
+                                color: f.isActive ? c.destructive : c.success,
+                                onTap: () => _confirmToggleStatus(f),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      mobileCardBuilder: (_, f) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  f.profiles?['full_name']?.toString() ??
+                                      f.employeeId,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              CleanStatusBadge(
+                                label: f.isActive ? 'Active' : 'Suspended',
+                                tone: f.isActive
+                                    ? CleanStatusTone.success
+                                    : CleanStatusTone.danger,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${f.employeeId} • ${f.designation}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              CleanButton(
+                                label: 'Permissions',
+                                size: CleanButtonSize.compact,
+                                variant: CleanButtonVariant.outline,
+                                onPressed: () =>
+                                    _editPermissions(f, collegeId),
+                              ),
+                              CleanButton(
+                                label: 'Reset PWD',
+                                size: CleanButtonSize.compact,
+                                variant: CleanButtonVariant.outline,
+                                onPressed: () => _confirmResetPassword(f),
+                              ),
+                              CleanButton(
+                                label: f.isActive ? 'Suspend' : 'Reactivate',
+                                size: CleanButtonSize.compact,
+                                variant: f.isActive
+                                    ? CleanButtonVariant.destructive
+                                    : CleanButtonVariant.outline,
+                                onPressed: () => _confirmToggleStatus(f),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -964,8 +1868,7 @@ class _BulkImportTabState extends ConsumerState<_BulkImportTab> {
 
   void _loadSampleTemplate() {
     if (_targetType == 'students') {
-      _csvCtrl.text =
-          'full_name,pin_number,parent_name,parent_phone\n'
+      _csvCtrl.text = 'full_name,pin_number,parent_name,parent_phone\n'
           'Aarav Sharma,26CSE001,Rajesh Sharma,+919876543210\n'
           'Diya Reddy,26CSE002,Suresh Reddy,+919876500002';
     } else {
@@ -1018,6 +1921,69 @@ class _BulkImportTabState extends ConsumerState<_BulkImportTab> {
           tone: CatalystToastTone.warning);
       return;
     }
+    if (!dryRun) {
+      var confirmed = false;
+      final ok = await showCleanStatefulSidePanel<bool>(
+        context: context,
+        title: 'Confirm Bulk CSV Import',
+        subtitle: 'Creates live user accounts and credentials',
+        width: 440,
+        builder: (panelCtx, _) => Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: panelCtx.clean.canvasBackground,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            border: Border.all(color: panelCtx.clean.borderLight),
+          ),
+          child: Text(
+            'Ready to provision ${rows.length} $_targetType records from CSV.',
+            style: TextStyle(fontSize: 13, color: panelCtx.clean.textPrimary),
+          ),
+        ),
+        footerBuilder: (panelCtx, setPanel) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CheckboxListTile(
+              value: confirmed,
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                'Confirm committing ${rows.length} $_targetType rows to the live directory.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: panelCtx.clean.textPrimary,
+                ),
+              ),
+              onChanged: (v) => setPanel(() => confirmed = v ?? false),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                CleanButton(
+                  label: 'Cancel',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  onPressed: () => Navigator.of(panelCtx).pop(false),
+                ),
+                const SizedBox(width: 8),
+                CleanButton(
+                  label: 'Confirm & Commit',
+                  size: CleanButtonSize.compact,
+                  onPressed: confirmed
+                      ? () => Navigator.of(panelCtx).pop(true)
+                      : null,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+
     final years = ref.read(academicYearsProvider).value ?? [];
     setState(() => _running = true);
     try {
@@ -1055,127 +2021,146 @@ class _BulkImportTabState extends ConsumerState<_BulkImportTab> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final sections = ref.watch(sectionsProvider).value ?? [];
     return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
+      padding: const EdgeInsets.all(20),
       children: [
-        Text('Bulk CSV Import (Validate-Then-Commit)',
-            style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: CatalystSpacing.s12),
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          runSpacing: CatalystSpacing.s12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 220,
-              child: DropdownButtonFormField<String>(
-                initialValue: _targetType,
-                decoration: const InputDecoration(labelText: 'Import Target'),
-                items: const [
-                  DropdownMenuItem(value: 'students', child: Text('Students')),
-                  DropdownMenuItem(value: 'faculty', child: Text('Faculty')),
+        CleanCard(
+          padding: const EdgeInsets.all(16),
+          title: 'Bulk CSV Import (Validate-Then-Commit)',
+          subtitle:
+              'Preview validation warnings before provisioning student or faculty accounts',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                children: [
+                  SizedBox(
+                    width: 210,
+                    child: CleanDropdown<String>(
+                      label: 'Import Target',
+                      height: 38,
+                      expandTrigger: true,
+                      value: _targetType,
+                      options: const [
+                        CleanDropdownOption(
+                            value: 'students', label: 'Students'),
+                        CleanDropdownOption(value: 'faculty', label: 'Faculty'),
+                      ],
+                      onChanged: (v) => setState(() => _targetType = v),
+                    ),
+                  ),
+                  if (_targetType == 'students' && sections.isNotEmpty)
+                    SizedBox(
+                      width: 230,
+                      child: CleanDropdown<String?>(
+                        label: 'Auto-Enroll Section',
+                        height: 38,
+                        expandTrigger: true,
+                        value: _sectionId,
+                        options: [
+                          const CleanDropdownOption<String?>(
+                              value: null, label: 'None'),
+                          for (final s in sections)
+                            CleanDropdownOption<String?>(
+                                value: s.id, label: 'Section ${s.name}'),
+                        ],
+                        onChanged: (v) => setState(() => _sectionId = v),
+                      ),
+                    ),
+                  CleanButton(
+                    label: 'Pick CSV File',
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
+                    icon: LucideIcons.upload,
+                    onPressed: _pickFile,
+                  ),
+                  CleanButton(
+                    label: 'Load Sample',
+                    variant: CleanButtonVariant.ghost,
+                    size: CleanButtonSize.compact,
+                    icon: LucideIcons.fileSpreadsheet,
+                    onPressed: _loadSampleTemplate,
+                  ),
                 ],
-                onChanged: (v) =>
-                    setState(() => _targetType = v ?? 'students'),
               ),
-            ),
-            if (_targetType == 'students' && sections.isNotEmpty)
-              SizedBox(
-                width: 240,
-                child: DropdownButtonFormField<String?>(
-                  initialValue: _sectionId,
-                  decoration: const InputDecoration(
-                      labelText: 'Auto-Enroll Section (optional)'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                        value: null, child: Text('None')),
-                    ...sections.map((s) => DropdownMenuItem<String?>(
-                        value: s.id, child: Text('Section ${s.name}'))),
-                  ],
-                  onChanged: (v) => setState(() => _sectionId = v),
-                ),
+              const SizedBox(height: 14),
+              CatalystTextField(
+                controller: _csvCtrl,
+                label: _targetType == 'students'
+                    ? 'CSV (headers: full_name,pin_number,parent_name,parent_phone)'
+                    : 'CSV (headers: full_name,email,employee_id,department_id,designation)',
+                minLines: 6,
+                maxLines: 9,
               ),
-            CatalystButton(
-              label: 'Pick CSV File',
-              variant: CatalystButtonVariant.secondary,
-              icon: LucideIcons.upload,
-              onPressed: _pickFile,
-            ),
-            CatalystButton(
-              label: 'Load Sample Template',
-              variant: CatalystButtonVariant.ghost,
-              icon: LucideIcons.fileSpreadsheet,
-              onPressed: _loadSampleTemplate,
-            ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s12),
-        CatalystTextField(
-          controller: _csvCtrl,
-          label: _targetType == 'students'
-              ? 'CSV (headers: full_name,pin_number,parent_name,parent_phone)'
-              : 'CSV (headers: full_name,email,employee_id,department_id,designation)',
-          maxLines: 7,
-        ),
-        const SizedBox(height: CatalystSpacing.s12),
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          children: [
-            CatalystButton(
-              label: 'Validate Preview (Dry Run)',
-              variant: CatalystButtonVariant.secondary,
-              isLoading: _running,
-              onPressed: () => _runImport(dryRun: true),
-            ),
-            CatalystButton(
-              label: 'Commit Valid Rows',
-              isLoading: _running,
-              onPressed: () => _runImport(dryRun: false),
-            ),
-          ],
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  CleanButton(
+                    label: 'Validate Preview',
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
+                    isLoading: _running,
+                    onPressed: () => _runImport(dryRun: true),
+                  ),
+                  const SizedBox(width: 8),
+                  CleanButton(
+                    label: 'Commit Valid Rows',
+                    size: CleanButtonSize.compact,
+                    isLoading: _running,
+                    onPressed: () => _runImport(dryRun: false),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         if (_lastResult != null) ...[
-          const SizedBox(height: CatalystSpacing.s20),
-          CatalystCard(
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.all(16),
+            title: 'Import Summary',
+            subtitle:
+                'Status: ${_lastResult!['status'] ?? 'done'} • Total: ${_lastResult!['total']} • Success: ${_lastResult!['success']} • Errors: ${_lastResult!['errors']}',
+            trailing: (_lastResult!['error_details'] as List? ?? []).isNotEmpty
+                ? CleanButton(
+                    label: 'Copy Error Report',
+                    variant: CleanButtonVariant.outline,
+                    size: CleanButtonSize.compact,
+                    onPressed: () async {
+                      final errs = (_lastResult!['error_details'] as List? ?? [])
+                          .map((e) => 'Row ${e['row']}: ${e['error']}')
+                          .join('\n');
+                      await Clipboard.setData(ClipboardData(text: errs));
+                      if (context.mounted) {
+                        CatalystToast.show(context, 'Error report copied.',
+                            tone: CatalystToastTone.info);
+                      }
+                    },
+                  )
+                : null,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: CatalystSpacing.s12,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Result: ${_lastResult!['status'] ?? 'done'} | Total: ${_lastResult!['total']} | Success: ${_lastResult!['success']} | Errors: ${_lastResult!['errors']}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    if ((_lastResult!['error_details'] as List? ?? [])
-                        .isNotEmpty)
-                      CatalystButton(
-                        label: 'Copy Error Report',
-                        variant: CatalystButtonVariant.secondary,
-                        size: CatalystButtonSize.compact,
-                        onPressed: () async {
-                          final errs =
-                              (_lastResult!['error_details'] as List? ?? [])
-                                  .map((e) => 'Row ${e['row']}: ${e['error']}')
-                                  .join('\n');
-                          await Clipboard.setData(ClipboardData(text: errs));
-                          if (context.mounted) {
-                            CatalystToast.show(context, 'Error report copied.',
-                                tone: CatalystToastTone.info);
-                          }
-                        },
+                if ((_lastResult!['error_details'] as List? ?? []).isEmpty)
+                  Text(
+                    'All parsed rows passed validation with zero errors.',
+                    style: TextStyle(fontSize: 13, color: c.success),
+                  )
+                else
+                  for (final err in (_lastResult!['error_details'] as List? ?? []))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        'Row ${err['row']}: ${err['error']}',
+                        style: TextStyle(fontSize: 12.5, color: c.destructive),
                       ),
-                  ],
-                ),
-                const SizedBox(height: CatalystSpacing.s8),
-                ...(_lastResult!['error_details'] as List? ?? []).map(
-                  (err) => Text(
-                    'Row ${err['row']}: ${err['error']}',
-                    style: TextStyle(color: context.colors.danger),
-                  ),
-                ),
+                    ),
               ],
             ),
           ),
@@ -1218,161 +2203,389 @@ class _PromoteAndAuditTabState extends ConsumerState<_PromoteAndAuditTab> {
     } catch (_) {}
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final classes = ref.watch(classesProvider).value ?? [];
-    final sections = ref.watch(sectionsProvider).value ?? [];
+  Future<void> _confirmPromotion(
+    String sourceClassId,
+    String targetSectionId,
+    int promoteCount,
+  ) async {
+    var confirmed = false;
+    var running = false;
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Text('Class Year-End Promotion',
-            style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: CatalystSpacing.s12),
-        if (classes.isNotEmpty && sections.isNotEmpty) ...[
-          Wrap(
-            spacing: CatalystSpacing.s12,
-            runSpacing: CatalystSpacing.s12,
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Confirm Year-End Promotion',
+      subtitle: 'Moves selected active students into the target section',
+      width: 440,
+      builder: (panelCtx, _) {
+        final c = panelCtx.clean;
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: c.warningBg,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            border: Border.all(color: c.warningBorder),
+          ),
+          child: Text(
+            '$promoteCount students will be promoted (${_holdBack.length} held back). This action writes new class enrollment rows and is logged in the audit trail.',
+            style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+          ),
+        );
+      },
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm promoting $promoteCount students to target section.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: panelCtx.clean.textPrimary,
+              ),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              SizedBox(
-                width: 240,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _sourceClassId ?? classes.first.id,
-                  decoration: const InputDecoration(labelText: 'Source Class'),
-                  items: classes
-                      .map((c) => DropdownMenuItem(value: c.id, child: Text(c.name)))
-                      .toList(),
-                  onChanged: (v) => setState(() => _sourceClassId = v),
-                ),
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    running ? null : () => Navigator.of(panelCtx).pop(),
               ),
-              SizedBox(
-                width: 240,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _targetSectionId ?? sections.first.id,
-                  decoration:
-                      const InputDecoration(labelText: 'Target Section'),
-                  items: sections
-                      .map((s) => DropdownMenuItem(
-                          value: s.id, child: Text('Section ${s.name}')))
-                      .toList(),
-                  onChanged: (v) => setState(() => _targetSectionId = v),
-                ),
-              ),
-              CatalystButton(
-                label: 'Preview Promotion',
-                variant: CatalystButtonVariant.secondary,
-                isLoading: _busy,
-                onPressed: () async {
-                  setState(() => _busy = true);
-                  try {
-                    final res = await ref
-                        .read(academicRepositoryProvider)
-                        .promoteClass(
-                          sourceClassId: _sourceClassId ?? classes.first.id,
-                          targetSectionId:
-                              _targetSectionId ?? sections.first.id,
-                          dryRun: true,
-                        );
-                    setState(() {
-                      _dryRunResult = res;
-                      _holdBack.clear();
-                    });
-                  } finally {
-                    if (mounted) setState(() => _busy = false);
-                  }
-                },
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm Promotion',
+                size: CleanButtonSize.compact,
+                isLoading: running,
+                onPressed: confirmed
+                    ? () async {
+                        setPanel(() => running = true);
+                        try {
+                          final res = await ref
+                              .read(academicRepositoryProvider)
+                              .promoteClass(
+                                sourceClassId: sourceClassId,
+                                targetSectionId: targetSectionId,
+                                dryRun: false,
+                                holdBackIds: _holdBack.toList(),
+                              );
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              'Promoted ${res['promoted_count']} students.',
+                              tone: CatalystToastTone.success,
+                            );
+                            setState(() => _dryRunResult = null);
+                            _loadAudits();
+                          }
+                        } catch (e) {
+                          setPanel(() => running = false);
+                          if (mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
               ),
             ],
           ),
-          if (_dryRunResult != null) ...[
-            const SizedBox(height: CatalystSpacing.s12),
-            CatalystCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    final classes = ref.watch(classesProvider).value ?? [];
+    final sections = ref.watch(sectionsProvider).value ?? [];
+    final candidates = (_dryRunResult?['candidates'] as List? ?? []);
+    final promoteCount = candidates
+        .where((item) => !_holdBack.contains(item['student_id']))
+        .length;
+
+    return RefreshIndicator(
+      onRefresh: _loadAudits,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.all(16),
+            title: 'Class Year-End Promotion',
+            subtitle:
+                'Preview eligible students, optionally hold back individuals, and promote cleanly',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (classes.isEmpty || sections.isEmpty)
                   Text(
-                    'Candidates: ${(_dryRunResult!['candidates'] as List? ?? []).length}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    'Create at least one source class and target section first.',
+                    style: TextStyle(fontSize: 13, color: c.textMuted),
+                  )
+                else
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    children: [
+                      SizedBox(
+                        width: 240,
+                        child: CleanDropdown<String>(
+                          label: 'Source Class',
+                          height: 38,
+                          expandTrigger: true,
+                          value: _sourceClassId ?? classes.first.id,
+                          options: [
+                            for (final cl in classes)
+                              CleanDropdownOption(value: cl.id, label: cl.name),
+                          ],
+                          onChanged: (v) => setState(() => _sourceClassId = v),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 240,
+                        child: CleanDropdown<String>(
+                          label: 'Target Section',
+                          height: 38,
+                          expandTrigger: true,
+                          value: _targetSectionId ?? sections.first.id,
+                          options: [
+                            for (final sec in sections)
+                              CleanDropdownOption(
+                                  value: sec.id, label: 'Section ${sec.name}'),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _targetSectionId = v),
+                        ),
+                      ),
+                      CleanButton(
+                        label: 'Preview Promotion',
+                        variant: CleanButtonVariant.outline,
+                        size: CleanButtonSize.compact,
+                        isLoading: _busy,
+                        onPressed: () async {
+                          setState(() => _busy = true);
+                          try {
+                            final res = await ref
+                                .read(academicRepositoryProvider)
+                                .promoteClass(
+                                  sourceClassId:
+                                      _sourceClassId ?? classes.first.id,
+                                  targetSectionId:
+                                      _targetSectionId ?? sections.first.id,
+                                  dryRun: true,
+                                );
+                            setState(() {
+                              _dryRunResult = res;
+                              _holdBack.clear();
+                            });
+                          } finally {
+                            if (mounted) setState(() => _busy = false);
+                          }
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: CatalystSpacing.s8),
-                  for (final c
-                      in (_dryRunResult!['candidates'] as List? ?? []))
+                if (_dryRunResult != null) ...[
+                  const SizedBox(height: 14),
+                  const ShadDivider(),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Candidates: ${candidates.length} ($promoteCount selected for promotion)',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final item in candidates)
                     CheckboxListTile(
-                      value: !_holdBack.contains(c['student_id']),
-                      title: Text('${c['full_name']} (${c['pin_number']})'),
-                      subtitle: const Text('Checked = Promote; Unchecked = Hold back'),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: !_holdBack.contains(item['student_id']),
+                      title: Text(
+                        '${item['full_name']} (${item['pin_number']})',
+                        style: TextStyle(fontSize: 13, color: c.textPrimary),
+                      ),
+                      subtitle: Text(
+                        'Checked = Promote • Unchecked = Hold back',
+                        style: TextStyle(fontSize: 11.5, color: c.textMuted),
+                      ),
                       onChanged: (promote) {
                         setState(() {
                           if (promote == true) {
-                            _holdBack.remove(c['student_id']);
+                            _holdBack.remove(item['student_id']);
                           } else {
-                            _holdBack.add(c['student_id'].toString());
+                            _holdBack.add(item['student_id'].toString());
                           }
                         });
                       },
                     ),
-                  const SizedBox(height: CatalystSpacing.s8),
-                  CatalystButton(
-                    label: 'Confirm Promotion',
-                    onPressed: () async {
-                      final res = await ref
-                          .read(academicRepositoryProvider)
-                          .promoteClass(
-                            sourceClassId: _sourceClassId ?? classes.first.id,
-                            targetSectionId:
-                                _targetSectionId ?? sections.first.id,
-                            dryRun: false,
-                            holdBackIds: _holdBack.toList(),
-                          );
-                      if (context.mounted) {
-                        CatalystToast.show(
-                          context,
-                          'Promoted ${res['promoted_count']} students.',
-                          tone: CatalystToastTone.success,
-                        );
-                        setState(() => _dryRunResult = null);
-                        _loadAudits();
-                      }
-                    },
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: CleanButton(
+                      label: 'Review & Promote',
+                      size: CleanButtonSize.compact,
+                      onPressed: () => _confirmPromotion(
+                        _sourceClassId ?? classes.first.id,
+                        _targetSectionId ?? sections.first.id,
+                        promoteCount,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'College Audit Trail',
+            subtitle: 'Immutable log of sensitive administrative actions',
+            trailing: CleanButton(
+              label: 'Refresh',
+              variant: CleanButtonVariant.outline,
+              size: CleanButtonSize.compact,
+              icon: LucideIcons.refreshCw,
+              onPressed: _loadAudits,
+            ),
+            child: CatalystDataTable<Map<String, dynamic>>(
+              items: _audits,
+              embedded: true,
+              pageSize: 8,
+              emptyTitle: 'No recent audit events',
+              emptyMessage: 'Sensitive admin & academic changes are logged here.',
+              columns: [
+                CatalystColumn(
+                  label: 'Action',
+                  sortValue: (a) => (a['action'] ?? '').toString(),
+                  cellBuilder: (_, a) => CleanStatusBadge(
+                    label: (a['action'] ?? 'EVENT').toString(),
+                    tone: CleanStatusTone.neutral,
+                  ),
+                ),
+                CatalystColumn(
+                  label: 'Entity',
+                  sortValue: (a) => (a['entity'] ?? '').toString(),
+                  cellBuilder: (_, a) => Text(
+                    '${a['entity'] ?? '-'}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                CatalystColumn(
+                  label: 'Role',
+                  sortValue: (a) => (a['actor_role'] ?? 'system').toString(),
+                  cellBuilder: (_, a) => Text(
+                    (a['actor_role'] ?? 'system').toString(),
+                    style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                  ),
+                ),
+                CatalystColumn(
+                  label: 'Date',
+                  numeric: true,
+                  sortValue: (a) => (a['created_at'] ?? '').toString(),
+                  cellBuilder: (_, a) => Text(
+                    (a['created_at'] ?? '').toString().split('T').first,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: c.textMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+              mobileCardBuilder: (_, a) => Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${a['action']} on ${a['entity']}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          a['actor_role']?.toString() ?? 'system',
+                          style:
+                              TextStyle(fontSize: 12, color: c.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    (a['created_at'] ?? '').toString().split('T').first,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: c.textMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
         ],
-        const SizedBox(height: CatalystSpacing.s24),
-        Text('College Audit Trail',
-            style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: CatalystSpacing.s12),
-        if (_audits.isEmpty)
-          const CatalystEmptyState(
-            icon: LucideIcons.fileText,
-            title: 'No recent audit events',
-            message: 'Sensitive admin & academic changes are logged here.',
-          )
-        else
-          ..._audits.map((a) => Padding(
-                padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                child: CatalystCard(
-                  padding: const EdgeInsets.all(CatalystSpacing.s12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${a['action']} on ${a['entity']} (${a['actor_role'] ?? 'system'})',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ),
-                      Text(
-                        (a['created_at'] ?? '').toString().split('T').first,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              )),
-      ],
+      ),
+    );
+  }
+}
+
+class _SmallSquareIconBtn extends StatelessWidget {
+  const _SmallSquareIconBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.color,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: c.surfaceWhite,
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          child: Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              border: Border.all(color: c.borderLight),
+            ),
+            child: Icon(icon, size: 14, color: color ?? c.textSecondary),
+          ),
+        ),
+      ),
     );
   }
 }

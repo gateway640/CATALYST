@@ -82,247 +82,651 @@ class _AcademicsConfigScreenState extends ConsumerState<AcademicsConfigScreen>
   }
 }
 
+/// Shared right-side confirmation panel for state-changing academic actions.
+Future<bool> _confirmSideAction(
+  BuildContext context, {
+  required String title,
+  required String subtitle,
+  required String summary,
+  required String confirmCheckboxLabel,
+  required String confirmButtonLabel,
+  bool destructive = false,
+}) async {
+  var checked = false;
+  final result = await showCleanStatefulSidePanel<bool>(
+    context: context,
+    title: title,
+    subtitle: subtitle,
+    width: 420,
+    builder: (ctx, _) {
+      final c = ctx.clean;
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: destructive ? c.destructiveBg : c.canvasBackground,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          border: Border.all(
+            color: destructive ? c.destructiveBorder : c.borderLight,
+          ),
+        ),
+        child: Text(
+          summary,
+          style: TextStyle(fontSize: 13, color: c.textPrimary),
+        ),
+      );
+    },
+    footerBuilder: (panelCtx, setPanel) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CheckboxListTile(
+          value: checked,
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(
+            confirmCheckboxLabel,
+            style:
+                TextStyle(fontSize: 12.5, color: panelCtx.clean.textPrimary),
+          ),
+          onChanged: (v) => setPanel(() => checked = v ?? false),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              size: CleanButtonSize.compact,
+              onPressed: () => Navigator.of(panelCtx).pop(false),
+            ),
+            const SizedBox(width: 8),
+            CleanButton(
+              label: confirmButtonLabel,
+              variant: destructive
+                  ? CleanButtonVariant.destructive
+                  : CleanButtonVariant.primary,
+              size: CleanButtonSize.compact,
+              onPressed:
+                  checked ? () => Navigator.of(panelCtx).pop(true) : null,
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+  return result == true;
+}
+
 class _YearsTermsTab extends ConsumerWidget {
   const _YearsTermsTab();
 
+  Future<void> _openAddYearPanel(
+      BuildContext context, WidgetRef ref, String collegeId) async {
+    final ctrl = TextEditingController(text: '2026-27');
+    var startDate = DateTime(DateTime.now().year, 7, 1);
+    var endDate = DateTime(DateTime.now().year + 1, 5, 31);
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Create Academic Year',
+      subtitle: 'Defines enrollment & examination cycles for the campus',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(controller: ctrl, label: 'Academic Year Name'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: CleanButton(
+                  label:
+                      'Start: ${startDate.toIso8601String().split('T').first}',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.calendar,
+                  onPressed: () async {
+                    final d = await showCleanDateTimePanel(
+                      context: ctx,
+                      initialDateTime: startDate,
+                      includeTime: false,
+                      allowPastDates: true,
+                      title: 'Academic Year Start Date',
+                      subtitle: 'Select start date',
+                    );
+                    if (d != null) setPanel(() => startDate = d);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CleanButton(
+                  label: 'End: ${endDate.toIso8601String().split('T').first}',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.calendar,
+                  onPressed: () async {
+                    final d = await showCleanDateTimePanel(
+                      context: ctx,
+                      initialDateTime: endDate,
+                      includeTime: false,
+                      allowPastDates: true,
+                      title: 'Academic Year End Date',
+                      subtitle: 'Select end date',
+                    );
+                    if (d != null) setPanel(() => endDate = d);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm creating academic year.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Create',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (ctrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createAcademicYear(
+                                collegeId: collegeId,
+                                name: ctrl.text,
+                                startDate: startDate,
+                                endDate: endDate,
+                              );
+                          ref.invalidate(academicYearsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+  }
+
+  Future<void> _openAddTermPanel(
+    BuildContext context,
+    WidgetRef ref,
+    String collegeId,
+    List<AcademicYear> years,
+  ) async {
+    if (years.isEmpty) {
+      CatalystToast.show(context, 'Create an academic year first.',
+          tone: CatalystToastTone.warning);
+      return;
+    }
+    var selectedAy = years.first.id;
+    final nameCtrl = TextEditingController(text: 'Semester 1');
+    final numCtrl = TextEditingController(text: '1');
+    var startDate = DateTime.now();
+    var endDate = DateTime.now().add(const Duration(days: 150));
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Create Term / Semester',
+      subtitle: 'Link semester timeline under an academic year',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Academic Year',
+            height: 40,
+            expandTrigger: true,
+            value: selectedAy,
+            options: [
+              for (final y in years)
+                CleanDropdownOption(value: y.id, label: y.name),
+            ],
+            onChanged: (v) => setPanel(() => selectedAy = v),
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(controller: nameCtrl, label: 'Term Name'),
+          const SizedBox(height: 12),
+          CatalystTextField(
+            controller: numCtrl,
+            label: 'Term Number',
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: CleanButton(
+                  label:
+                      'Start: ${startDate.toIso8601String().split('T').first}',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.calendar,
+                  onPressed: () async {
+                    final d = await showCleanDateTimePanel(
+                      context: ctx,
+                      initialDateTime: startDate,
+                      includeTime: false,
+                      allowPastDates: true,
+                      title: 'Term Start Date',
+                      subtitle: 'Select start date',
+                    );
+                    if (d != null) setPanel(() => startDate = d);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CleanButton(
+                  label: 'End: ${endDate.toIso8601String().split('T').first}',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.calendar,
+                  onPressed: () async {
+                    final d = await showCleanDateTimePanel(
+                      context: ctx,
+                      initialDateTime: endDate,
+                      includeTime: false,
+                      allowPastDates: true,
+                      title: 'Term End Date',
+                      subtitle: 'Select end date',
+                    );
+                    if (d != null) setPanel(() => endDate = d);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm adding term under selected academic year.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Create',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (nameCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref.read(academicRepositoryProvider).createTerm(
+                                collegeId: collegeId,
+                                academicYearId: selectedAy,
+                                name: nameCtrl.text,
+                                termNumber: int.tryParse(numCtrl.text) ?? 1,
+                                startDate: startDate,
+                                endDate: endDate,
+                              );
+                          ref.invalidate(termsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    numCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final yearsAsync = ref.watch(academicYearsProvider);
     final termsAsync = ref.watch(termsProvider);
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          runSpacing: CatalystSpacing.s8,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text('Academic Years & Terms',
-                style: Theme.of(context).textTheme.headlineSmall),
-            Wrap(
-              spacing: CatalystSpacing.s8,
-              children: [
-                CatalystButton(
-                  label: 'Add Year',
-                  icon: LucideIcons.plus,
-                  onPressed: () async {
-                    final ctrl = TextEditingController(text: '2026-27');
-                    final ok = await showCatalystDialog<bool>(
-                      context: context,
-                      title: 'Create Academic Year',
-                      content: CatalystTextField(
-                          controller: ctrl, label: 'Academic Year Name'),
-                      actions: [
-                        CatalystButton(
-                          label: 'Cancel',
-                          variant: CatalystButtonVariant.ghost,
-                          onPressed: () => Navigator.pop(context, false),
-                        ),
-                        CatalystButton(
-                          label: 'Create',
-                          onPressed: () => Navigator.pop(context, true),
-                        ),
-                      ],
-                    );
-                    if (ok == true && ctrl.text.trim().isNotEmpty) {
-                      await ref
-                          .read(academicRepositoryProvider)
-                          .createAcademicYear(
-                            collegeId: collegeId,
-                            name: ctrl.text,
-                            startDate: DateTime(DateTime.now().year, 7, 1),
-                            endDate: DateTime(DateTime.now().year + 1, 5, 31),
-                          );
-                      ref.invalidate(academicYearsProvider);
-                    }
-                  },
-                ),
-                CatalystButton(
-                  label: 'Add Term',
-                  variant: CatalystButtonVariant.secondary,
-                  icon: LucideIcons.plus,
-                  onPressed: () async {
-                    final years = yearsAsync.value ?? [];
-                    if (years.isEmpty) {
-                      CatalystToast.show(context, 'Create an academic year first.',
-                          tone: CatalystToastTone.warning);
-                      return;
-                    }
-                    var selectedAy = years.first.id;
-                    final nameCtrl = TextEditingController(text: 'Semester 1');
-                    final numCtrl = TextEditingController(text: '1');
-                    final ok = await showCatalystDialog<bool>(
-                      context: context,
-                      title: 'Create Term / Semester',
-                      content: StatefulBuilder(
-                        builder: (ctx, setD) => Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            DropdownButtonFormField<String>(
-                              initialValue: selectedAy,
-                              decoration: const InputDecoration(
-                                  labelText: 'Academic Year'),
-                              items: years
-                                  .map((y) => DropdownMenuItem(
-                                      value: y.id, child: Text(y.name)))
-                                  .toList(),
-                              onChanged: (v) =>
-                                  setD(() => selectedAy = v ?? selectedAy),
-                            ),
-                            const SizedBox(height: CatalystSpacing.s12),
-                            CatalystTextField(
-                                controller: nameCtrl, label: 'Term Name'),
-                            const SizedBox(height: CatalystSpacing.s12),
-                            CatalystTextField(
-                              controller: numCtrl,
-                              label: 'Term Number',
-                              keyboardType: TextInputType.number,
-                            ),
-                          ],
-                        ),
-                      ),
-                      actions: [
-                        CatalystButton(
-                          label: 'Cancel',
-                          variant: CatalystButtonVariant.ghost,
-                          onPressed: () => Navigator.pop(context, false),
-                        ),
-                        CatalystButton(
-                          label: 'Create',
-                          onPressed: () => Navigator.pop(context, true),
-                        ),
-                      ],
-                    );
-                    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-                      await ref.read(academicRepositoryProvider).createTerm(
-                            collegeId: collegeId,
-                            academicYearId: selectedAy,
-                            name: nameCtrl.text,
-                            termNumber: int.tryParse(numCtrl.text) ?? 1,
-                            startDate: DateTime.now(),
-                            endDate: DateTime.now().add(const Duration(days: 150)),
-                          );
-                      ref.invalidate(termsProvider);
-                    }
-                  },
-                ),
-              ],
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(academicYearsProvider);
+        ref.invalidate(termsProvider);
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Academic Years',
+            subtitle: 'Switch active institutional cycle or provision a new year',
+            trailing: CleanButton(
+              label: 'Add Year',
+              icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAddYearPanel(context, ref, collegeId),
             ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        yearsAsync.when(
-          loading: () => const CatalystLoadingState(message: 'Loading years...'),
-          error: (e, _) => CatalystErrorState(
-              message: e.toString(),
-              onRetry: () => ref.invalidate(academicYearsProvider)),
-          data: (years) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Academic Years',
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: CatalystSpacing.s8),
-              if (years.isEmpty)
-                const CatalystEmptyState(
-                    icon: LucideIcons.calendar,
-                    title: 'No academic years',
-                    message: 'Add an academic year to unlock terms and classes.')
-              else
-                ...years.map((y) => Padding(
-                      padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                      child: CatalystCard(
-                        child: Wrap(
-                          spacing: CatalystSpacing.s12,
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(y.name,
-                                style: Theme.of(context).textTheme.titleMedium),
-                            Wrap(
-                              spacing: CatalystSpacing.s8,
-                              children: [
-                                CatalystBadge(
-                                  label: y.isCurrent ? 'CURRENT' : 'ARCHIVED',
-                                  tone: y.isCurrent
-                                      ? CatalystBadgeTone.success
-                                      : CatalystBadgeTone.neutral,
-                                ),
-                                if (!y.isCurrent)
-                                  CatalystButton(
-                                    label: 'Set Current',
-                                    variant: CatalystButtonVariant.secondary,
-                                    size: CatalystButtonSize.compact,
-                                    onPressed: () async {
-                                      await ref
-                                          .read(academicRepositoryProvider)
-                                          .setCurrentAcademicYear(
-                                              collegeId, y.id);
-                                      ref.invalidate(academicYearsProvider);
-                                    },
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    )),
-            ],
-          ),
-        ),
-        const SizedBox(height: CatalystSpacing.s20),
-        termsAsync.when(
-          loading: () => const SizedBox.shrink(),
-          error: (e, _) => Text('Terms error: $e'),
-          data: (terms) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Terms / Semesters',
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: CatalystSpacing.s8),
-              ...terms.map((t) => Padding(
-                    padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                    child: CatalystCard(
-                      child: Wrap(
-                        spacing: CatalystSpacing.s12,
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text('${t.name} (Term #${t.termNumber})',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          Wrap(
-                            spacing: CatalystSpacing.s8,
-                            children: [
-                              CatalystBadge(
-                                label: t.isCurrent ? 'ACTIVE' : 'INACTIVE',
-                                tone: t.isCurrent
-                                    ? CatalystBadgeTone.accent
-                                    : CatalystBadgeTone.neutral,
-                              ),
-                              if (!t.isCurrent)
-                                CatalystButton(
-                                  label: 'Set Active',
-                                  variant: CatalystButtonVariant.secondary,
-                                  size: CatalystButtonSize.compact,
-                                  onPressed: () async {
-                                    await ref
-                                        .read(academicRepositoryProvider)
-                                        .setCurrentTerm(collegeId, t.id);
-                                    ref.invalidate(termsProvider);
-                                  },
-                                ),
-                            ],
-                          ),
-                        ],
+            child: yearsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: ShadSkeleton(height: 120),
+              ),
+              error: (e, _) => CatalystErrorState(
+                message: e.toString(),
+                onRetry: () => ref.invalidate(academicYearsProvider),
+              ),
+              data: (years) => CatalystDataTable<AcademicYear>(
+                items: years,
+                embedded: true,
+                pageSize: 8,
+                emptyTitle: 'No academic years',
+                emptyMessage: 'Add an academic year to unlock terms and classes.',
+                columns: [
+                  CatalystColumn(
+                    label: 'Academic Year',
+                    sortValue: (y) => y.name,
+                    cellBuilder: (_, y) => Text(
+                      y.name,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: c.textPrimary,
                       ),
                     ),
-                  )),
-            ],
+                  ),
+                  CatalystColumn(
+                    label: 'Status',
+                    sortValue: (y) => y.isCurrent ? 'current' : 'archived',
+                    cellBuilder: (_, y) => CleanStatusBadge(
+                      label: y.isCurrent ? 'Current' : 'Archived',
+                      tone: y.isCurrent
+                          ? CleanStatusTone.success
+                          : CleanStatusTone.neutral,
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Actions',
+                    numeric: true,
+                    cellBuilder: (_, y) => y.isCurrent
+                        ? const SizedBox.shrink()
+                        : CleanButton(
+                            label: 'Set Current',
+                            variant: CleanButtonVariant.outline,
+                            size: CleanButtonSize.compact,
+                            onPressed: () async {
+                              final ok = await _confirmSideAction(
+                                context,
+                                title: 'Set Current Academic Year',
+                                subtitle: y.name,
+                                summary:
+                                    'Switching current academic year to ${y.name} makes it active for admissions, classes, and default filters.',
+                                confirmCheckboxLabel:
+                                    'Confirm switching active academic year to ${y.name}.',
+                                confirmButtonLabel: 'Confirm Switch',
+                              );
+                              if (!ok) return;
+                              await ref
+                                  .read(academicRepositoryProvider)
+                                  .setCurrentAcademicYear(collegeId, y.id);
+                              ref.invalidate(academicYearsProvider);
+                            },
+                          ),
+                  ),
+                ],
+                mobileCardBuilder: (_, y) => Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        y.name,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                    CleanStatusBadge(
+                      label: y.isCurrent ? 'Current' : 'Archived',
+                      tone: y.isCurrent
+                          ? CleanStatusTone.success
+                          : CleanStatusTone.neutral,
+                    ),
+                    if (!y.isCurrent) ...[
+                      const SizedBox(width: 8),
+                      CleanButton(
+                        label: 'Activate',
+                        variant: CleanButtonVariant.outline,
+                        size: CleanButtonSize.compact,
+                        onPressed: () async {
+                          final ok = await _confirmSideAction(
+                            context,
+                            title: 'Set Current Academic Year',
+                            subtitle: y.name,
+                            summary: 'Activate ${y.name} as current year?',
+                            confirmCheckboxLabel: 'Confirm activation.',
+                            confirmButtonLabel: 'Confirm',
+                          );
+                          if (!ok) return;
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .setCurrentAcademicYear(collegeId, y.id);
+                          ref.invalidate(academicYearsProvider);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Terms & Semesters',
+            subtitle: 'Active semesters across configured academic years',
+            trailing: CleanButton(
+              label: 'Add Term',
+              variant: CleanButtonVariant.outline,
+              icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAddTermPanel(
+                  context, ref, collegeId, yearsAsync.value ?? []),
+            ),
+            child: termsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: ShadSkeleton(height: 120),
+              ),
+              error: (e, _) => CatalystErrorState(
+                message: e.toString(),
+                onRetry: () => ref.invalidate(termsProvider),
+              ),
+              data: (terms) => CatalystDataTable<Term>(
+                items: terms,
+                embedded: true,
+                pageSize: 8,
+                emptyTitle: 'No terms configured',
+                emptyMessage: 'Add semesters under an academic year.',
+                columns: [
+                  CatalystColumn(
+                    label: 'Term',
+                    sortValue: (t) => t.termNumber,
+                    cellBuilder: (_, t) => Text(
+                      t.name,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Number',
+                    sortValue: (t) => t.termNumber,
+                    cellBuilder: (_, t) => Text(
+                      'Term #${t.termNumber}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: c.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Status',
+                    sortValue: (t) => t.isCurrent ? 'active' : 'inactive',
+                    cellBuilder: (_, t) => CleanStatusBadge(
+                      label: t.isCurrent ? 'Active' : 'Inactive',
+                      tone: t.isCurrent
+                          ? CleanStatusTone.blue
+                          : CleanStatusTone.neutral,
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Actions',
+                    numeric: true,
+                    cellBuilder: (_, t) => t.isCurrent
+                        ? const SizedBox.shrink()
+                        : CleanButton(
+                            label: 'Set Active',
+                            variant: CleanButtonVariant.outline,
+                            size: CleanButtonSize.compact,
+                            onPressed: () async {
+                              final ok = await _confirmSideAction(
+                                context,
+                                title: 'Set Active Term',
+                                subtitle: t.name,
+                                summary:
+                                    'Set ${t.name} as the current active term for timetables, attendance, and exams?',
+                                confirmCheckboxLabel:
+                                    'Confirm switching active term to ${t.name}.',
+                                confirmButtonLabel: 'Confirm Switch',
+                              );
+                              if (!ok) return;
+                              await ref
+                                  .read(academicRepositoryProvider)
+                                  .setCurrentTerm(collegeId, t.id);
+                              ref.invalidate(termsProvider);
+                            },
+                          ),
+                  ),
+                ],
+                mobileCardBuilder: (_, t) => Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${t.name} (Term #${t.termNumber})',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                    CleanStatusBadge(
+                      label: t.isCurrent ? 'Active' : 'Inactive',
+                      tone: t.isCurrent
+                          ? CleanStatusTone.blue
+                          : CleanStatusTone.neutral,
+                    ),
+                    if (!t.isCurrent) ...[
+                      const SizedBox(width: 8),
+                      CleanButton(
+                        label: 'Activate',
+                        variant: CleanButtonVariant.outline,
+                        size: CleanButtonSize.compact,
+                        onPressed: () async {
+                          final ok = await _confirmSideAction(
+                            context,
+                            title: 'Set Active Term',
+                            subtitle: t.name,
+                            summary: 'Activate ${t.name} as active term?',
+                            confirmCheckboxLabel: 'Confirm activation.',
+                            confirmButtonLabel: 'Confirm',
+                          );
+                          if (!ok) return;
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .setCurrentTerm(collegeId, t.id);
+                          ref.invalidate(termsProvider);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -330,276 +734,528 @@ class _YearsTermsTab extends ConsumerWidget {
 class _DeptsProgramsTab extends ConsumerWidget {
   const _DeptsProgramsTab();
 
+  Future<void> _openAddDeptPanel(
+      BuildContext context, WidgetRef ref, String collegeId) async {
+    final nameCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Create Department',
+      subtitle: 'Academic department & faculty home',
+      width: 440,
+      builder: (ctx, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(controller: nameCtrl, label: 'Department Name'),
+          const SizedBox(height: 12),
+          CatalystTextField(
+              controller: codeCtrl, label: 'Code (e.g. CSE, ECE)'),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm creating department.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Create',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (nameCtrl.text.trim().isEmpty ||
+                            codeCtrl.text.trim().isEmpty) {
+                          return;
+                        }
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createDepartment(
+                                collegeId: collegeId,
+                                name: nameCtrl.text,
+                                code: codeCtrl.text,
+                              );
+                          ref.invalidate(departmentsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    codeCtrl.dispose();
+  }
+
+  Future<void> _openAddProgramPanel(
+    BuildContext context,
+    WidgetRef ref,
+    String collegeId,
+    List<Department> depts,
+  ) async {
+    if (depts.isEmpty) {
+      CatalystToast.show(context, 'Create a department first.',
+          tone: CatalystToastTone.warning);
+      return;
+    }
+    var deptId = depts.first.id;
+    final nameCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Create Program / Degree',
+      subtitle: 'Degree track belonging to a department',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Department',
+            height: 40,
+            expandTrigger: true,
+            value: deptId,
+            options: [
+              for (final d in depts)
+                CleanDropdownOption(value: d.id, label: '${d.name} (${d.code})'),
+            ],
+            onChanged: (v) => setPanel(() => deptId = v),
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(
+              controller: nameCtrl, label: 'Program Name (e.g. B.Tech CSE)'),
+          const SizedBox(height: 12),
+          CatalystTextField(
+              controller: codeCtrl, label: 'Code (e.g. BTECH-CSE)'),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm creating program under selected department.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Create',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (nameCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createProgram(
+                                collegeId: collegeId,
+                                departmentId: deptId,
+                                name: nameCtrl.text,
+                                code: codeCtrl.text,
+                              );
+                          ref.invalidate(programsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    codeCtrl.dispose();
+  }
+
+  Future<void> _openAssignHodPanel(
+    BuildContext context,
+    WidgetRef ref,
+    Department dept,
+    List<FacultyMember> faculty,
+  ) async {
+    var selHod = dept.hodFacultyId;
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Assign Department HOD',
+      subtitle: '${dept.name} (${dept.code})',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String?>(
+            label: 'Head of Department',
+            height: 40,
+            expandTrigger: true,
+            value: selHod,
+            options: [
+              const CleanDropdownOption<String?>(value: null, label: 'None'),
+              for (final f in faculty)
+                CleanDropdownOption<String?>(
+                  value: f.id,
+                  label: '${f.profiles?['full_name'] ?? f.employeeId}',
+                ),
+            ],
+            onChanged: (v) => setPanel(() => selHod = v),
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm updating Head of Department for ${dept.code}.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Save',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .updateDepartmentHod(
+                                departmentId: dept.id,
+                                hodFacultyId: selHod,
+                              );
+                          ref.invalidate(departmentsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final deptsAsync = ref.watch(departmentsProvider);
     final progsAsync = ref.watch(programsProvider);
     final faculty = ref.watch(facultyListProvider).value ?? [];
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          runSpacing: CatalystSpacing.s8,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text('Departments & Programs',
-                style: Theme.of(context).textTheme.headlineSmall),
-            Wrap(
-              spacing: CatalystSpacing.s8,
-              children: [
-                CatalystButton(
-                  label: 'Add Dept',
-                  icon: LucideIcons.plus,
-                  onPressed: () async {
-                    final nameCtrl = TextEditingController();
-                    final codeCtrl = TextEditingController();
-                    final ok = await showCatalystDialog<bool>(
-                      context: context,
-                      title: 'Create Department',
-                      content: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CatalystTextField(
-                              controller: nameCtrl, label: 'Department Name'),
-                          const SizedBox(height: CatalystSpacing.s12),
-                          CatalystTextField(
-                              controller: codeCtrl,
-                              label: 'Code (e.g. CSE, ECE)'),
-                        ],
-                      ),
-                      actions: [
-                        CatalystButton(
-                          label: 'Cancel',
-                          variant: CatalystButtonVariant.ghost,
-                          onPressed: () => Navigator.pop(context, false),
-                        ),
-                        CatalystButton(
-                          label: 'Create',
-                          onPressed: () => Navigator.pop(context, true),
-                        ),
-                      ],
-                    );
-                    if (ok == true &&
-                        nameCtrl.text.trim().isNotEmpty &&
-                        codeCtrl.text.trim().isNotEmpty) {
-                      await ref
-                          .read(academicRepositoryProvider)
-                          .createDepartment(
-                            collegeId: collegeId,
-                            name: nameCtrl.text,
-                            code: codeCtrl.text,
-                          );
-                      ref.invalidate(departmentsProvider);
-                    }
-                  },
-                ),
-                CatalystButton(
-                  label: 'Add Program',
-                  variant: CatalystButtonVariant.secondary,
-                  icon: LucideIcons.plus,
-                  onPressed: () async {
-                    final depts = deptsAsync.value ?? [];
-                    if (depts.isEmpty) {
-                      CatalystToast.show(context, 'Create a department first.',
-                          tone: CatalystToastTone.warning);
-                      return;
-                    }
-                    var deptId = depts.first.id;
-                    final nameCtrl = TextEditingController();
-                    final codeCtrl = TextEditingController();
-                    final ok = await showCatalystDialog<bool>(
-                      context: context,
-                      title: 'Create Program / Degree',
-                      content: StatefulBuilder(
-                        builder: (ctx, setD) => Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            DropdownButtonFormField<String>(
-                              initialValue: deptId,
-                              decoration: const InputDecoration(
-                                  labelText: 'Department'),
-                              items: depts
-                                  .map((d) => DropdownMenuItem(
-                                      value: d.id,
-                                      child: Text('${d.name} (${d.code})')))
-                                  .toList(),
-                              onChanged: (v) =>
-                                  setD(() => deptId = v ?? deptId),
-                            ),
-                            const SizedBox(height: CatalystSpacing.s12),
-                            CatalystTextField(
-                                controller: nameCtrl,
-                                label: 'Program Name (e.g. B.Tech CSE)'),
-                            const SizedBox(height: CatalystSpacing.s12),
-                            CatalystTextField(
-                                controller: codeCtrl,
-                                label: 'Code (e.g. BTECH-CSE)'),
-                          ],
-                        ),
-                      ),
-                      actions: [
-                        CatalystButton(
-                          label: 'Cancel',
-                          variant: CatalystButtonVariant.ghost,
-                          onPressed: () => Navigator.pop(context, false),
-                        ),
-                        CatalystButton(
-                          label: 'Create',
-                          onPressed: () => Navigator.pop(context, true),
-                        ),
-                      ],
-                    );
-                    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-                      await ref.read(academicRepositoryProvider).createProgram(
-                            collegeId: collegeId,
-                            departmentId: deptId,
-                            name: nameCtrl.text,
-                            code: codeCtrl.text,
-                          );
-                      ref.invalidate(programsProvider);
-                    }
-                  },
-                ),
-              ],
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(departmentsProvider);
+        ref.invalidate(programsProvider);
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Departments',
+            subtitle: 'Institutional departments & assigned HODs',
+            trailing: CleanButton(
+              label: 'Add Dept',
+              icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAddDeptPanel(context, ref, collegeId),
             ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        deptsAsync.when(
-          loading: () =>
-              const CatalystLoadingState(message: 'Loading departments...'),
-          error: (e, _) => CatalystErrorState(
-              message: e.toString(),
-              onRetry: () => ref.invalidate(departmentsProvider)),
-          data: (depts) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Departments (${depts.length})',
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: CatalystSpacing.s8),
-              ...depts.map((d) {
-                final hod = faculty
-                    .where((f) => f.id == d.hodFacultyId)
-                    .firstOrNull;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                  child: CatalystCard(
-                    child: Wrap(
-                      spacing: CatalystSpacing.s12,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+            child: deptsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: ShadSkeleton(height: 140),
+              ),
+              error: (e, _) => CatalystErrorState(
+                message: e.toString(),
+                onRetry: () => ref.invalidate(departmentsProvider),
+              ),
+              data: (depts) => CatalystDataTable<Department>(
+                items: depts,
+                embedded: true,
+                pageSize: 8,
+                emptyTitle: 'No departments yet',
+                emptyMessage: 'Create a department to organize faculty & programs.',
+                columns: [
+                  CatalystColumn(
+                    label: 'Department',
+                    sortValue: (d) => d.name,
+                    cellBuilder: (_, d) => Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(d.name,
-                                style: Theme.of(context).textTheme.titleMedium),
-                            Text(
-                              'HOD: ${hod?.profiles?['full_name'] ?? 'Not assigned'}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
+                        Text(
+                          d.name,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                          ),
                         ),
-                        Wrap(
-                          spacing: CatalystSpacing.s8,
-                          children: [
-                            CatalystBadge(label: d.code),
-                            if (faculty.isNotEmpty)
-                              CatalystButton(
-                                label: 'Assign HOD',
-                                variant: CatalystButtonVariant.secondary,
-                                size: CatalystButtonSize.compact,
-                                onPressed: () async {
-                                  var selHod = d.hodFacultyId;
-                                  final ok = await showCatalystDialog<bool>(
-                                    context: context,
-                                    title: 'Assign Department HOD — ${d.code}',
-                                    content: StatefulBuilder(
-                                      builder: (ctx, setD) =>
-                                          DropdownButtonFormField<String?>(
-                                        initialValue: selHod,
-                                        decoration: const InputDecoration(
-                                            labelText: 'Head of Department'),
-                                        items: [
-                                          const DropdownMenuItem<String?>(
-                                              value: null,
-                                              child: Text('None')),
-                                          ...faculty.map((f) =>
-                                              DropdownMenuItem<String?>(
-                                                value: f.id,
-                                                child: Text(
-                                                    '${f.profiles?['full_name'] ?? f.employeeId}'),
-                                              )),
-                                        ],
-                                        onChanged: (v) =>
-                                            setD(() => selHod = v),
-                                      ),
-                                    ),
-                                    actions: [
-                                      CatalystButton(
-                                          label: 'Cancel',
-                                          variant: CatalystButtonVariant.ghost,
-                                          onPressed: () =>
-                                              Navigator.pop(context, false)),
-                                      CatalystButton(
-                                          label: 'Save',
-                                          onPressed: () =>
-                                              Navigator.pop(context, true)),
-                                    ],
-                                  );
-                                  if (ok == true) {
-                                    await ref
-                                        .read(academicRepositoryProvider)
-                                        .updateDepartmentHod(
-                                          departmentId: d.id,
-                                          hodFacultyId: selHod,
-                                        );
-                                    ref.invalidate(departmentsProvider);
-                                  }
-                                },
-                              ),
-                          ],
+                        const SizedBox(width: 8),
+                        CleanStatusBadge(
+                          label: d.code,
+                          tone: CleanStatusTone.neutral,
                         ),
                       ],
                     ),
                   ),
-                );
-              }),
-            ],
+                  CatalystColumn(
+                    label: 'Head of Department',
+                    cellBuilder: (_, d) {
+                      final hod = faculty
+                          .where((f) => f.id == d.hodFacultyId)
+                          .firstOrNull;
+                      return Text(
+                        hod?.profiles?['full_name']?.toString() ?? 'Not assigned',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: hod != null ? c.textPrimary : c.textMuted,
+                        ),
+                      );
+                    },
+                  ),
+                  CatalystColumn(
+                    label: 'Actions',
+                    numeric: true,
+                    cellBuilder: (_, d) => faculty.isEmpty
+                        ? const SizedBox.shrink()
+                        : CleanButton(
+                            label: 'Assign HOD',
+                            variant: CleanButtonVariant.outline,
+                            size: CleanButtonSize.compact,
+                            onPressed: () =>
+                                _openAssignHodPanel(context, ref, d, faculty),
+                          ),
+                  ),
+                ],
+                mobileCardBuilder: (_, d) {
+                  final hod = faculty
+                      .where((f) => f.id == d.hodFacultyId)
+                      .firstOrNull;
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${d.name} (${d.code})',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'HOD: ${hod?.profiles?['full_name'] ?? 'Not assigned'}',
+                              style: TextStyle(
+                                  fontSize: 12, color: c.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (faculty.isNotEmpty)
+                        CleanButton(
+                          label: 'HOD',
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () =>
+                              _openAssignHodPanel(context, ref, d, faculty),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: CatalystSpacing.s20),
-        progsAsync.when(
-          loading: () => const SizedBox.shrink(),
-          error: (e, _) => Text('Error: $e'),
-          data: (progs) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Programs (${progs.length})',
-                  style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: CatalystSpacing.s8),
-              ...progs.map((p) => Padding(
-                    padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                    child: CatalystCard(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Programs & Degrees',
+            subtitle: 'Undergraduate and graduate programs',
+            trailing: CleanButton(
+              label: 'Add Program',
+              variant: CleanButtonVariant.outline,
+              icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAddProgramPanel(
+                  context, ref, collegeId, deptsAsync.value ?? []),
+            ),
+            child: progsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: ShadSkeleton(height: 120),
+              ),
+              error: (e, _) => CatalystErrorState(
+                message: e.toString(),
+                onRetry: () => ref.invalidate(programsProvider),
+              ),
+              data: (progs) => CatalystDataTable<Program>(
+                items: progs,
+                embedded: true,
+                pageSize: 8,
+                emptyTitle: 'No programs yet',
+                emptyMessage: 'Create a program under a department.',
+                columns: [
+                  CatalystColumn(
+                    label: 'Program',
+                    sortValue: (p) => p.name,
+                    cellBuilder: (_, p) => Text(
+                      p.name,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Code',
+                    sortValue: (p) => p.code,
+                    cellBuilder: (_, p) => CleanStatusBadge(
+                      label: p.code,
+                      tone: CleanStatusTone.neutral,
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Structure',
+                    numeric: true,
+                    cellBuilder: (_, p) => Text(
+                      '${p.durationYears} yrs / ${p.totalSemesters} sem',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: c.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+                mobileCardBuilder: (_, p) => Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                              '${p.name} (${p.durationYears} yrs / ${p.totalSemesters} sem)',
-                              style: Theme.of(context).textTheme.titleMedium),
-                          CatalystBadge(label: p.code),
+                            p.name,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            '${p.durationYears} yrs / ${p.totalSemesters} sem',
+                            style: TextStyle(
+                                fontSize: 12, color: c.textSecondary),
+                          ),
                         ],
                       ),
                     ),
-                  )),
-            ],
+                    CleanStatusBadge(
+                      label: p.code,
+                      tone: CleanStatusTone.neutral,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -607,8 +1263,429 @@ class _DeptsProgramsTab extends ConsumerWidget {
 class _ClassesRoomsTab extends ConsumerWidget {
   const _ClassesRoomsTab();
 
+  Future<void> _openAddClassPanel(
+    BuildContext context,
+    WidgetRef ref,
+    String collegeId,
+    List<Program> progs,
+    List<AcademicYear> years,
+  ) async {
+    if (progs.isEmpty || years.isEmpty) {
+      CatalystToast.show(context, 'Need at least one Program & Academic Year.',
+          tone: CatalystToastTone.warning);
+      return;
+    }
+    var progId = progs.first.id;
+    var ayId = years.first.id;
+    final nameCtrl = TextEditingController();
+    final yrCtrl = TextEditingController(text: '1');
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Create Class',
+      subtitle: 'Program cohort linked to an academic year',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Program',
+            height: 40,
+            expandTrigger: true,
+            value: progId,
+            options: [
+              for (final p in progs)
+                CleanDropdownOption(value: p.id, label: p.name),
+            ],
+            onChanged: (v) => setPanel(() => progId = v),
+          ),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Academic Year',
+            height: 40,
+            expandTrigger: true,
+            value: ayId,
+            options: [
+              for (final y in years)
+                CleanDropdownOption(value: y.id, label: y.name),
+            ],
+            onChanged: (v) => setPanel(() => ayId = v),
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(
+              controller: nameCtrl, label: 'Class Name (e.g. 2nd Year CSE)'),
+          const SizedBox(height: 12),
+          CatalystTextField(
+            controller: yrCtrl,
+            label: 'Year Number',
+            keyboardType: TextInputType.number,
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm creating class.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Create',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (nameCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref.read(academicRepositoryProvider).createClass(
+                                collegeId: collegeId,
+                                programId: progId,
+                                academicYearId: ayId,
+                                name: nameCtrl.text,
+                                yearNumber: int.tryParse(yrCtrl.text) ?? 1,
+                              );
+                          ref.invalidate(classesProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    yrCtrl.dispose();
+  }
+
+  Future<void> _openAddSectionPanel(
+    BuildContext context,
+    WidgetRef ref,
+    String collegeId,
+    List<AcademicClass> classes,
+  ) async {
+    if (classes.isEmpty) {
+      CatalystToast.show(context, 'Create a class first.',
+          tone: CatalystToastTone.warning);
+      return;
+    }
+    var classId = classes.first.id;
+    final nameCtrl = TextEditingController(text: 'A');
+    final capCtrl = TextEditingController(text: '60');
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Create Section',
+      subtitle: 'Class subdivision with student seat capacity',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Class',
+            height: 40,
+            expandTrigger: true,
+            value: classId,
+            options: [
+              for (final cl in classes)
+                CleanDropdownOption(value: cl.id, label: cl.name),
+            ],
+            onChanged: (v) => setPanel(() => classId = v),
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(
+              controller: nameCtrl, label: 'Section Name (e.g. A)'),
+          const SizedBox(height: 12),
+          CatalystTextField(
+            controller: capCtrl,
+            label: 'Capacity',
+            keyboardType: TextInputType.number,
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm creating section.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Create',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (nameCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createSection(
+                                collegeId: collegeId,
+                                classId: classId,
+                                name: nameCtrl.text,
+                                capacity: int.tryParse(capCtrl.text) ?? 60,
+                              );
+                          ref.invalidate(sectionsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    capCtrl.dispose();
+  }
+
+  Future<void> _openAddRoomPanel(
+      BuildContext context, WidgetRef ref, String collegeId) async {
+    final nameCtrl = TextEditingController();
+    final bldgCtrl = TextEditingController();
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Add Classroom / Lab',
+      subtitle: 'Physical teaching room for timetable clash detection',
+      width: 440,
+      builder: (ctx, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(
+              controller: nameCtrl, label: 'Room Name (e.g. LH-101)'),
+          const SizedBox(height: 12),
+          CatalystTextField(controller: bldgCtrl, label: 'Building / Block'),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm adding room.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Add',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (nameCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref.read(academicRepositoryProvider).createRoom(
+                                collegeId: collegeId,
+                                name: nameCtrl.text,
+                                building: bldgCtrl.text,
+                              );
+                          ref.invalidate(roomsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    bldgCtrl.dispose();
+  }
+
+  Future<void> _openAssignClassTeacherPanel(
+    BuildContext context,
+    WidgetRef ref,
+    Section sec,
+    List<FacultyMember> faculty,
+  ) async {
+    var ct = sec.classTeacherFacultyId;
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Assign Class Teacher',
+      subtitle: 'Section ${sec.name} coordinator',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String?>(
+            label: 'Class Teacher',
+            height: 40,
+            expandTrigger: true,
+            value: ct,
+            options: [
+              const CleanDropdownOption<String?>(
+                  value: null, label: 'Unassigned'),
+              for (final f in faculty)
+                CleanDropdownOption<String?>(
+                  value: f.id,
+                  label: '${f.profiles?['full_name'] ?? f.employeeId}',
+                ),
+            ],
+            onChanged: (v) => setPanel(() => ct = v),
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm assigning class teacher for Section ${sec.name}.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Save',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .updateSectionClassTeacher(
+                                sectionId: sec.id,
+                                classTeacherFacultyId: ct,
+                              );
+                          ref.invalidate(sectionsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final years = ref.watch(academicYearsProvider).value ?? [];
     final progs = ref.watch(programsProvider).value ?? [];
@@ -618,301 +1695,209 @@ class _ClassesRoomsTab extends ConsumerWidget {
     final faculty = ref.watch(facultyListProvider).value ?? [];
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s8,
-          runSpacing: CatalystSpacing.s8,
-          children: [
-            CatalystButton(
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(classesProvider);
+        ref.invalidate(sectionsProvider);
+        ref.invalidate(roomsProvider);
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Classes',
+            subtitle: 'Program cohorts per study year',
+            trailing: CleanButton(
               label: 'Add Class',
               icon: LucideIcons.plus,
-              onPressed: () async {
-                if (progs.isEmpty || years.isEmpty) {
-                  CatalystToast.show(
-                      context, 'Need at least one Program & Academic Year.',
-                      tone: CatalystToastTone.warning);
-                  return;
-                }
-                var progId = progs.first.id;
-                var ayId = years.first.id;
-                final nameCtrl = TextEditingController();
-                final yrCtrl = TextEditingController(text: '1');
-                final ok = await showCatalystDialog<bool>(
-                  context: context,
-                  title: 'Create Class',
-                  content: StatefulBuilder(
-                    builder: (ctx, setD) => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: progId,
-                          decoration:
-                              const InputDecoration(labelText: 'Program'),
-                          items: progs
-                              .map((p) => DropdownMenuItem(
-                                  value: p.id, child: Text(p.name)))
-                              .toList(),
-                          onChanged: (v) => setD(() => progId = v ?? progId),
-                        ),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        DropdownButtonFormField<String>(
-                          initialValue: ayId,
-                          decoration:
-                              const InputDecoration(labelText: 'Academic Year'),
-                          items: years
-                              .map((y) => DropdownMenuItem(
-                                  value: y.id, child: Text(y.name)))
-                              .toList(),
-                          onChanged: (v) => setD(() => ayId = v ?? ayId),
-                        ),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        CatalystTextField(
-                            controller: nameCtrl,
-                            label: 'Class Name (e.g. 2nd Year CSE)'),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        CatalystTextField(
-                            controller: yrCtrl,
-                            label: 'Year Number',
-                            keyboardType: TextInputType.number),
-                      ],
+              size: CleanButtonSize.compact,
+              onPressed: () =>
+                  _openAddClassPanel(context, ref, collegeId, progs, years),
+            ),
+            child: CatalystDataTable<AcademicClass>(
+              items: classesAsync.value ?? [],
+              embedded: true,
+              pageSize: 6,
+              emptyTitle: 'No classes created',
+              emptyMessage: 'Create classes under configured programs.',
+              columns: [
+                CatalystColumn(
+                  label: 'Class',
+                  sortValue: (cl) => cl.name,
+                  cellBuilder: (_, cl) => Text(
+                    cl.name,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: c.textPrimary,
                     ),
                   ),
-                  actions: [
-                    CatalystButton(
-                        label: 'Cancel',
-                        variant: CatalystButtonVariant.ghost,
-                        onPressed: () => Navigator.pop(context, false)),
-                    CatalystButton(
-                        label: 'Create',
-                        onPressed: () => Navigator.pop(context, true)),
-                  ],
-                );
-                if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-                  await ref.read(academicRepositoryProvider).createClass(
-                        collegeId: collegeId,
-                        programId: progId,
-                        academicYearId: ayId,
-                        name: nameCtrl.text,
-                        yearNumber: int.tryParse(yrCtrl.text) ?? 1,
-                      );
-                  ref.invalidate(classesProvider);
-                }
-              },
-            ),
-            CatalystButton(
-              label: 'Add Section',
-              variant: CatalystButtonVariant.secondary,
-              icon: LucideIcons.plus,
-              onPressed: () async {
-                final classes = classesAsync.value ?? [];
-                if (classes.isEmpty) {
-                  CatalystToast.show(context, 'Create a class first.',
-                      tone: CatalystToastTone.warning);
-                  return;
-                }
-                var classId = classes.first.id;
-                final nameCtrl = TextEditingController(text: 'A');
-                final capCtrl = TextEditingController(text: '60');
-                final ok = await showCatalystDialog<bool>(
-                  context: context,
-                  title: 'Create Section',
-                  content: StatefulBuilder(
-                    builder: (ctx, setD) => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: classId,
-                          decoration: const InputDecoration(labelText: 'Class'),
-                          items: classes
-                              .map((c) => DropdownMenuItem(
-                                  value: c.id, child: Text(c.name)))
-                              .toList(),
-                          onChanged: (v) => setD(() => classId = v ?? classId),
-                        ),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        CatalystTextField(
-                            controller: nameCtrl, label: 'Section Name (e.g. A)'),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        CatalystTextField(
-                            controller: capCtrl,
-                            label: 'Capacity',
-                            keyboardType: TextInputType.number),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    CatalystButton(
-                        label: 'Cancel',
-                        variant: CatalystButtonVariant.ghost,
-                        onPressed: () => Navigator.pop(context, false)),
-                    CatalystButton(
-                        label: 'Create',
-                        onPressed: () => Navigator.pop(context, true)),
-                  ],
-                );
-                if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-                  await ref.read(academicRepositoryProvider).createSection(
-                        collegeId: collegeId,
-                        classId: classId,
-                        name: nameCtrl.text,
-                        capacity: int.tryParse(capCtrl.text) ?? 60,
-                      );
-                  ref.invalidate(sectionsProvider);
-                }
-              },
-            ),
-            CatalystButton(
-              label: 'Add Room',
-              variant: CatalystButtonVariant.secondary,
-              icon: LucideIcons.plus,
-              onPressed: () async {
-                final nameCtrl = TextEditingController();
-                final bldgCtrl = TextEditingController();
-                final ok = await showCatalystDialog<bool>(
-                  context: context,
-                  title: 'Add Classroom / Lab',
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CatalystTextField(
-                          controller: nameCtrl, label: 'Room Name (e.g. LH-101)'),
-                      const SizedBox(height: CatalystSpacing.s12),
-                      CatalystTextField(
-                          controller: bldgCtrl, label: 'Building / Block'),
-                    ],
-                  ),
-                  actions: [
-                    CatalystButton(
-                        label: 'Cancel',
-                        variant: CatalystButtonVariant.ghost,
-                        onPressed: () => Navigator.pop(context, false)),
-                    CatalystButton(
-                        label: 'Add',
-                        onPressed: () => Navigator.pop(context, true)),
-                  ],
-                );
-                if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-                  await ref.read(academicRepositoryProvider).createRoom(
-                        collegeId: collegeId,
-                        name: nameCtrl.text,
-                        building: bldgCtrl.text,
-                      );
-                  ref.invalidate(roomsProvider);
-                }
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        Text('Classes (${classesAsync.value?.length ?? 0})',
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: CatalystSpacing.s8),
-        ...?(classesAsync.value?.map((c) => Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-              child: CatalystCard(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(c.name, style: Theme.of(context).textTheme.titleMedium),
-                    CatalystBadge(label: 'Year ${c.yearNumber}'),
-                  ],
                 ),
-              ),
-            ))),
-        const SizedBox(height: CatalystSpacing.s16),
-        Text('Sections (${sectionsAsync.value?.length ?? 0})',
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: CatalystSpacing.s8),
-        for (final s in sectionsAsync.value ?? <Section>[])
-          Padding(
-            padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-            child: CatalystCard(
-              child: Wrap(
-                spacing: CatalystSpacing.s12,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Section ${s.name} (Capacity ${s.capacity})',
-                          style: Theme.of(context).textTheme.titleSmall),
-                      Text(
-                        'Class Teacher: ${faculty.where((f) => f.id == s.classTeacherFacultyId).firstOrNull?.profiles?['full_name'] ?? 'Unassigned'}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+                CatalystColumn(
+                  label: 'Year',
+                  numeric: true,
+                  sortValue: (cl) => cl.yearNumber,
+                  cellBuilder: (_, cl) => CleanStatusBadge(
+                    label: 'Year ${cl.yearNumber}',
+                    tone: CleanStatusTone.neutral,
                   ),
-                  if (faculty.isNotEmpty)
-                    CatalystButton(
-                      label: 'Class Teacher',
-                      variant: CatalystButtonVariant.secondary,
-                      size: CatalystButtonSize.compact,
-                      onPressed: () async {
-                        var ct = s.classTeacherFacultyId;
-                        final ok = await showCatalystDialog<bool>(
-                          context: context,
-                          title: 'Assign Class Teacher — Section ${s.name}',
-                          content: StatefulBuilder(
-                            builder: (ctx, setD) =>
-                                DropdownButtonFormField<String?>(
-                              initialValue: ct,
-                              decoration: const InputDecoration(
-                                  labelText: 'Class Teacher'),
-                              items: [
-                                const DropdownMenuItem<String?>(
-                                    value: null, child: Text('Unassigned')),
-                                ...faculty.map((f) => DropdownMenuItem<String?>(
-                                      value: f.id,
-                                      child: Text(
-                                          '${f.profiles?['full_name'] ?? f.employeeId}'),
-                                    )),
-                              ],
-                              onChanged: (v) => setD(() => ct = v),
-                            ),
-                          ),
-                          actions: [
-                            CatalystButton(
-                                label: 'Cancel',
-                                variant: CatalystButtonVariant.ghost,
-                                onPressed: () => Navigator.pop(context, false)),
-                            CatalystButton(
-                                label: 'Save',
-                                onPressed: () => Navigator.pop(context, true)),
-                          ],
-                        );
-                        if (ok == true) {
-                          await ref
-                              .read(academicRepositoryProvider)
-                              .updateSectionClassTeacher(
-                                sectionId: s.id,
-                                classTeacherFacultyId: ct,
-                              );
-                          ref.invalidate(sectionsProvider);
-                        }
-                      },
-                    ),
+                ),
+              ],
+              mobileCardBuilder: (_, cl) => Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(cl.name,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600, color: c.textPrimary)),
+                  CleanStatusBadge(
+                      label: 'Year ${cl.yearNumber}',
+                      tone: CleanStatusTone.neutral),
                 ],
               ),
             ),
           ),
-        const SizedBox(height: CatalystSpacing.s16),
-        Text('Rooms (${roomsAsync.value?.length ?? 0})',
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: CatalystSpacing.s8),
-        Wrap(
-          spacing: CatalystSpacing.s8,
-          runSpacing: CatalystSpacing.s8,
-          children: [
-            for (final r in roomsAsync.value ?? <Map<String, dynamic>>[])
-              CatalystBadge(
-                label: '${r['name']} (${r['building'] ?? 'Main'})',
-              ),
-          ],
-        ),
-      ],
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Sections & Class Teachers',
+            subtitle: 'Student groups and assigned faculty mentors',
+            trailing: CleanButton(
+              label: 'Add Section',
+              variant: CleanButtonVariant.outline,
+              icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAddSectionPanel(
+                  context, ref, collegeId, classesAsync.value ?? []),
+            ),
+            child: CatalystDataTable<Section>(
+              items: sectionsAsync.value ?? [],
+              embedded: true,
+              pageSize: 6,
+              emptyTitle: 'No sections created',
+              emptyMessage: 'Add sections inside a class.',
+              columns: [
+                CatalystColumn(
+                  label: 'Section',
+                  sortValue: (s) => s.name,
+                  cellBuilder: (_, s) => Text(
+                    'Section ${s.name}',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                CatalystColumn(
+                  label: 'Capacity',
+                  sortValue: (s) => s.capacity,
+                  cellBuilder: (_, s) => Text(
+                    '${s.capacity} seats',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: c.textSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                CatalystColumn(
+                  label: 'Class Teacher',
+                  cellBuilder: (_, s) {
+                    final ct = faculty
+                        .where((f) => f.id == s.classTeacherFacultyId)
+                        .firstOrNull;
+                    return Text(
+                      ct?.profiles?['full_name']?.toString() ?? 'Unassigned',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: ct != null ? c.textPrimary : c.textMuted,
+                      ),
+                    );
+                  },
+                ),
+                CatalystColumn(
+                  label: 'Actions',
+                  numeric: true,
+                  cellBuilder: (_, s) => faculty.isEmpty
+                      ? const SizedBox.shrink()
+                      : CleanButton(
+                          label: 'Class Teacher',
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _openAssignClassTeacherPanel(
+                              context, ref, s, faculty),
+                        ),
+                ),
+              ],
+              mobileCardBuilder: (_, s) {
+                final ct = faculty
+                    .where((f) => f.id == s.classTeacherFacultyId)
+                    .firstOrNull;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Section ${s.name} (Cap ${s.capacity})',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary),
+                          ),
+                          Text(
+                            'CT: ${ct?.profiles?['full_name'] ?? 'Unassigned'}',
+                            style: TextStyle(
+                                fontSize: 12, color: c.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (faculty.isNotEmpty)
+                      CleanButton(
+                        label: 'Assign',
+                        variant: CleanButtonVariant.outline,
+                        size: CleanButtonSize.compact,
+                        onPressed: () => _openAssignClassTeacherPanel(
+                            context, ref, s, faculty),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.all(16),
+            title: 'Classrooms & Labs (${roomsAsync.value?.length ?? 0})',
+            subtitle: 'Physical teaching locations',
+            trailing: CleanButton(
+              label: 'Add Room',
+              variant: CleanButtonVariant.outline,
+              icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAddRoomPanel(context, ref, collegeId),
+            ),
+            child: (roomsAsync.value ?? []).isEmpty
+                ? Text(
+                    'No rooms registered yet.',
+                    style: TextStyle(fontSize: 13, color: c.textMuted),
+                  )
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final r in roomsAsync.value ?? <Map<String, dynamic>>[])
+                        CleanStatusBadge(
+                          label: '${r['name']} (${r['building'] ?? 'Main'})',
+                          tone: CleanStatusTone.neutral,
+                        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -948,165 +1933,314 @@ class _CurriculumTabState extends ConsumerState<_CurriculumTab> {
     }
   }
 
+  Future<void> _openAttachPanel(
+    String collegeId,
+    List<Program> progs,
+    List<Subject> subs,
+  ) async {
+    var progId = progs.first.id;
+    var subId = subs.first.id;
+    final yrCtrl = TextEditingController(text: '1');
+    final termCtrl = TextEditingController(text: '1');
+    var isElective = false;
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Map Subject to Curriculum',
+      subtitle: 'Assign subject to program study year and semester',
+      width: 440,
+      builder: (ctx, setPanel) {
+        final c = ctx.clean;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CleanDropdown<String>(
+              label: 'Program',
+              height: 40,
+              expandTrigger: true,
+              value: progId,
+              options: [
+                for (final p in progs)
+                  CleanDropdownOption(value: p.id, label: p.name),
+              ],
+              onChanged: (v) => setPanel(() => progId = v),
+            ),
+            const SizedBox(height: 12),
+            CleanDropdown<String>(
+              label: 'Subject',
+              height: 40,
+              expandTrigger: true,
+              value: subId,
+              options: [
+                for (final s in subs)
+                  CleanDropdownOption(
+                      value: s.id, label: '${s.code} - ${s.name}'),
+              ],
+              onChanged: (v) => setPanel(() => subId = v),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: CatalystTextField(
+                    controller: yrCtrl,
+                    label: 'Study Year',
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: CatalystTextField(
+                    controller: termCtrl,
+                    label: 'Term / Sem No.',
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: c.canvasBackground,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                border: Border.all(color: c.borderLight),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Elective Course',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                  CleanSwitch(
+                    value: isElective,
+                    onChanged: (v) => setPanel(() => isElective = v),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm mapping subject to program curriculum.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Save',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createProgramSubject(
+                                collegeId: collegeId,
+                                programId: progId,
+                                subjectId: subId,
+                                studyYear: int.tryParse(yrCtrl.text) ?? 1,
+                                termNumber: int.tryParse(termCtrl.text) ?? 1,
+                                isElective: isElective,
+                              );
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          _load();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    yrCtrl.dispose();
+    termCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final progs = ref.watch(programsProvider).value ?? [];
     final subs = ref.watch(subjectsProvider).value ?? [];
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text('Program Curriculum Mapping',
-                style: Theme.of(context).textTheme.headlineSmall),
-            CatalystButton(
-              label: 'Attach Subject to Program',
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Program Curriculum Mapping',
+            subtitle: 'Subjects linked per program study year & term',
+            trailing: CleanButton(
+              label: 'Attach Subject',
               icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
               onPressed: (progs.isEmpty || subs.isEmpty)
                   ? null
-                  : () async {
-                      var progId = progs.first.id;
-                      var subId = subs.first.id;
-                      final yrCtrl = TextEditingController(text: '1');
-                      final termCtrl = TextEditingController(text: '1');
-                      var isElective = false;
-                      final ok = await showCatalystDialog<bool>(
-                        context: context,
-                        title: 'Map Subject to Curriculum',
-                        content: StatefulBuilder(
-                          builder: (ctx, setD) => Column(
-                            mainAxisSize: MainAxisSize.min,
+                  : () => _openAttachPanel(collegeId, progs, subs),
+            ),
+            child: _loading
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: ShadSkeleton(height: 160),
+                  )
+                : CatalystDataTable<Map<String, dynamic>>(
+                    items: _items,
+                    embedded: true,
+                    pageSize: 10,
+                    emptyTitle: 'No curriculum mappings yet',
+                    emptyMessage:
+                        'Attach subjects to each program year & semester.',
+                    columns: [
+                      CatalystColumn(
+                        label: 'Program & Year',
+                        cellBuilder: (_, row) => Text(
+                          '${row['programs']?['code'] ?? ''} • Yr ${row['study_year']} Sem ${row['term_number']}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                      CatalystColumn(
+                        label: 'Subject',
+                        cellBuilder: (_, row) => Text(
+                          '${row['subjects']?['code'] ?? ''} ${row['subjects']?['name'] ?? ''}',
+                          style:
+                              TextStyle(fontSize: 13, color: c.textSecondary),
+                        ),
+                      ),
+                      CatalystColumn(
+                        label: 'Kind',
+                        cellBuilder: (_, row) => CleanStatusBadge(
+                          label: row['is_elective'] == true
+                              ? 'Elective'
+                              : 'Core',
+                          tone: row['is_elective'] == true
+                              ? CleanStatusTone.warning
+                              : CleanStatusTone.neutral,
+                        ),
+                      ),
+                      CatalystColumn(
+                        label: 'Actions',
+                        numeric: true,
+                        cellBuilder: (_, row) => IconButton(
+                          tooltip: 'Remove mapping',
+                          icon: Icon(LucideIcons.trash2,
+                              size: 15, color: c.destructive),
+                          onPressed: () async {
+                            final ok = await _confirmSideAction(
+                              context,
+                              title: 'Remove Curriculum Link',
+                              subtitle:
+                                  '${row['subjects']?['code'] ?? ''} ${row['subjects']?['name'] ?? ''}',
+                              summary:
+                                  'Remove this subject from ${row['programs']?['code'] ?? ''} Yr ${row['study_year']} Sem ${row['term_number']}?',
+                              confirmCheckboxLabel:
+                                  'Confirm removing this curriculum mapping.',
+                              confirmButtonLabel: 'Remove',
+                              destructive: true,
+                            );
+                            if (!ok) return;
+                            await ref
+                                .read(academicRepositoryProvider)
+                                .deleteProgramSubject(row['id'].toString());
+                            _load();
+                          },
+                        ),
+                      ),
+                    ],
+                    mobileCardBuilder: (_, row) => Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              DropdownButtonFormField<String>(
-                                initialValue: progId,
-                                decoration:
-                                    const InputDecoration(labelText: 'Program'),
-                                items: progs
-                                    .map((p) => DropdownMenuItem(
-                                        value: p.id, child: Text(p.name)))
-                                    .toList(),
-                                onChanged: (v) =>
-                                    setD(() => progId = v ?? progId),
+                              Text(
+                                '${row['subjects']?['code'] ?? ''} ${row['subjects']?['name'] ?? ''}',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary),
                               ),
-                              const SizedBox(height: CatalystSpacing.s8),
-                              DropdownButtonFormField<String>(
-                                initialValue: subId,
-                                decoration:
-                                    const InputDecoration(labelText: 'Subject'),
-                                items: subs
-                                    .map((s) => DropdownMenuItem(
-                                        value: s.id,
-                                        child: Text('${s.code} - ${s.name}')))
-                                    .toList(),
-                                onChanged: (v) =>
-                                    setD(() => subId = v ?? subId),
-                              ),
-                              const SizedBox(height: CatalystSpacing.s8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: CatalystTextField(
-                                      controller: yrCtrl,
-                                      label: 'Study Year',
-                                      keyboardType: TextInputType.number,
-                                    ),
-                                  ),
-                                  const SizedBox(width: CatalystSpacing.s8),
-                                  Expanded(
-                                    child: CatalystTextField(
-                                      controller: termCtrl,
-                                      label: 'Term/Sem No.',
-                                      keyboardType: TextInputType.number,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              CheckboxListTile(
-                                value: isElective,
-                                title: const Text('Elective Course'),
-                                onChanged: (v) =>
-                                    setD(() => isElective = v ?? false),
+                              Text(
+                                '${row['programs']?['code'] ?? ''} Yr ${row['study_year']} Sem ${row['term_number']}',
+                                style: TextStyle(
+                                    fontSize: 12, color: c.textSecondary),
                               ),
                             ],
                           ),
                         ),
-                        actions: [
-                          CatalystButton(
-                              label: 'Cancel',
-                              variant: CatalystButtonVariant.ghost,
-                              onPressed: () => Navigator.pop(context, false)),
-                          CatalystButton(
-                              label: 'Save',
-                              onPressed: () => Navigator.pop(context, true)),
-                        ],
-                      );
-                      if (ok == true) {
-                        await ref
-                            .read(academicRepositoryProvider)
-                            .createProgramSubject(
-                              collegeId: collegeId,
-                              programId: progId,
-                              subjectId: subId,
-                              studyYear: int.tryParse(yrCtrl.text) ?? 1,
-                              termNumber: int.tryParse(termCtrl.text) ?? 1,
-                              isElective: isElective,
+                        IconButton(
+                          icon: Icon(LucideIcons.trash2,
+                              size: 15, color: c.destructive),
+                          onPressed: () async {
+                            final ok = await _confirmSideAction(
+                              context,
+                              title: 'Remove Curriculum Link',
+                              subtitle:
+                                  '${row['subjects']?['code'] ?? ''}',
+                              summary: 'Remove curriculum mapping?',
+                              confirmCheckboxLabel: 'Confirm removal.',
+                              confirmButtonLabel: 'Remove',
+                              destructive: true,
                             );
-                        _load();
-                      }
-                    },
-            ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        if (_loading)
-          const CatalystLoadingState(message: 'Loading program curriculum...')
-        else if (_items.isEmpty)
-          const CatalystEmptyState(
-            icon: LucideIcons.layers,
-            title: 'No curriculum mappings yet',
-            message: 'Attach subjects to each program year & semester.',
-          )
-        else
-          ..._items.map((row) => Padding(
-                padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                child: CatalystCard(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${row['programs']?['code'] ?? ''} Yr ${row['study_year']} Sem ${row['term_number']}  ->  ${row['subjects']?['code'] ?? ''} ${row['subjects']?['name'] ?? ''}',
-                          style: Theme.of(context).textTheme.titleSmall,
+                            if (!ok) return;
+                            await ref
+                                .read(academicRepositoryProvider)
+                                .deleteProgramSubject(row['id'].toString());
+                            _load();
+                          },
                         ),
-                      ),
-                      Row(
-                        children: [
-                          if (row['is_elective'] == true)
-                            const Padding(
-                              padding: EdgeInsets.only(right: CatalystSpacing.s8),
-                              child: CatalystBadge(label: 'ELECTIVE'),
-                            ),
-                          IconButton(
-                            icon: const Icon(LucideIcons.trash2, size: 16),
-                            onPressed: () async {
-                              await ref
-                                  .read(academicRepositoryProvider)
-                                  .deleteProgramSubject(row['id'].toString());
-                              _load();
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              )),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1114,7 +2248,149 @@ class _CurriculumTabState extends ConsumerState<_CurriculumTab> {
 class _SubjectsSyllabusTab extends ConsumerWidget {
   const _SubjectsSyllabusTab();
 
-  Future<void> _openSyllabusModal(
+  Future<void> _openCreateSubjectPanel(
+    BuildContext context,
+    WidgetRef ref,
+    String collegeId,
+    List<Department> depts,
+  ) async {
+    if (depts.isEmpty) {
+      CatalystToast.show(context, 'Create a department first.',
+          tone: CatalystToastTone.warning);
+      return;
+    }
+    var deptId = depts.first.id;
+    final nameCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    final credCtrl = TextEditingController(text: '3.0');
+    var type = 'theory';
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Create Subject',
+      subtitle: 'Catalog course used in curriculum, timetables & exams',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Department',
+            height: 40,
+            expandTrigger: true,
+            value: deptId,
+            options: [
+              for (final d in depts)
+                CleanDropdownOption(value: d.id, label: d.name),
+            ],
+            onChanged: (v) => setPanel(() => deptId = v),
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(controller: nameCtrl, label: 'Subject Name'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: CatalystTextField(
+                    controller: codeCtrl, label: 'Subject Code'),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: CatalystTextField(
+                  controller: credCtrl,
+                  label: 'Credits',
+                  keyboardType: TextInputType.number,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Subject Type',
+            height: 40,
+            expandTrigger: true,
+            value: type,
+            options: const [
+              CleanDropdownOption(value: 'theory', label: 'Theory'),
+              CleanDropdownOption(value: 'lab', label: 'Lab'),
+              CleanDropdownOption(value: 'elective', label: 'Elective'),
+              CleanDropdownOption(value: 'project', label: 'Project'),
+            ],
+            onChanged: (v) => setPanel(() => type = v),
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm adding subject to department catalog.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Create',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (nameCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createSubject(
+                                collegeId: collegeId,
+                                departmentId: deptId,
+                                name: nameCtrl.text,
+                                code: codeCtrl.text,
+                                type: type,
+                                credits: double.tryParse(credCtrl.text) ?? 3.0,
+                              );
+                          ref.invalidate(subjectsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    codeCtrl.dispose();
+    credCtrl.dispose();
+  }
+
+  Future<void> _openSyllabusPanel(
       BuildContext context, WidgetRef ref, Subject subject) async {
     final collegeId = ref.read(collegeIdProvider);
     if (collegeId == null) return;
@@ -1124,276 +2400,284 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
     final unitNoCtrl = TextEditingController(text: '${units.length + 1}');
     final titleCtrl = TextEditingController();
     final topicsCtrl = TextEditingController();
+    var confirmed = false;
+    var saving = false;
 
-    await showCatalystDialog<void>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
-      maxWidth: 620,
-      title: 'Syllabus Units — ${subject.code}: ${subject.name}',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (units.isEmpty)
-                const Text(
-                    'No syllabus units defined yet. Units power the student AI Exam Prep assistant.')
-              else
-                ...units.map((u) => Padding(
-                      padding:
-                          const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                      child: CatalystCard(
-                        padding: const EdgeInsets.all(CatalystSpacing.s12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Unit ${u['unit_number']}: ${u['title']}',
-                                style: Theme.of(ctx).textTheme.titleSmall),
-                            const SizedBox(height: CatalystSpacing.s4),
-                            Text(
-                              'Topics: ${(u['topics_json'] as List? ?? []).join(', ')}',
-                              style: Theme.of(ctx).textTheme.bodySmall,
-                            ),
-                          ],
+      title: 'Syllabus Units — ${subject.code}',
+      subtitle: subject.name,
+      width: 480,
+      builder: (ctx, _) {
+        final c = ctx.clean;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (units.isEmpty)
+              Text(
+                'No syllabus units defined yet. Units power student AI Exam Prep.',
+                style: TextStyle(fontSize: 12.5, color: c.textMuted),
+              )
+            else
+              for (final u in units)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: c.canvasBackground,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                    border: Border.all(color: c.borderLight),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Unit ${u['unit_number']}: ${u['title']}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
                         ),
                       ),
-                    )),
-              const Divider(height: CatalystSpacing.s24),
-              Text('Add / Update Unit',
-                  style: Theme.of(ctx).textTheme.titleSmall),
-              const SizedBox(height: CatalystSpacing.s8),
-              Row(
-                children: [
-                  SizedBox(
-                    width: 80,
-                    child: CatalystTextField(
-                      controller: unitNoCtrl,
-                      label: 'Unit #',
-                      keyboardType: TextInputType.number,
-                    ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Topics: ${(u['topics_json'] as List? ?? []).join(', ')}',
+                        style:
+                            TextStyle(fontSize: 12, color: c.textSecondary),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: CatalystSpacing.s8),
-                  Expanded(
-                    child: CatalystTextField(
-                      controller: titleCtrl,
-                      label: 'Unit Title',
-                    ),
-                  ),
-                ],
+                ),
+            const SizedBox(height: 16),
+            const ShadDivider(),
+            const SizedBox(height: 14),
+            Text(
+              'Add / Update Unit',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
               ),
-              const SizedBox(height: CatalystSpacing.s8),
-              CatalystTextField(
-                controller: topicsCtrl,
-                label: 'Topics (comma-separated)',
-                hint: 'Trees, Graphs, Shortest Path, MST',
-                maxLines: 2,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                SizedBox(
+                  width: 84,
+                  child: CatalystTextField(
+                    controller: unitNoCtrl,
+                    label: 'Unit #',
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: CatalystTextField(
+                      controller: titleCtrl, label: 'Unit Title'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            CatalystTextField(
+              controller: topicsCtrl,
+              label: 'Topics (comma-separated)',
+              hint: 'Trees, Graphs, Shortest Path, MST',
+              minLines: 2,
+              maxLines: 3,
+            ),
+          ],
+        );
+      },
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm saving syllabus unit for ${subject.code}.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Close',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Save Unit',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (titleCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await repo.createSyllabusUnit(
+                            collegeId: collegeId,
+                            subjectId: subject.id,
+                            unitNumber: int.tryParse(unitNoCtrl.text) ?? 1,
+                            title: titleCtrl.text,
+                            topics: topicsCtrl.text
+                                .split(',')
+                                .map((e) => e.trim())
+                                .where((e) => e.isNotEmpty)
+                                .toList(),
+                          );
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (context.mounted) {
+                            CatalystToast.show(context, 'Syllabus unit saved.',
+                                tone: CatalystToastTone.success);
+                          }
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(
+                                context, 'Failed to save unit: $e',
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
               ),
             ],
           ),
-        ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Close',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context),
-        ),
-        CatalystButton(
-          label: 'Save Unit',
-          onPressed: () async {
-            if (titleCtrl.text.trim().isEmpty) return;
-            try {
-              await repo.createSyllabusUnit(
-                collegeId: collegeId,
-                subjectId: subject.id,
-                unitNumber: int.tryParse(unitNoCtrl.text) ?? 1,
-                title: titleCtrl.text,
-                topics: topicsCtrl.text
-                    .split(',')
-                    .map((e) => e.trim())
-                    .where((e) => e.isNotEmpty)
-                    .toList(),
-              );
-              if (context.mounted && Navigator.of(context).canPop()) {
-                Navigator.pop(context);
-              }
-            } catch (e) {
-              if (context.mounted) {
-                CatalystToast.show(context, 'Failed to save unit: $e',
-                    tone: CatalystToastTone.danger);
-              }
-            }
-          },
-        ),
-      ],
     );
+    unitNoCtrl.dispose();
+    titleCtrl.dispose();
+    topicsCtrl.dispose();
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final depts = ref.watch(departmentsProvider).value ?? [];
     final subjectsAsync = ref.watch(subjectsProvider);
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text('Subjects & Syllabus',
-                style: Theme.of(context).textTheme.headlineSmall),
-            CatalystButton(
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(subjectsProvider),
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Subjects & Syllabus',
+            subtitle: 'Course catalog and structured AI-ready syllabus units',
+            trailing: CleanButton(
               label: 'Add Subject',
               icon: LucideIcons.plus,
-              onPressed: () async {
-                if (depts.isEmpty) {
-                  CatalystToast.show(context, 'Create a department first.',
-                      tone: CatalystToastTone.warning);
-                  return;
-                }
-                var deptId = depts.first.id;
-                final nameCtrl = TextEditingController();
-                final codeCtrl = TextEditingController();
-                final credCtrl = TextEditingController(text: '3.0');
-                var type = 'theory';
-                final ok = await showCatalystDialog<bool>(
-                  context: context,
-                  title: 'Create Subject',
-                  content: StatefulBuilder(
-                    builder: (ctx, setD) => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: deptId,
-                          decoration:
-                              const InputDecoration(labelText: 'Department'),
-                          items: depts
-                              .map((d) => DropdownMenuItem(
-                                  value: d.id, child: Text(d.name)))
-                              .toList(),
-                          onChanged: (v) => setD(() => deptId = v ?? deptId),
-                        ),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        CatalystTextField(
-                            controller: nameCtrl, label: 'Subject Name'),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: CatalystTextField(
-                                  controller: codeCtrl, label: 'Subject Code'),
-                            ),
-                            const SizedBox(width: CatalystSpacing.s12),
-                            Expanded(
-                              child: CatalystTextField(
-                                controller: credCtrl,
-                                label: 'Credits',
-                                keyboardType: TextInputType.number,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        DropdownButtonFormField<String>(
-                          initialValue: type,
-                          decoration: const InputDecoration(labelText: 'Type'),
-                          items: const [
-                            DropdownMenuItem(
-                                value: 'theory', child: Text('Theory')),
-                            DropdownMenuItem(value: 'lab', child: Text('Lab')),
-                            DropdownMenuItem(
-                                value: 'elective', child: Text('Elective')),
-                            DropdownMenuItem(
-                                value: 'project', child: Text('Project')),
-                          ],
-                          onChanged: (v) => setD(() => type = v ?? 'theory'),
-                        ),
-                      ],
+              size: CleanButtonSize.compact,
+              onPressed: () =>
+                  _openCreateSubjectPanel(context, ref, collegeId, depts),
+            ),
+            child: subjectsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: ShadSkeleton(height: 160),
+              ),
+              error: (e, _) => CatalystErrorState(
+                message: e.toString(),
+                onRetry: () => ref.invalidate(subjectsProvider),
+              ),
+              data: (subs) => CatalystDataTable<Subject>(
+                items: subs,
+                embedded: true,
+                pageSize: 10,
+                emptyTitle: 'No subjects yet',
+                emptyMessage: 'Create subjects and map their syllabus units.',
+                columns: [
+                  CatalystColumn(
+                    label: 'Subject',
+                    sortValue: (s) => s.code,
+                    cellBuilder: (_, s) => Text(
+                      '${s.code} — ${s.name}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: c.textPrimary,
+                      ),
                     ),
                   ),
-                  actions: [
-                    CatalystButton(
-                        label: 'Cancel',
-                        variant: CatalystButtonVariant.ghost,
-                        onPressed: () => Navigator.pop(context, false)),
-                    CatalystButton(
-                        label: 'Create',
-                        onPressed: () => Navigator.pop(context, true)),
+                  CatalystColumn(
+                    label: 'Type',
+                    sortValue: (s) => s.type,
+                    cellBuilder: (_, s) => CleanStatusBadge(
+                      label: s.type,
+                      tone: CleanStatusTone.neutral,
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Credits',
+                    sortValue: (s) => s.credits,
+                    cellBuilder: (_, s) => Text(
+                      '${s.credits}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: c.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Actions',
+                    numeric: true,
+                    cellBuilder: (_, s) => CleanButton(
+                      label: 'Syllabus Units',
+                      variant: CleanButtonVariant.outline,
+                      size: CleanButtonSize.compact,
+                      onPressed: () => _openSyllabusPanel(context, ref, s),
+                    ),
+                  ),
+                ],
+                mobileCardBuilder: (_, s) => Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${s.code} — ${s.name}',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary),
+                          ),
+                          Text(
+                            'Type: ${s.type} • Credits: ${s.credits}',
+                            style: TextStyle(
+                                fontSize: 12, color: c.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    CleanButton(
+                      label: 'Syllabus',
+                      variant: CleanButtonVariant.outline,
+                      size: CleanButtonSize.compact,
+                      onPressed: () => _openSyllabusPanel(context, ref, s),
+                    ),
                   ],
-                );
-                if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-                  await ref.read(academicRepositoryProvider).createSubject(
-                        collegeId: collegeId,
-                        departmentId: deptId,
-                        name: nameCtrl.text,
-                        code: codeCtrl.text,
-                        type: type,
-                        credits: double.tryParse(credCtrl.text) ?? 3.0,
-                      );
-                  ref.invalidate(subjectsProvider);
-                }
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        subjectsAsync.when(
-          loading: () =>
-              const CatalystLoadingState(message: 'Loading subjects...'),
-          error: (e, _) => CatalystErrorState(
-              message: e.toString(),
-              onRetry: () => ref.invalidate(subjectsProvider)),
-          data: (subs) => subs.isEmpty
-              ? const CatalystEmptyState(
-                  icon: LucideIcons.bookOpen,
-                  title: 'No subjects yet',
-                  message: 'Create subjects and map their syllabus units.',
-                )
-              : Column(
-                  children: subs
-                      .map((s) => Padding(
-                            padding: const EdgeInsets.only(
-                                bottom: CatalystSpacing.s8),
-                            child: CatalystCard(
-                              child: Wrap(
-                                spacing: CatalystSpacing.s12,
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text('${s.code} — ${s.name}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium),
-                                      Text(
-                                        'Type: ${s.type}  |  Credits: ${s.credits}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                  CatalystButton(
-                                    label: 'Syllabus Units',
-                                    variant: CatalystButtonVariant.secondary,
-                                    size: CatalystButtonSize.compact,
-                                    onPressed: () =>
-                                        _openSyllabusModal(context, ref, s),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ))
-                      .toList(),
                 ),
-        ),
-      ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1401,8 +2685,162 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
 class _TeachingAssignmentsTab extends ConsumerWidget {
   const _TeachingAssignmentsTab();
 
+  Future<void> _openAssignFacultyPanel(
+    BuildContext context,
+    WidgetRef ref,
+    String collegeId,
+    List<FacultyMember> faculty,
+    List<Subject> subjects,
+    List<Section> sections,
+    List<Term> terms,
+  ) async {
+    if (faculty.isEmpty ||
+        subjects.isEmpty ||
+        sections.isEmpty ||
+        terms.isEmpty) {
+      CatalystToast.show(
+        context,
+        'Need Faculty, Subject, Section, and Term before assigning.',
+        tone: CatalystToastTone.warning,
+      );
+      return;
+    }
+    var facId = faculty.first.id;
+    var subId = subjects.first.id;
+    var secId = sections.first.id;
+    var termId = terms.first.id;
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Map Faculty to Subject & Section',
+      subtitle: 'Required before faculty can build timetables or mark attendance',
+      width: 460,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Faculty',
+            height: 40,
+            expandTrigger: true,
+            value: facId,
+            options: [
+              for (final f in faculty)
+                CleanDropdownOption(
+                  value: f.id,
+                  label:
+                      '${f.profiles?['full_name'] ?? f.employeeId} (${f.employeeId})',
+                ),
+            ],
+            onChanged: (v) => setPanel(() => facId = v),
+          ),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Subject',
+            height: 40,
+            expandTrigger: true,
+            value: subId,
+            options: [
+              for (final s in subjects)
+                CleanDropdownOption(
+                    value: s.id, label: '${s.code} — ${s.name}'),
+            ],
+            onChanged: (v) => setPanel(() => subId = v),
+          ),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Section',
+            height: 40,
+            expandTrigger: true,
+            value: secId,
+            options: [
+              for (final s in sections)
+                CleanDropdownOption(value: s.id, label: 'Section ${s.name}'),
+            ],
+            onChanged: (v) => setPanel(() => secId = v),
+          ),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Term',
+            height: 40,
+            expandTrigger: true,
+            value: termId,
+            options: [
+              for (final t in terms)
+                CleanDropdownOption(value: t.id, label: t.name),
+            ],
+            onChanged: (v) => setPanel(() => termId = v),
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm assigning selected faculty to this class and subject.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Assign',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createTeachingAssignment(
+                                collegeId: collegeId,
+                                facultyId: facId,
+                                subjectId: subId,
+                                sectionId: secId,
+                                termId: termId,
+                              );
+                          ref.invalidate(teachingAssignmentsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (context.mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final faculty = ref.watch(facultyListProvider).value ?? [];
     final subjects = ref.watch(subjectsProvider).value ?? [];
@@ -1411,168 +2849,117 @@ class _TeachingAssignmentsTab extends ConsumerWidget {
     final assignmentsAsync = ref.watch(teachingAssignmentsProvider);
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text('Teaching Assignments',
-                style: Theme.of(context).textTheme.headlineSmall),
-            CatalystButton(
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(teachingAssignmentsProvider),
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Teaching Assignments',
+            subtitle: 'Faculty-to-subject-to-section mapping for each term',
+            trailing: CleanButton(
               label: 'Assign Faculty',
               icon: LucideIcons.plus,
-              onPressed: () async {
-                if (faculty.isEmpty ||
-                    subjects.isEmpty ||
-                    sections.isEmpty ||
-                    terms.isEmpty) {
-                  CatalystToast.show(
-                    context,
-                    'Need Faculty, Subject, Section, and Term before assigning.',
-                    tone: CatalystToastTone.warning,
-                  );
-                  return;
-                }
-                var facId = faculty.first.id;
-                var subId = subjects.first.id;
-                var secId = sections.first.id;
-                var termId = terms.first.id;
-                final ok = await showCatalystDialog<bool>(
-                  context: context,
-                  title: 'Map Faculty to Subject & Section',
-                  content: StatefulBuilder(
-                    builder: (ctx, setD) => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: facId,
-                          decoration:
-                              const InputDecoration(labelText: 'Faculty'),
-                          items: faculty
-                              .map((f) => DropdownMenuItem(
-                                  value: f.id,
-                                  child: Text(
-                                      '${f.profiles?['full_name'] ?? f.employeeId} (${f.employeeId})')))
-                              .toList(),
-                          onChanged: (v) => setD(() => facId = v ?? facId),
-                        ),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        DropdownButtonFormField<String>(
-                          initialValue: subId,
-                          decoration:
-                              const InputDecoration(labelText: 'Subject'),
-                          items: subjects
-                              .map((s) => DropdownMenuItem(
-                                  value: s.id,
-                                  child: Text('${s.code} — ${s.name}')))
-                              .toList(),
-                          onChanged: (v) => setD(() => subId = v ?? subId),
-                        ),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        DropdownButtonFormField<String>(
-                          initialValue: secId,
-                          decoration:
-                              const InputDecoration(labelText: 'Section'),
-                          items: sections
-                              .map((s) => DropdownMenuItem(
-                                  value: s.id,
-                                  child: Text('Section ${s.name}')))
-                              .toList(),
-                          onChanged: (v) => setD(() => secId = v ?? secId),
-                        ),
-                        const SizedBox(height: CatalystSpacing.s12),
-                        DropdownButtonFormField<String>(
-                          initialValue: termId,
-                          decoration: const InputDecoration(labelText: 'Term'),
-                          items: terms
-                              .map((t) => DropdownMenuItem(
-                                  value: t.id, child: Text(t.name)))
-                              .toList(),
-                          onChanged: (v) => setD(() => termId = v ?? termId),
-                        ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    CatalystButton(
-                        label: 'Cancel',
-                        variant: CatalystButtonVariant.ghost,
-                        onPressed: () => Navigator.pop(context, false)),
-                    CatalystButton(
-                        label: 'Assign',
-                        onPressed: () => Navigator.pop(context, true)),
-                  ],
-                );
-                if (ok == true) {
-                  await ref
-                      .read(academicRepositoryProvider)
-                      .createTeachingAssignment(
-                        collegeId: collegeId,
-                        facultyId: facId,
-                        subjectId: subId,
-                        sectionId: secId,
-                        termId: termId,
-                      );
-                  ref.invalidate(teachingAssignmentsProvider);
-                }
-              },
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAssignFacultyPanel(
+                  context, ref, collegeId, faculty, subjects, sections, terms),
             ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        assignmentsAsync.when(
-          loading: () =>
-              const CatalystLoadingState(message: 'Loading assignments...'),
-          error: (e, _) => CatalystErrorState(
-              message: e.toString(),
-              onRetry: () => ref.invalidate(teachingAssignmentsProvider)),
-          data: (list) => list.isEmpty
-              ? const CatalystEmptyState(
-                  icon: LucideIcons.link,
-                  title: 'No teaching assignments',
-                  message: 'Map faculty members to subjects and sections.',
-                )
-              : Column(
-                  children: list.map((row) {
-                    final facName = (row['faculty']?['profiles']?['full_name'] ??
-                            row['faculty']?['employee_id'] ??
-                            'Faculty')
-                        .toString();
-                    final sub = row['subjects'] as Map<String, dynamic>?;
-                    final sec = row['sections'] as Map<String, dynamic>?;
-                    final term = row['terms'] as Map<String, dynamic>?;
-                    return Padding(
-                      padding:
-                          const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                      child: CatalystCard(
-                        child: Wrap(
-                          spacing: CatalystSpacing.s12,
-                          alignment: WrapAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '${sub?['code'] ?? ''} ${sub?['name'] ?? ''}  ->  ${sec?['classes']?['name'] ?? ''} (${sec?['name'] ?? ''})',
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            Wrap(
-                              spacing: CatalystSpacing.s8,
-                              children: [
-                                CatalystBadge(
-                                    label: facName,
-                                    tone: CatalystBadgeTone.accent),
-                                if (term != null)
-                                  CatalystBadge(label: term['name'].toString()),
-                              ],
-                            ),
-                          ],
+            child: assignmentsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: ShadSkeleton(height: 160),
+              ),
+              error: (e, _) => CatalystErrorState(
+                message: e.toString(),
+                onRetry: () => ref.invalidate(teachingAssignmentsProvider),
+              ),
+              data: (list) => CatalystDataTable<Map<String, dynamic>>(
+                items: list,
+                embedded: true,
+                pageSize: 10,
+                emptyTitle: 'No teaching assignments',
+                emptyMessage: 'Map faculty members to subjects and sections.',
+                columns: [
+                  CatalystColumn(
+                    label: 'Subject',
+                    cellBuilder: (_, row) {
+                      final sub = row['subjects'] as Map<String, dynamic>?;
+                      return Text(
+                        '${sub?['code'] ?? ''} ${sub?['name'] ?? ''}',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                          color: c.textPrimary,
                         ),
+                      );
+                    },
+                  ),
+                  CatalystColumn(
+                    label: 'Class & Section',
+                    cellBuilder: (_, row) {
+                      final sec = row['sections'] as Map<String, dynamic>?;
+                      return Text(
+                        '${sec?['classes']?['name'] ?? ''} (${sec?['name'] ?? ''})',
+                        style:
+                            TextStyle(fontSize: 12.5, color: c.textSecondary),
+                      );
+                    },
+                  ),
+                  CatalystColumn(
+                    label: 'Faculty',
+                    cellBuilder: (_, row) {
+                      final facName = (row['faculty']?['profiles']?['full_name'] ??
+                              row['faculty']?['employee_id'] ??
+                              'Faculty')
+                          .toString();
+                      return CleanStatusBadge(
+                        label: facName,
+                        tone: CleanStatusTone.blue,
+                      );
+                    },
+                  ),
+                  CatalystColumn(
+                    label: 'Term',
+                    numeric: true,
+                    cellBuilder: (_, row) {
+                      final term = row['terms'] as Map<String, dynamic>?;
+                      return CleanStatusBadge(
+                        label: term?['name']?.toString() ?? '-',
+                        tone: CleanStatusTone.neutral,
+                      );
+                    },
+                  ),
+                ],
+                mobileCardBuilder: (_, row) {
+                  final facName = (row['faculty']?['profiles']?['full_name'] ??
+                          row['faculty']?['employee_id'] ??
+                          'Faculty')
+                      .toString();
+                  final sub = row['subjects'] as Map<String, dynamic>?;
+                  final sec = row['sections'] as Map<String, dynamic>?;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${sub?['code'] ?? ''} ${sub?['name'] ?? ''}',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600, color: c.textPrimary),
                       ),
-                    );
-                  }).toList(),
-                ),
-        ),
-      ],
+                      const SizedBox(height: 2),
+                      Text(
+                        '${sec?['classes']?['name'] ?? ''} (${sec?['name'] ?? ''}) • $facName',
+                        style: TextStyle(
+                            fontSize: 12.5, color: c.textSecondary),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1614,201 +3001,357 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<void> _openAddHolidayPanel(String collegeId) async {
+    final titleCtrl = TextEditingController();
+    var picked = DateTime.now().add(const Duration(days: 7));
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Add Institutional Holiday',
+      subtitle: 'Calendar day excluded from attendance expectations',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(controller: titleCtrl, label: 'Holiday Name'),
+          const SizedBox(height: 12),
+          CleanButton(
+            label: 'Date: ${picked.toIso8601String().split('T').first}',
+            variant: CleanButtonVariant.outline,
+            size: CleanButtonSize.compact,
+            icon: LucideIcons.calendar,
+            onPressed: () async {
+              final d = await showCleanDateTimePanel(
+                context: ctx,
+                initialDateTime: picked,
+                includeTime: false,
+                allowPastDates: true,
+                title: 'Holiday Date',
+                subtitle: 'Choose institutional holiday date',
+              );
+              if (d != null) setPanel(() => picked = d);
+            },
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm adding holiday to academic calendar.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Save',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (titleCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createHoliday(
+                                collegeId: collegeId,
+                                date: picked,
+                                title: titleCtrl.text,
+                              );
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          _load();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    titleCtrl.dispose();
+  }
+
+  Future<void> _openAddEventPanel(String collegeId, List<Term> terms) async {
+    final titleCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    var evType = 'event';
+    var start = DateTime.now().add(const Duration(days: 3));
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'New Academic Calendar Event',
+      subtitle: 'Broadcast key college milestones and deadlines',
+      width: 440,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(controller: titleCtrl, label: 'Event Title'),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Event Type',
+            height: 40,
+            expandTrigger: true,
+            value: evType,
+            options: const [
+              CleanDropdownOption(value: 'event', label: 'Campus Event'),
+              CleanDropdownOption(
+                  value: 'exam_period', label: 'Exam Window'),
+              CleanDropdownOption(
+                  value: 'deadline', label: 'Submission Deadline'),
+            ],
+            onChanged: (v) => setPanel(() => evType = v),
+          ),
+          const SizedBox(height: 12),
+          CleanButton(
+            label: 'Date: ${start.toIso8601String().split('T').first}',
+            variant: CleanButtonVariant.outline,
+            size: CleanButtonSize.compact,
+            icon: LucideIcons.calendar,
+            onPressed: () async {
+              final d = await showCleanDateTimePanel(
+                context: ctx,
+                initialDateTime: start,
+                includeTime: false,
+                allowPastDates: true,
+                title: 'Calendar Event Date',
+                subtitle: 'Choose date for this event',
+              );
+              if (d != null) setPanel(() => start = d);
+            },
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(
+            controller: descCtrl,
+            label: 'Description (optional)',
+            minLines: 2,
+            maxLines: 3,
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm publishing event to institutional calendar.',
+              style: TextStyle(
+                  fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed:
+                    saving ? null : () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Confirm & Save',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed
+                    ? () async {
+                        if (titleCtrl.text.trim().isEmpty) return;
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createCalendarEvent(
+                                collegeId: collegeId,
+                                termId: terms.isNotEmpty ? terms.first.id : null,
+                                title: titleCtrl.text,
+                                description: descCtrl.text,
+                                startAt: start,
+                                endAt: start.add(const Duration(hours: 4)),
+                                eventType: evType,
+                              );
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          _load();
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (mounted) {
+                            CatalystToast.show(context, e.toString(),
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    titleCtrl.dispose();
+    descCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final collegeId = ref.watch(collegeIdProvider);
     final terms = ref.watch(termsProvider).value ?? [];
     if (collegeId == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
-          children: [
-            Text('Academic Calendar & Holidays',
-                style: Theme.of(context).textTheme.headlineSmall),
-            Wrap(
-              spacing: CatalystSpacing.s8,
-              children: [
-                CatalystButton(
-                  label: 'Add Holiday',
-                  variant: CatalystButtonVariant.secondary,
-                  icon: LucideIcons.plus,
-                  onPressed: () async {
-                    final titleCtrl = TextEditingController();
-                    var picked = DateTime.now().add(const Duration(days: 7));
-                    final ok = await showCatalystDialog<bool>(
-                      context: context,
-                      title: 'Add Institutional Holiday',
-                      content: StatefulBuilder(
-                        builder: (ctx, setD) => Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            CatalystTextField(
-                                controller: titleCtrl, label: 'Holiday Name'),
-                            const SizedBox(height: CatalystSpacing.s12),
-                            CatalystButton(
-                              label:
-                                  'Date: ${picked.toIso8601String().split('T').first}',
-                              variant: CatalystButtonVariant.secondary,
-                              onPressed: () async {
-                                final d = await showDatePicker(
-                                  context: ctx,
-                                  firstDate: DateTime(2024),
-                                  lastDate: DateTime(2030),
-                                  initialDate: picked,
-                                );
-                                if (d != null) setD(() => picked = d);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      actions: [
-                        CatalystButton(
-                            label: 'Cancel',
-                            variant: CatalystButtonVariant.ghost,
-                            onPressed: () => Navigator.pop(context, false)),
-                        CatalystButton(
-                            label: 'Save',
-                            onPressed: () => Navigator.pop(context, true)),
-                      ],
-                    );
-                    if (ok == true && titleCtrl.text.trim().isNotEmpty) {
-                      await ref.read(academicRepositoryProvider).createHoliday(
-                            collegeId: collegeId,
-                            date: picked,
-                            title: titleCtrl.text,
-                          );
-                      _load();
-                    }
-                  },
-                ),
-                CatalystButton(
-                  label: 'Add Calendar Event',
-                  icon: LucideIcons.calendarPlus,
-                  onPressed: () async {
-                    final titleCtrl = TextEditingController();
-                    final descCtrl = TextEditingController();
-                    var evType = 'event';
-                    var start = DateTime.now().add(const Duration(days: 3));
-                    final ok = await showCatalystDialog<bool>(
-                      context: context,
-                      title: 'New Academic Calendar Event',
-                      content: StatefulBuilder(
-                        builder: (ctx, setD) => Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            CatalystTextField(
-                                controller: titleCtrl, label: 'Event Title'),
-                            const SizedBox(height: CatalystSpacing.s8),
-                            DropdownButtonFormField<String>(
-                              initialValue: evType,
-                              decoration: const InputDecoration(
-                                  labelText: 'Event Type'),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'event', child: Text('Campus Event')),
-                                DropdownMenuItem(
-                                    value: 'exam_period',
-                                    child: Text('Exam Window')),
-                                DropdownMenuItem(
-                                    value: 'deadline',
-                                    child: Text('Submission Deadline')),
-                              ],
-                              onChanged: (v) =>
-                                  setD(() => evType = v ?? 'event'),
-                            ),
-                            const SizedBox(height: CatalystSpacing.s8),
-                            CatalystButton(
-                              label:
-                                  'Date: ${start.toIso8601String().split('T').first}',
-                              variant: CatalystButtonVariant.secondary,
-                              onPressed: () async {
-                                final d = await showDatePicker(
-                                  context: ctx,
-                                  firstDate: DateTime(2024),
-                                  lastDate: DateTime(2030),
-                                  initialDate: start,
-                                );
-                                if (d != null) setD(() => start = d);
-                              },
-                            ),
-                            const SizedBox(height: CatalystSpacing.s8),
-                            CatalystTextField(
-                                controller: descCtrl,
-                                label: 'Description (optional)',
-                                maxLines: 2),
-                          ],
-                        ),
-                      ),
-                      actions: [
-                        CatalystButton(
-                            label: 'Cancel',
-                            variant: CatalystButtonVariant.ghost,
-                            onPressed: () => Navigator.pop(context, false)),
-                        CatalystButton(
-                            label: 'Save Event',
-                            onPressed: () => Navigator.pop(context, true)),
-                      ],
-                    );
-                    if (ok == true && titleCtrl.text.trim().isNotEmpty) {
-                      await ref
-                          .read(academicRepositoryProvider)
-                          .createCalendarEvent(
-                            collegeId: collegeId,
-                            termId: terms.isNotEmpty ? terms.first.id : null,
-                            title: titleCtrl.text,
-                            description: descCtrl.text,
-                            startAt: start,
-                            endAt: start.add(const Duration(hours: 4)),
-                            eventType: evType,
-                          );
-                      _load();
-                    }
-                  },
-                ),
-              ],
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Academic Calendar Events',
+            subtitle: 'Exam windows, deadlines & college milestones',
+            trailing: CleanButton(
+              label: 'Add Event',
+              icon: LucideIcons.calendarPlus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAddEventPanel(collegeId, terms),
             ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        if (_loading)
-          const CatalystLoadingState(message: 'Loading calendar...')
-        else ...[
-          Text('Calendar Events (${_events.length})',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: CatalystSpacing.s8),
-          if (_events.isEmpty)
-            const Text('No academic calendar events scheduled.')
-          else
-            ..._events.map((ev) => Padding(
-                  padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                  child: CatalystCard(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: _loading
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: ShadSkeleton(height: 140),
+                  )
+                : CatalystDataTable<Map<String, dynamic>>(
+                    items: _events,
+                    embedded: true,
+                    pageSize: 6,
+                    emptyTitle: 'No academic events',
+                    emptyMessage: 'Schedule upcoming deadlines and exam windows.',
+                    columns: [
+                      CatalystColumn(
+                        label: 'Event',
+                        cellBuilder: (_, ev) => Text(
+                          ev['title'].toString(),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                      CatalystColumn(
+                        label: 'Type',
+                        cellBuilder: (_, ev) => CleanStatusBadge(
+                          label: ev['event_type'].toString(),
+                          tone: CleanStatusTone.blue,
+                        ),
+                      ),
+                      CatalystColumn(
+                        label: 'Date',
+                        cellBuilder: (_, ev) => Text(
+                          (ev['start_at'] ?? '').toString().split('T').first,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: c.textSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      CatalystColumn(
+                        label: 'Actions',
+                        numeric: true,
+                        cellBuilder: (_, ev) => IconButton(
+                          tooltip: 'Delete event',
+                          icon: Icon(LucideIcons.trash2,
+                              size: 15, color: c.destructive),
+                          onPressed: () async {
+                            final ok = await _confirmSideAction(
+                              context,
+                              title: 'Delete Calendar Event',
+                              subtitle: ev['title'].toString(),
+                              summary:
+                                  'Delete event "${ev['title']}" from the academic calendar?',
+                              confirmCheckboxLabel: 'Confirm deletion.',
+                              confirmButtonLabel: 'Delete',
+                              destructive: true,
+                            );
+                            if (!ok) return;
+                            await ref
+                                .read(academicRepositoryProvider)
+                                .deleteCalendarEvent(ev['id'].toString());
+                            _load();
+                          },
+                        ),
+                      ),
+                    ],
+                    mobileCardBuilder: (_, ev) => Row(
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(ev['title'].toString(),
-                                  style:
-                                      Theme.of(context).textTheme.titleSmall),
                               Text(
-                                '${(ev['start_at'] ?? '').toString().split('T').first} | ${ev['event_type']}',
-                                style: Theme.of(context).textTheme.bodySmall,
+                                ev['title'].toString(),
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary),
+                              ),
+                              Text(
+                                '${(ev['start_at'] ?? '').toString().split('T').first} • ${ev['event_type']}',
+                                style: TextStyle(
+                                    fontSize: 12, color: c.textSecondary),
                               ),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(LucideIcons.trash2, size: 16),
+                          icon: Icon(LucideIcons.trash2,
+                              size: 15, color: c.destructive),
                           onPressed: () async {
+                            final ok = await _confirmSideAction(
+                              context,
+                              title: 'Delete Event',
+                              subtitle: ev['title'].toString(),
+                              summary: 'Delete calendar event?',
+                              confirmCheckboxLabel: 'Confirm delete.',
+                              confirmButtonLabel: 'Delete',
+                              destructive: true,
+                            );
+                            if (!ok) return;
                             await ref
                                 .read(academicRepositoryProvider)
                                 .deleteCalendarEvent(ev['id'].toString());
@@ -1818,33 +3361,70 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
                       ],
                     ),
                   ),
-                )),
-          const SizedBox(height: CatalystSpacing.s20),
-          Text('Holidays (${_holidays.length})',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: CatalystSpacing.s8),
-          if (_holidays.isEmpty)
-            const CatalystEmptyState(
-              icon: LucideIcons.calendarOff,
-              title: 'No holidays scheduled',
-              message: 'Add public or college holidays here.',
-            )
-          else
-            ..._holidays.map((h) => Padding(
-                  padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                  child: CatalystCard(
-                    child: Row(
+          ),
+          const SizedBox(height: 16),
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Institutional Holidays',
+            subtitle: 'Non-working days observed across all departments',
+            trailing: CleanButton(
+              label: 'Add Holiday',
+              variant: CleanButtonVariant.outline,
+              icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openAddHolidayPanel(collegeId),
+            ),
+            child: _loading
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: ShadSkeleton(height: 120),
+                  )
+                : CatalystDataTable<Map<String, dynamic>>(
+                    items: _holidays,
+                    embedded: true,
+                    pageSize: 6,
+                    emptyTitle: 'No holidays scheduled',
+                    emptyMessage: 'Add public or college holidays here.',
+                    columns: [
+                      CatalystColumn(
+                        label: 'Holiday',
+                        cellBuilder: (_, h) => Text(
+                          h['title'].toString(),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                      CatalystColumn(
+                        label: 'Date',
+                        numeric: true,
+                        cellBuilder: (_, h) => CleanStatusBadge(
+                          label: h['holiday_date'].toString(),
+                          tone: CleanStatusTone.neutral,
+                        ),
+                      ),
+                    ],
+                    mobileCardBuilder: (_, h) => Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(h['title'].toString(),
-                            style: Theme.of(context).textTheme.titleMedium),
-                        CatalystBadge(label: h['holiday_date'].toString()),
+                        Text(
+                          h['title'].toString(),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary),
+                        ),
+                        CleanStatusBadge(
+                          label: h['holiday_date'].toString(),
+                          tone: CleanStatusTone.neutral,
+                        ),
                       ],
                     ),
                   ),
-                )),
+          ),
         ],
-      ],
+      ),
     );
   }
 }

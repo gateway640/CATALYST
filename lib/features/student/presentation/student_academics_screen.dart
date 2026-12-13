@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -135,7 +136,7 @@ class _StudentAttendanceTimetableScreenState
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
+    final c = context.clean;
     const days = {1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat'};
 
     var totalAttended = 0;
@@ -150,177 +151,432 @@ class _StudentAttendanceTimetableScreenState
         totalSessions == 0 ? 100.0 : (totalAttended * 100.0 / totalSessions);
 
     final pages = [
-      ListView(
-        padding: const EdgeInsets.all(CatalystSpacing.s24),
-        children: [
-          CatalystCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Attendance What-If Calculator',
-                    style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: CatalystSpacing.s8),
-                Text(
-                  'Overall: ${overallPct.toStringAsFixed(1)}% ($totalAttended / $totalSessions classes)',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Slider(
-                  value: _whatIfTarget,
-                  min: 60,
-                  max: 95,
-                  divisions: 7,
-                  label: '${_whatIfTarget.toStringAsFixed(0)}%',
-                  onChanged: (v) => setState(() => _whatIfTarget = v),
-                ),
-                Text(
-                  _whatIfMessage(totalAttended, totalSessions, _whatIfTarget),
-                  style: TextStyle(
-                    color: overallPct < _whatIfTarget ? c.warning : c.success,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: CatalystSpacing.s20),
-          Text('Subject-Wise Attendance',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: CatalystSpacing.s8),
-          if (_summaries.isEmpty)
-            const CatalystEmptyState(
-              icon: LucideIcons.calendarCheck,
-              title: 'No attendance marked yet',
-              message: 'Subject percentages appear once faculty record sessions.',
-            )
-          else
-            ..._summaries.map((s) {
-              final pct = (s['percentage'] as num?)?.toDouble() ?? 100.0;
-              final sub = s['subjects'] as Map<String, dynamic>?;
-              final att = ((s['present_count'] as num?)?.toInt() ?? 0) +
-                  ((s['excused_count'] as num?)?.toInt() ?? 0) +
-                  ((s['late_count'] as num?)?.toInt() ?? 0);
-              final tot = (s['total_sessions'] as num?)?.toInt() ?? 0;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                child: CatalystCard(
-                  child: Wrap(
-                    spacing: CatalystSpacing.s12,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+      RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            CleanCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              title: 'Attendance What-If Calculator',
+              subtitle:
+                  'Simulate target thresholds across your live cumulative attendance',
+              trailing: CleanStatusBadge(
+                label:
+                    '${overallPct.toStringAsFixed(1)}% ($totalAttended/$totalSessions)',
+                tone: overallPct < _whatIfTarget
+                    ? CleanStatusTone.danger
+                    : CleanStatusTone.success,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${sub?['code'] ?? ''} — ${sub?['name'] ?? 'Subject'}',
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          Text(
-                            _whatIfMessage(att, tot, _whatIfTarget),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
+                      Text(
+                        'Target: ${_whatIfTarget.toStringAsFixed(0)}%',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                      CatalystBadge(
-                        label: '${pct.toStringAsFixed(1)}% ($att/$tot)',
-                        tone: pct < _whatIfTarget
-                            ? CatalystBadgeTone.danger
-                            : CatalystBadgeTone.success,
+                      Expanded(
+                        child: Slider(
+                          value: _whatIfTarget,
+                          min: 60,
+                          max: 95,
+                          divisions: 7,
+                          label: '${_whatIfTarget.toStringAsFixed(0)}%',
+                          onChanged: (v) => setState(() => _whatIfTarget = v),
+                        ),
                       ),
                     ],
                   ),
-                ),
-              );
-            }),
-          const SizedBox(height: CatalystSpacing.s20),
-          Text('Recent Attendance Log',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: CatalystSpacing.s8),
-          ..._recent.map((r) {
-            final sess = r['attendance_sessions'] as Map<String, dynamic>?;
-            final status = (r['status'] ?? 'present').toString();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s4),
-              child: CatalystCard(
-                padding: const EdgeInsets.all(CatalystSpacing.s12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${sess?['session_date'] ?? ''} | ${sess?['subjects']?['code'] ?? ''} ${sess?['topic_covered'] ?? ''}',
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: overallPct < _whatIfTarget
+                          ? c.warningBg
+                          : c.successBg,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      border: Border.all(
+                        color: overallPct < _whatIfTarget
+                            ? c.warningBorder
+                            : c.successBorder,
                       ),
                     ),
-                    CatalystBadge(
-                      label: status.toUpperCase(),
-                      tone: status == 'present' || status == 'excused'
-                          ? CatalystBadgeTone.success
-                          : CatalystBadgeTone.danger,
+                    child: Text(
+                      _whatIfMessage(
+                          totalAttended, totalSessions, _whatIfTarget),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: overallPct < _whatIfTarget
+                            ? c.warning
+                            : c.success,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            CleanCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              title: 'Subject-Wise Attendance',
+              subtitle:
+                  'Attendance count, shortage standing, and recovery targets per subject',
+              trailing: CleanStatusBadge(
+                label: '${_summaries.length} subjects',
+                tone: CleanStatusTone.neutral,
+              ),
+              child: CatalystDataTable<Map<String, dynamic>>(
+                embedded: true,
+                pageSize: 12,
+                items: _summaries,
+                emptyTitle: 'No attendance marked yet',
+                emptyMessage:
+                    'Subject percentages appear once faculty record sessions.',
+                columns: [
+                    CatalystColumn(
+                      label: 'SUBJECT',
+                      sortValue: (s) =>
+                          s['subjects']?['name']?.toString() ?? '',
+                      cellBuilder: (_, s) {
+                        final sub = s['subjects'] as Map<String, dynamic>?;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${sub?['code'] ?? ''} — ${sub?['name'] ?? 'Subject'}',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    CatalystColumn(
+                      label: 'PROJECTION',
+                      cellBuilder: (_, s) {
+                        final att =
+                            ((s['present_count'] as num?)?.toInt() ?? 0) +
+                                ((s['excused_count'] as num?)?.toInt() ?? 0) +
+                                ((s['late_count'] as num?)?.toInt() ?? 0);
+                        final tot = (s['total_sessions'] as num?)?.toInt() ?? 0;
+                        return Text(
+                          _whatIfMessage(att, tot, _whatIfTarget),
+                          style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                        );
+                      },
+                    ),
+                    CatalystColumn(
+                      label: 'STATUS',
+                      width: 150,
+                      cellBuilder: (_, s) {
+                        final pct =
+                            (s['percentage'] as num?)?.toDouble() ?? 100.0;
+                        final att =
+                            ((s['present_count'] as num?)?.toInt() ?? 0) +
+                                ((s['excused_count'] as num?)?.toInt() ?? 0) +
+                                ((s['late_count'] as num?)?.toInt() ?? 0);
+                        final tot = (s['total_sessions'] as num?)?.toInt() ?? 0;
+                        return CleanStatusBadge(
+                          label: '${pct.toStringAsFixed(1)}% ($att/$tot)',
+                          tone: pct < _whatIfTarget
+                              ? CleanStatusTone.danger
+                              : CleanStatusTone.success,
+                        );
+                      },
                     ),
                   ],
+                  mobileCardBuilder: (_, s) {
+                    final pct = (s['percentage'] as num?)?.toDouble() ?? 100.0;
+                    final sub = s['subjects'] as Map<String, dynamic>?;
+                    final att = ((s['present_count'] as num?)?.toInt() ?? 0) +
+                        ((s['excused_count'] as num?)?.toInt() ?? 0) +
+                        ((s['late_count'] as num?)?.toInt() ?? 0);
+                    final tot = (s['total_sessions'] as num?)?.toInt() ?? 0;
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${sub?['code'] ?? ''} — ${sub?['name'] ?? 'Subject'}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _whatIfMessage(att, tot, _whatIfTarget),
+                                style: TextStyle(
+                                    fontSize: 12, color: c.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        CleanStatusBadge(
+                          label: '${pct.toStringAsFixed(1)}% ($att/$tot)',
+                          tone: pct < _whatIfTarget
+                              ? CleanStatusTone.danger
+                              : CleanStatusTone.success,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+            ),
+            const SizedBox(height: 16),
+            CleanCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              title: 'Recent Attendance Log',
+              subtitle: 'Session-by-session marked attendance history',
+              trailing: CleanStatusBadge(
+                label: '${_recent.length} entries',
+                tone: CleanStatusTone.neutral,
+              ),
+              child: CatalystDataTable<Map<String, dynamic>>(
+                embedded: true,
+                pageSize: 10,
+                items: _recent,
+                emptyTitle: 'No recent records',
+                emptyMessage:
+                    'No individual attendance session entries recorded yet.',
+                columns: [
+                    CatalystColumn(
+                      label: 'DATE',
+                      width: 120,
+                      cellBuilder: (_, r) {
+                        final sess =
+                            r['attendance_sessions'] as Map<String, dynamic>?;
+                        return Text(
+                          sess?['session_date']?.toString() ?? '-',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: c.textSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        );
+                      },
+                    ),
+                    CatalystColumn(
+                      label: 'SUBJECT & TOPIC',
+                      cellBuilder: (_, r) {
+                        final sess =
+                            r['attendance_sessions'] as Map<String, dynamic>?;
+                        return Text(
+                          '${sess?['subjects']?['code'] ?? ''} ${sess?['topic_covered'] ?? ''}'
+                              .trim(),
+                          style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                        );
+                      },
+                    ),
+                    CatalystColumn(
+                      label: 'STATUS',
+                      width: 120,
+                      cellBuilder: (_, r) {
+                        final status = (r['status'] ?? 'present').toString();
+                        return CleanStatusBadge(
+                          label: status.toUpperCase(),
+                          tone: status == 'present' || status == 'excused'
+                              ? CleanStatusTone.success
+                              : CleanStatusTone.danger,
+                        );
+                      },
+                    ),
+                  ],
+                  mobileCardBuilder: (_, r) {
+                    final sess =
+                        r['attendance_sessions'] as Map<String, dynamic>?;
+                    final status = (r['status'] ?? 'present').toString();
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${sess?['session_date'] ?? ''} • ${sess?['subjects']?['code'] ?? ''} ${sess?['topic_covered'] ?? ''}',
+                            style: TextStyle(fontSize: 13, color: c.textPrimary),
+                          ),
+                        ),
+                        CleanStatusBadge(
+                          label: status.toUpperCase(),
+                          tone: status == 'present' || status == 'excused'
+                              ? CleanStatusTone.success
+                              : CleanStatusTone.danger,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+            ),
+          ],
+        ),
+      ),
+      RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            CleanCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              title: 'Weekly Class Timetable',
+              subtitle: 'Published schedule slots across Monday to Saturday',
+              trailing: CleanStatusBadge(
+                label: '${_timetable.length} periods',
+                tone: CleanStatusTone.neutral,
+              ),
+              child: CatalystDataTable<Map<String, dynamic>>(
+                embedded: true,
+                pageSize: 18,
+                items: _timetable,
+                emptyTitle: 'No timetable published',
+                emptyMessage:
+                    'Your class timetable will appear once published by the admin.',
+                columns: [
+                    CatalystColumn(
+                      label: 'DAY & PERIOD',
+                      cellBuilder: (_, row) {
+                        final slot =
+                            row['timetable_slots'] as Map<String, dynamic>?;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${days[row['day_of_week']] ?? 'Day'} • ${slot?['name'] ?? ''}',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              '${slot?['start_time'] ?? ''} - ${slot?['end_time'] ?? ''}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    CatalystColumn(
+                      label: 'SUBJECT',
+                      cellBuilder: (_, row) {
+                        final sub = row['subjects'] as Map<String, dynamic>?;
+                        return Text(
+                          '${sub?['code'] ?? ''} ${sub?['name'] ?? ''}',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                          ),
+                        );
+                      },
+                    ),
+                    CatalystColumn(
+                      label: 'ROOM',
+                      width: 120,
+                      cellBuilder: (_, row) => CleanStatusBadge(
+                        label: 'Room ${row['rooms']?['name'] ?? '-'}',
+                        tone: CleanStatusTone.neutral,
+                      ),
+                    ),
+                  ],
+                  mobileCardBuilder: (_, row) {
+                    final slot =
+                        row['timetable_slots'] as Map<String, dynamic>?;
+                    final sub = row['subjects'] as Map<String, dynamic>?;
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${sub?['code'] ?? ''} ${sub?['name'] ?? ''}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${days[row['day_of_week']] ?? 'Day'} • ${slot?['name'] ?? ''} (${slot?['start_time'] ?? ''}-${slot?['end_time'] ?? ''})',
+                                style: TextStyle(
+                                    fontSize: 12, color: c.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        CleanStatusBadge(
+                          label: 'Room ${row['rooms']?['name'] ?? '-'}',
+                          tone: CleanStatusTone.neutral,
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
-            );
-          }),
-        ],
-      ),
-      ListView(
-        padding: const EdgeInsets.all(CatalystSpacing.s24),
-        children: [
-          if (_timetable.isEmpty)
-            const CatalystEmptyState(
-              icon: LucideIcons.calendar,
-              title: 'No timetable published',
-              message:
-                  'Your class timetable will appear once published by the admin.',
-            )
-          else
-            ..._timetable.map((row) {
-              final slot = row['timetable_slots'] as Map<String, dynamic>?;
-              final sub = row['subjects'] as Map<String, dynamic>?;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                child: CatalystCard(
-                  child: Wrap(
-                    spacing: CatalystSpacing.s12,
-                    alignment: WrapAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '${days[row['day_of_week']] ?? 'Day'} | ${slot?['name'] ?? ''} (${slot?['start_time'] ?? ''}-${slot?['end_time'] ?? ''})',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      Text(
-                        '${sub?['code'] ?? ''} ${sub?['name'] ?? ''} | Room ${row['rooms']?['name'] ?? '-'}',
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-        ],
+          ],
+        ),
       ),
     ];
 
+    Widget loadingView() => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const ShadSkeleton(height: 120),
+              const SizedBox(height: 16),
+              for (var i = 0; i < 4; i++) ...[
+                const ShadSkeleton(height: 54),
+                if (i < 3) const SizedBox(height: 10),
+              ],
+            ],
+          ),
+        );
+
     if (widget.standaloneSection) {
       return _loading
-          ? const CatalystLoadingState(message: 'Loading attendance records...')
+          ? loadingView()
           : pages[widget.initialTab.clamp(0, pages.length - 1)];
     }
 
     return Column(
       children: [
-        TabBar(
-          controller: _tabCtrl,
-          tabs: const [
-            Tab(text: 'Attendance & What-If'),
-            Tab(text: 'Weekly Timetable'),
-          ],
+        Container(
+          color: c.surfaceWhite,
+          child: TabBar(
+            controller: _tabCtrl,
+            tabs: const [
+              Tab(text: 'Attendance & What-If'),
+              Tab(text: 'Weekly Timetable'),
+            ],
+          ),
         ),
-        const Divider(height: 1),
+        Divider(height: 1, color: c.borderLight),
         Expanded(
           child: _loading
-              ? const CatalystLoadingState(
-                  message: 'Loading attendance records...')
+              ? loadingView()
               : TabBarView(
                   controller: _tabCtrl,
                   children: pages,
@@ -432,54 +688,86 @@ class _StudentExamsQuizzesScreenState
     var submittedAnswers = <Map<String, dynamic>>[];
     var submitting = false;
 
-    await showDialog<void>(
+    await showGeneralDialog<void>(
       context: context,
       useRootNavigator: false,
       barrierDismissible: false,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) {
-          return Dialog(
-            child: _QuizRunnerBody(
-              quizTitle: quiz['title'].toString(),
-              initialSeconds: remainingSecs,
-              questions: questions,
-              answers: answers,
-              submitting: submitting,
-              submittedResult: submittedResult,
-              submittedAnswers: submittedAnswers,
-              onSelect: (qId, opt) => setD(() => answers[qId] = opt),
-              onSubmit: () async {
-                setD(() => submitting = true);
-                try {
-                  final res = await repo.submitQuizAttempt(
-                    attemptId: attempt['id'].toString(),
-                    answers: answers.entries
-                        .map((e) => {
-                              'quiz_question_id': e.key,
-                              'selected_answer': e.value,
-                            })
-                        .toList(),
-                  );
-                  final review = await repo
-                      .fetchQuizAttemptAnswers(attempt['id'].toString());
-                  setD(() {
-                    submittedResult = res;
-                    submittedAnswers = review;
-                    submitting = false;
-                  });
-                } catch (e) {
-                  setD(() => submitting = false);
-                  if (ctx.mounted) {
-                    CatalystToast.show(ctx, 'Submission failed: $e',
-                        tone: CatalystToastTone.danger);
-                  }
-                }
-              },
-              onClose: () => Navigator.pop(ctx),
+      barrierLabel: 'Quiz Attempt',
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (ctx, _, _) {
+        final screenW = MediaQuery.of(ctx).size.width;
+        final panelW = math.min(760.0, screenW * 0.96);
+        final c = ctx.clean;
+        return StatefulBuilder(
+          builder: (ctx, setD) => Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: panelW,
+              height: double.infinity,
+              child: Material(
+                color: c.surfaceWhite,
+                elevation: 0,
+                shape: Border(left: BorderSide(color: c.borderLight)),
+                child: SafeArea(
+                  child: _QuizRunnerBody(
+                    quizTitle: quiz['title'].toString(),
+                    initialSeconds: remainingSecs,
+                    questions: questions,
+                    answers: answers,
+                    submitting: submitting,
+                    submittedResult: submittedResult,
+                    submittedAnswers: submittedAnswers,
+                    onSelect: (qId, opt) => setD(() => answers[qId] = opt),
+                    onSubmit: () async {
+                      setD(() => submitting = true);
+                      try {
+                        final res = await repo.submitQuizAttempt(
+                          attemptId: attempt['id'].toString(),
+                          answers: answers.entries
+                              .map((e) => {
+                                    'quiz_question_id': e.key,
+                                    'selected_answer': e.value,
+                                  })
+                              .toList(),
+                        );
+                        final review = await repo
+                            .fetchQuizAttemptAnswers(attempt['id'].toString());
+                        setD(() {
+                          submittedResult = res;
+                          submittedAnswers = review;
+                          submitting = false;
+                        });
+                      } catch (e) {
+                        setD(() => submitting = false);
+                        if (ctx.mounted) {
+                          CatalystToast.show(ctx, 'Submission failed: $e',
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+                    onClose: () => Navigator.pop(ctx),
+                  ),
+                ),
+              ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
+      transitionBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        );
+      },
     );
   }
 
@@ -487,461 +775,727 @@ class _StudentExamsQuizzesScreenState
     final repo = ref.read(examRepositoryProvider);
     final subs = await repo.fetchResultSubjects(result['id'].toString());
     if (!mounted) return;
+    final c = context.clean;
 
-    await showCatalystDialog<void>(
+    await showCleanSidePanel<void>(
       context: context,
-      maxWidth: 640,
+      width: 620,
       title: '${result['exams']?['name'] ?? 'Exam'} — Subject Breakdown',
-      content: subs.isEmpty
-          ? const Text('No subject-level breakdown recorded.')
-          : SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: subs.map((rs) {
-                  final sub = rs['subjects'] as Map<String, dynamic>? ?? {};
-                  final examSubId = rs['exam_subject_id']?.toString();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                    child: CatalystCard(
-                      padding: const EdgeInsets.all(CatalystSpacing.s12),
-                      child: Wrap(
-                        spacing: CatalystSpacing.s12,
-                        runSpacing: CatalystSpacing.s8,
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${sub['code'] ?? ''} ${sub['name'] ?? 'Subject'}',
-                                style: Theme.of(context).textTheme.titleSmall,
+      subtitle: 'Score ${result['total_marks']}/${result['max_total']} • Grade ${result['grade'] ?? '-'}',
+      builder: (panelCtx) => subs.isEmpty
+          ? Text(
+              'No subject-level breakdown recorded.',
+              style: TextStyle(fontSize: 13, color: c.textMuted),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: subs.map((rs) {
+                final sub = rs['subjects'] as Map<String, dynamic>? ?? {};
+                final examSubId = rs['exam_subject_id']?.toString();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: CleanCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${sub['code'] ?? ''} ${sub['name'] ?? 'Subject'}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
                               ),
-                              Text(
-                                'Marks: ${rs['marks_obtained'] ?? '-'} / ${rs['max_marks']}  |  Grade: ${rs['grade'] ?? '-'}  |  GP: ${rs['grade_points'] ?? '-'}',
-                                style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Marks: ${rs['marks_obtained'] ?? '-'} / ${rs['max_marks']}  •  Grade: ${rs['grade'] ?? '-'}  •  GP: ${rs['grade_points'] ?? '-'}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: c.textSecondary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
                               ),
-                            ],
-                          ),
-                          if (examSubId != null && examSubId.isNotEmpty)
-                            CatalystButton(
-                              label: 'Request Revaluation',
-                              variant: CatalystButtonVariant.secondary,
-                              size: CatalystButtonSize.compact,
-                              onPressed: () async {
-                                final reasonCtrl = TextEditingController();
-                                final confirm = await showCatalystDialog<bool>(
-                                  context: context,
-                                  title:
-                                      'Revaluation — ${sub['code'] ?? 'Subject'}',
-                                  content: CatalystTextField(
-                                    controller: reasonCtrl,
-                                    label: 'Justification / Remark',
-                                    hint:
-                                        'e.g. Request re-totaling of Part B Q3',
-                                    maxLines: 3,
-                                  ),
-                                  actions: [
-                                    CatalystButton(
-                                      label: 'Cancel',
-                                      variant: CatalystButtonVariant.ghost,
-                                      onPressed: () =>
-                                          Navigator.pop(context, false),
+                            ),
+                          ],
+                        ),
+                        if (examSubId != null && examSubId.isNotEmpty)
+                          CleanButton(
+                            label: 'Request Revaluation',
+                            variant: CleanButtonVariant.outline,
+                            size: CleanButtonSize.compact,
+                            onPressed: () async {
+                              final reasonCtrl = TextEditingController();
+                              var confirmed = false;
+                              final confirm =
+                                  await showCleanStatefulSidePanel<bool>(
+                                context: panelCtx,
+                                width: 460,
+                                title:
+                                    'Revaluation — ${sub['code'] ?? 'Subject'}',
+                                subtitle:
+                                    'Submit a formal score re-totaling request',
+                                builder: (ctx, setPanel) => Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    CatalystTextField(
+                                      controller: reasonCtrl,
+                                      label: 'Justification / Remark',
+                                      hint:
+                                          'e.g. Request re-totaling of Part B Q3',
+                                      maxLines: 3,
                                     ),
-                                    CatalystButton(
-                                      label: 'Submit Request',
-                                      onPressed: () {
-                                        if (reasonCtrl.text.trim().isEmpty) {
-                                          return;
-                                        }
-                                        Navigator.pop(context, true);
-                                      },
+                                    const SizedBox(height: 14),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: c.surfaceMuted,
+                                        borderRadius: BorderRadius.circular(
+                                            AppTheme.radiusMd),
+                                        border:
+                                            Border.all(color: c.borderLight),
+                                      ),
+                                      child: CheckboxListTile(
+                                        value: confirmed,
+                                        onChanged: (v) => setPanel(
+                                            () => confirmed = v ?? false),
+                                        controlAffinity:
+                                            ListTileControlAffinity.leading,
+                                        dense: true,
+                                        title: Text(
+                                          'Confirm submitting this revaluation request to the Exam Cell.',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: c.textPrimary,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ],
+                                ),
+                                footerBuilder: (ctx, _) => Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    CleanButton(
+                                      label: 'Cancel',
+                                      variant: CleanButtonVariant.outline,
+                                      onPressed: () =>
+                                          Navigator.pop(ctx, false),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    CleanButton(
+                                      label: 'Confirm & Submit',
+                                      onPressed: confirmed
+                                          ? () {
+                                              if (reasonCtrl.text
+                                                  .trim()
+                                                  .isEmpty) {
+                                                return;
+                                              }
+                                              Navigator.pop(ctx, true);
+                                            }
+                                          : null,
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirm != true) return;
+                              try {
+                                await repo.submitRevaluationRequest(
+                                  examSubjectId: examSubId,
+                                  reason: reasonCtrl.text.trim(),
                                 );
-                                if (confirm != true) return;
-                                try {
-                                  await repo.submitRevaluationRequest(
-                                    examSubjectId: examSubId,
-                                    reason: reasonCtrl.text.trim(),
+                                if (mounted) {
+                                  CatalystToast.show(
+                                    context,
+                                    'Revaluation request submitted cleanly.',
+                                    tone: CatalystToastTone.success,
                                   );
-                                  if (mounted) {
-                                    CatalystToast.show(
-                                      context,
-                                      'Revaluation request submitted cleanly.',
-                                      tone: CatalystToastTone.success,
-                                    );
-                                  }
-                                } catch (e) {
-                                  if (mounted) {
-                                    CatalystToast.show(context, 'Failed: $e',
-                                        tone: CatalystToastTone.danger);
-                                  }
                                 }
-                              },
-                            ),
-                        ],
-                      ),
+                              } catch (e) {
+                                if (mounted) {
+                                  CatalystToast.show(context, 'Failed: $e',
+                                      tone: CatalystToastTone.danger);
+                                }
+                              }
+                            },
+                          ),
+                      ],
                     ),
-                  );
-                }).toList(),
-              ),
+                  ),
+                );
+              }).toList(),
             ),
-      actions: [
-        CatalystButton(
-          label: 'Close',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context),
-        ),
-      ],
+      footerBuilder: (panelCtx) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Close',
+            variant: CleanButtonVariant.outline,
+            onPressed: () => Navigator.pop(panelCtx),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     final collegeName =
         ref.watch(collegeProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
 
-    Widget buildBody() => TabBarView(
-          controller: _tabCtrl,
-          children: const [],
+    Widget loadingSkeleton() => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              for (var i = 0; i < 4; i++) ...[
+                const ShadSkeleton(height: 72),
+                if (i < 3) const SizedBox(height: 12),
+              ],
+            ],
+          ),
         );
-    // Keep reference helper below unused-free: render selected tab or full TabBar.
-    final _ = buildBody;
 
     return Column(
       children: [
         if (!widget.standaloneSection) ...[
-          TabBar(
-            controller: _tabCtrl,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: const [
-              Tab(text: 'Results & Report Cards'),
-              Tab(text: 'Exam Schedule & Hall Ticket'),
-              Tab(text: 'Model Papers'),
-              Tab(text: 'Quizzes'),
-            ],
+          Container(
+            color: c.surfaceWhite,
+            child: TabBar(
+              controller: _tabCtrl,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: const [
+                Tab(text: 'Results & Report Cards'),
+                Tab(text: 'Exam Schedule & Hall Ticket'),
+                Tab(text: 'Model Papers'),
+                Tab(text: 'Quizzes'),
+              ],
+            ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1, color: c.borderLight),
         ],
         Expanded(
           child: _loading
-              ? const CatalystLoadingState(
-                  message: 'Loading exams and academic resources...')
+              ? loadingSkeleton()
               : TabBarView(
                   controller: _tabCtrl,
                   physics: widget.standaloneSection
                       ? const NeverScrollableScrollPhysics()
                       : null,
                   children: [
-                    ListView(
-                      padding: const EdgeInsets.all(CatalystSpacing.s24),
-                      children: [
-                        if (_results.isEmpty)
-                          const CatalystEmptyState(
-                            icon: LucideIcons.award,
-                            title: 'No published exam results',
-                            message:
-                                'Exam scores appear automatically once published by College Admin.',
-                          )
-                        else
-                          ..._results.map((r) => Padding(
-                                padding: const EdgeInsets.only(
-                                    bottom: CatalystSpacing.s12),
-                                child: CatalystCard(
-                                  child: Wrap(
-                                    spacing: CatalystSpacing.s12,
-                                    runSpacing: CatalystSpacing.s8,
-                                    alignment: WrapAlignment.spaceBetween,
+                    RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          CleanCard(
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                            title: 'Published Exam Results & Report Cards',
+                            subtitle:
+                                'View cumulative term scores, request subject revaluation, or download official report cards',
+                            trailing: CleanStatusBadge(
+                              label: '${_results.length} published',
+                              tone: CleanStatusTone.neutral,
+                            ),
+                            child: _results.isEmpty
+                                ? const CatalystEmptyState(
+                                    icon: LucideIcons.award,
+                                    title: 'No published exam results',
+                                    message:
+                                        'Exam scores appear automatically once published by College Admin.',
+                                  )
+                                : Column(
                                     crossAxisAlignment:
-                                        WrapCrossAlignment.center,
+                                        CrossAxisAlignment.stretch,
                                     children: [
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '${r['exams']?['name'] ?? 'Exam'} (${r['terms']?['name'] ?? ''})',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleMedium,
+                                      for (var i = 0; i < _results.length; i++)
+                                        Container(
+                                          margin: EdgeInsets.only(
+                                              bottom:
+                                                  i < _results.length - 1
+                                                      ? 10
+                                                      : 0),
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(
+                                            color: c.canvasBackground,
+                                            borderRadius: BorderRadius.circular(
+                                                AppTheme.radiusMd),
+                                            border: Border.all(
+                                                color: c.borderLight),
                                           ),
-                                          Text(
-                                            'Score: ${r['total_marks']}/${r['max_total']}  |  ${r['percentage']}%  |  Grade ${r['grade']}  |  SGPA ${r['sgpa'] ?? '-'}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
+                                          child: Wrap(
+                                            spacing: 12,
+                                            runSpacing: 10,
+                                            alignment:
+                                                WrapAlignment.spaceBetween,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: [
+                                              Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    '${_results[i]['exams']?['name'] ?? 'Exam'} (${_results[i]['terms']?['name'] ?? ''})',
+                                                    style: TextStyle(
+                                                      fontSize: 14.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: c.textPrimary,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  Text(
+                                                    'Score: ${_results[i]['total_marks']}/${_results[i]['max_total']}  •  ${_results[i]['percentage']}%  •  Grade ${_results[i]['grade']}  •  SGPA ${_results[i]['sgpa'] ?? '-'}',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      color: c.textSecondary,
+                                                      fontFeatures: const [
+                                                        FontFeature
+                                                            .tabularFigures()
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              Wrap(
+                                                spacing: 8,
+                                                runSpacing: 8,
+                                                children: [
+                                                  CleanStatusBadge(
+                                                    label: (_results[i]
+                                                                ['verdict'] ??
+                                                            'pass')
+                                                        .toString()
+                                                        .toUpperCase(),
+                                                    tone: _results[i]
+                                                                ['verdict'] ==
+                                                            'pass'
+                                                        ? CleanStatusTone
+                                                            .success
+                                                        : CleanStatusTone
+                                                            .danger,
+                                                  ),
+                                                  CleanButton(
+                                                    label:
+                                                        'Subjects & Revaluation',
+                                                    variant:
+                                                        CleanButtonVariant
+                                                            .ghost,
+                                                    size: CleanButtonSize
+                                                        .compact,
+                                                    onPressed: () =>
+                                                        _openResultBreakdown(
+                                                            _results[i]),
+                                                  ),
+                                                  CleanButton(
+                                                    label: 'Report Card PDF',
+                                                    variant:
+                                                        CleanButtonVariant
+                                                            .outline,
+                                                    size: CleanButtonSize
+                                                        .compact,
+                                                    icon: LucideIcons.fileText,
+                                                    onPressed: () async {
+                                                      final r = _results[i];
+                                                      final subs = await ref
+                                                          .read(
+                                                              examRepositoryProvider)
+                                                          .fetchResultSubjects(
+                                                              r['id']
+                                                                  .toString());
+                                                      final bytes =
+                                                          await CatalystPdfService
+                                                              .buildReportCardPdf(
+                                                        collegeName:
+                                                            collegeName,
+                                                        examName: r['exams']
+                                                                    ?['name']
+                                                                ?.toString() ??
+                                                            'Exam',
+                                                        studentName:
+                                                            boot?.fullName ??
+                                                                'Student',
+                                                        pinNumber:
+                                                            _pinNumber.isEmpty
+                                                                ? 'STUDENT'
+                                                                : _pinNumber,
+                                                        totalMarks: (r[
+                                                                    'total_marks']
+                                                                as num)
+                                                            .toDouble(),
+                                                        maxTotal:
+                                                            (r['max_total']
+                                                                    as num)
+                                                                .toDouble(),
+                                                        percentage:
+                                                            (r['percentage']
+                                                                    as num)
+                                                                .toDouble(),
+                                                        grade: r['grade']
+                                                                ?.toString() ??
+                                                            '-',
+                                                        sgpa: (r['sgpa']
+                                                                as num?)
+                                                            ?.toDouble(),
+                                                        verdict: r['verdict']
+                                                                ?.toString() ??
+                                                            'pass',
+                                                        subjects: subs,
+                                                      );
+                                                      await CatalystPdfService
+                                                          .shareOrPrintPdf(
+                                                        bytes: bytes,
+                                                        filename:
+                                                            'ReportCard_${r['exams']?['name'] ?? 'Exam'}.pdf',
+                                                      );
+                                                    },
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
                                           ),
+                                        ),
+                                    ],
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          CleanCard(
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                            title: 'Upcoming Examination Schedule',
+                            subtitle:
+                                'Official paper dates and hall ticket generation',
+                            trailing: _examSchedule.isNotEmpty
+                                ? CleanButton(
+                                    label: 'Download Hall Ticket PDF',
+                                    size: CleanButtonSize.compact,
+                                    icon: LucideIcons.ticket,
+                                    onPressed: () async {
+                                      final bytes = await CatalystPdfService
+                                          .buildHallTicketPdf(
+                                        collegeName: collegeName,
+                                        examName: 'Current Term Examinations',
+                                        studentName:
+                                            boot?.fullName ?? 'Student',
+                                        pinNumber: _pinNumber.isEmpty
+                                            ? 'STUDENT'
+                                            : _pinNumber,
+                                        ticketNo:
+                                            'HT-${_pinNumber.isEmpty ? 'CATALYST' : _pinNumber}',
+                                        schedule: _examSchedule
+                                            .map((e) => {
+                                                  'subject':
+                                                      '${e['subjects']?['code'] ?? ''} ${e['subjects']?['name'] ?? ''}',
+                                                  'date': e['exam_date']
+                                                          ?.toString() ??
+                                                      '-',
+                                                  'max_marks':
+                                                      e['max_marks'] ?? 100,
+                                                })
+                                            .toList(),
+                                      );
+                                      await CatalystPdfService.shareOrPrintPdf(
+                                        bytes: bytes,
+                                        filename: 'Catalyst_HallTicket.pdf',
+                                      );
+                                    },
+                                  )
+                                : const CleanStatusBadge(
+                                    label: '0 scheduled',
+                                    tone: CleanStatusTone.neutral,
+                                  ),
+                            child: CatalystDataTable<Map<String, dynamic>>(
+                              embedded: true,
+                              pageSize: 12,
+                              items: _examSchedule,
+                              emptyTitle: 'No upcoming exams',
+                              emptyMessage:
+                                  'Scheduled subject papers appear here.',
+                              columns: [
+                                  CatalystColumn(
+                                    label: 'EXAM & SUBJECT',
+                                    cellBuilder: (_, es) => Text(
+                                      '${es['exams']?['name'] ?? 'Exam'} — ${es['subjects']?['code'] ?? ''} ${es['subjects']?['name'] ?? ''}',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: c.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  CatalystColumn(
+                                    label: 'DATE',
+                                    width: 140,
+                                    cellBuilder: (_, es) => Text(
+                                      es['exam_date']?.toString() ?? '-',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: c.textSecondary,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures()
                                         ],
                                       ),
-                                      Wrap(
-                                        spacing: CatalystSpacing.s8,
-                                        children: [
-                                          CatalystBadge(
-                                            label: (r['verdict'] ?? 'pass')
-                                                .toString()
-                                                .toUpperCase(),
-                                            tone: r['verdict'] == 'pass'
-                                                ? CatalystBadgeTone.success
-                                                : CatalystBadgeTone.danger,
-                                          ),
-                                          CatalystButton(
-                                            label: 'Subjects & Revaluation',
-                                            variant:
-                                                CatalystButtonVariant.ghost,
-                                            size: CatalystButtonSize.compact,
-                                            onPressed: () =>
-                                                _openResultBreakdown(r),
-                                          ),
-                                          CatalystButton(
-                                            label: 'Report Card PDF',
-                                            variant:
-                                                CatalystButtonVariant.secondary,
-                                            size: CatalystButtonSize.compact,
-                                            icon: LucideIcons.fileText,
-                                            onPressed: () async {
-                                              final subs = await ref
-                                                  .read(examRepositoryProvider)
-                                                  .fetchResultSubjects(
-                                                      r['id'].toString());
-                                              final bytes =
-                                                  await CatalystPdfService
-                                                      .buildReportCardPdf(
-                                                collegeName: collegeName,
-                                                examName: r['exams']?['name']
-                                                        ?.toString() ??
-                                                    'Exam',
-                                                studentName: boot?.fullName ??
-                                                    'Student',
-                                                pinNumber: _pinNumber.isEmpty
-                                                    ? 'STUDENT'
-                                                    : _pinNumber,
-                                                totalMarks:
-                                                    (r['total_marks'] as num)
-                                                        .toDouble(),
-                                                maxTotal:
-                                                    (r['max_total'] as num)
-                                                        .toDouble(),
-                                                percentage:
-                                                    (r['percentage'] as num)
-                                                        .toDouble(),
-                                                grade: r['grade']?.toString() ??
-                                                    '-',
-                                                sgpa: (r['sgpa'] as num?)
-                                                    ?.toDouble(),
-                                                verdict: r['verdict']
-                                                        ?.toString() ??
-                                                    'pass',
-                                                subjects: subs,
-                                              );
-                                              await CatalystPdfService
-                                                  .shareOrPrintPdf(
-                                                bytes: bytes,
-                                                filename:
-                                                    'ReportCard_${r['exams']?['name'] ?? 'Exam'}.pdf',
-                                              );
-                                            },
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              )),
-                      ],
-                    ),
-                    ListView(
-                      padding: const EdgeInsets.all(CatalystSpacing.s24),
-                      children: [
-                        Wrap(
-                          spacing: CatalystSpacing.s12,
-                          alignment: WrapAlignment.spaceBetween,
-                          children: [
-                            Text('Upcoming Examination Schedule',
-                                style:
-                                    Theme.of(context).textTheme.headlineSmall),
-                            if (_examSchedule.isNotEmpty)
-                              CatalystButton(
-                                label: 'Download Hall Ticket PDF',
-                                icon: LucideIcons.ticket,
-                                onPressed: () async {
-                                  final bytes = await CatalystPdfService
-                                      .buildHallTicketPdf(
-                                    collegeName: collegeName,
-                                    examName: 'Current Term Examinations',
-                                    studentName: boot?.fullName ?? 'Student',
-                                    pinNumber: _pinNumber.isEmpty
-                                        ? 'STUDENT'
-                                        : _pinNumber,
-                                    ticketNo: 'HT-${_pinNumber.isEmpty ? 'CATALYST' : _pinNumber}',
-                                    schedule: _examSchedule
-                                        .map((e) => {
-                                              'subject':
-                                                  '${e['subjects']?['code'] ?? ''} ${e['subjects']?['name'] ?? ''}',
-                                              'date': e['exam_date']?.toString() ??
-                                                  '-',
-                                              'max_marks': e['max_marks'] ?? 100,
-                                            })
-                                        .toList(),
-                                  );
-                                  await CatalystPdfService.shareOrPrintPdf(
-                                    bytes: bytes,
-                                    filename: 'Catalyst_HallTicket.pdf',
-                                  );
-                                },
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: CatalystSpacing.s16),
-                        if (_examSchedule.isEmpty)
-                          const CatalystEmptyState(
-                            icon: LucideIcons.calendar,
-                            title: 'No upcoming exams',
-                            message: 'Scheduled subject papers appear here.',
-                          )
-                        else
-                          ..._examSchedule.map((es) => Padding(
-                                padding: const EdgeInsets.only(
-                                    bottom: CatalystSpacing.s8),
-                                child: CatalystCard(
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${es['exams']?['name'] ?? 'Exam'} — ${es['subjects']?['code'] ?? ''} ${es['subjects']?['name'] ?? ''}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall,
+                                  CatalystColumn(
+                                    label: 'MAX MARKS',
+                                    width: 120,
+                                    cellBuilder: (_, es) => CleanStatusBadge(
+                                      label: '${es['max_marks'] ?? 100} marks',
+                                      tone: CleanStatusTone.neutral,
+                                    ),
+                                  ),
+                                ],
+                                mobileCardBuilder: (_, es) => Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${es['exams']?['name'] ?? 'Exam'} — ${es['subjects']?['code'] ?? ''} ${es['subjects']?['name'] ?? ''}',
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: c.textPrimary,
                                         ),
                                       ),
-                                      CatalystBadge(
-                                          label:
-                                              '${es['exam_date']} (${es['max_marks']}m)'),
-                                    ],
-                                  ),
+                                    ),
+                                    CleanStatusBadge(
+                                      label:
+                                          '${es['exam_date']} (${es['max_marks']}m)',
+                                      tone: CleanStatusTone.neutral,
+                                    ),
+                                  ],
                                 ),
-                              )),
-                      ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    ListView(
-                      padding: const EdgeInsets.all(CatalystSpacing.s24),
-                      children: [
-                        if (_modelPapers.isEmpty)
-                          const CatalystEmptyState(
-                            icon: LucideIcons.fileText,
-                            title: 'No model papers available',
-                            message:
-                                'Uploaded question & model papers appear here.',
-                          )
-                        else
-                          ..._modelPapers.map((p) => Padding(
-                                padding: const EdgeInsets.only(
-                                    bottom: CatalystSpacing.s8),
-                                child: CatalystCard(
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
+                    RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          CleanCard(
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                            title: 'Model Question Papers',
+                            subtitle:
+                                'Faculty-uploaded sample papers and previous question archives',
+                            trailing: CleanStatusBadge(
+                              label: '${_modelPapers.length} papers',
+                              tone: CleanStatusTone.neutral,
+                            ),
+                            child: _modelPapers.isEmpty
+                                ? const CatalystEmptyState(
+                                    icon: LucideIcons.fileText,
+                                    title: 'No model papers available',
+                                    message:
+                                        'Uploaded question & model papers appear here.',
+                                  )
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(p['title'].toString(),
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleSmall),
-                                            Text(
-                                              '${p['subjects']?['code'] ?? ''} | Year ${p['academic_year']}',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall,
-                                            ),
-                                          ],
+                                      for (var i = 0;
+                                          i < _modelPapers.length;
+                                          i++)
+                                        Container(
+                                          margin: EdgeInsets.only(
+                                              bottom:
+                                                  i < _modelPapers.length - 1
+                                                      ? 10
+                                                      : 0),
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(
+                                            color: c.canvasBackground,
+                                            borderRadius: BorderRadius.circular(
+                                                AppTheme.radiusMd),
+                                            border: Border.all(
+                                                color: c.borderLight),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      _modelPapers[i]['title']
+                                                          .toString(),
+                                                      style: TextStyle(
+                                                        fontSize: 14.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: c.textPrimary,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 2),
+                                                    Text(
+                                                      '${_modelPapers[i]['subjects']?['code'] ?? ''} • Year ${_modelPapers[i]['academic_year']}',
+                                                      style: TextStyle(
+                                                        fontSize: 12.5,
+                                                        color: c.textSecondary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              CleanButton(
+                                                label: 'Open PDF',
+                                                variant:
+                                                    CleanButtonVariant.outline,
+                                                size: CleanButtonSize.compact,
+                                                onPressed: () async {
+                                                  final url = await ref
+                                                      .read(
+                                                          examRepositoryProvider)
+                                                      .getModelPaperSignedUrl(
+                                                          _modelPapers[i]
+                                                                  ['file_path']
+                                                              .toString());
+                                                  await launchUrl(
+                                                      Uri.parse(url));
+                                                },
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                      CatalystButton(
-                                        label: 'Open PDF',
-                                        variant:
-                                            CatalystButtonVariant.secondary,
-                                        size: CatalystButtonSize.compact,
-                                        onPressed: () async {
-                                          final url = await ref
-                                              .read(examRepositoryProvider)
-                                              .getModelPaperSignedUrl(
-                                                  p['file_path'].toString());
-                                          await launchUrl(Uri.parse(url));
-                                        },
-                                      ),
                                     ],
                                   ),
-                                ),
-                              )),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                     if (!(boot?.quizzesEnabled ?? true))
-                      const Padding(
-                        padding: EdgeInsets.all(CatalystSpacing.s24),
-                        child: CatalystEmptyState(
-                          icon: LucideIcons.ban,
-                          title: 'Quizzes Module Disabled',
-                          message:
-                              'Your institution has disabled online quizzes on its current plan.',
+                      Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: CleanCard(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                          title: 'Interactive Course Quizzes',
+                          subtitle: 'Online auto-graded course assessments',
+                          child: const CatalystEmptyState(
+                            icon: LucideIcons.ban,
+                            title: 'Quizzes Module Disabled',
+                            message:
+                                'Your institution has disabled online quizzes on its current plan.',
+                          ),
                         ),
                       )
                     else
-                      ListView(
-                        padding: const EdgeInsets.all(CatalystSpacing.s24),
-                        children: [
-                          if (_quizzes.isEmpty)
-                            const CatalystEmptyState(
-                              icon: LucideIcons.circleCheckBig,
-                              title: 'No quizzes open',
-                              message:
-                                  'Online auto-graded quizzes appear here when published.',
-                            )
-                          else
-                            ..._quizzes.map((q) => Padding(
-                                  padding: const EdgeInsets.only(
-                                      bottom: CatalystSpacing.s8),
-                                  child: CatalystCard(
-                                    child: Wrap(
-                                      spacing: CatalystSpacing.s12,
-                                      alignment: WrapAlignment.spaceBetween,
+                      RefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView(
+                          padding: const EdgeInsets.all(20),
+                          children: [
+                            CleanCard(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                              title: 'Interactive Course Quizzes',
+                              subtitle:
+                                  'Timed practice assessments with instant auto-grading and review',
+                              trailing: CleanStatusBadge(
+                                label: '${_quizzes.length} available',
+                                tone: CleanStatusTone.neutral,
+                              ),
+                              child: _quizzes.isEmpty
+                                  ? const CatalystEmptyState(
+                                      icon: LucideIcons.circleCheckBig,
+                                      title: 'No quizzes open',
+                                      message:
+                                          'Online auto-graded quizzes appear here when published.',
+                                    )
+                                  : Column(
                                       crossAxisAlignment:
-                                          WrapCrossAlignment.center,
+                                          CrossAxisAlignment.stretch,
                                       children: [
-                                        Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(q['title'].toString(),
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleMedium),
-                                            Text(
-                                              '${q['subjects']?['code'] ?? ''} | Duration: ${q['duration_minutes']} minutes',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall,
+                                        for (var i = 0;
+                                            i < _quizzes.length;
+                                            i++)
+                                          Container(
+                                            margin: EdgeInsets.only(
+                                                bottom:
+                                                    i < _quizzes.length - 1
+                                                        ? 10
+                                                        : 0),
+                                            padding: const EdgeInsets.all(14),
+                                            decoration: BoxDecoration(
+                                              color: c.canvasBackground,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      AppTheme.radiusMd),
+                                              border: Border.all(
+                                                  color: c.borderLight),
                                             ),
-                                          ],
-                                        ),
-                                        CatalystButton(
-                                          label: 'Attempt Quiz',
-                                          size: CatalystButtonSize.compact,
-                                          onPressed: () => _attemptQuiz(q),
-                                        ),
+                                            child: Wrap(
+                                              spacing: 12,
+                                              runSpacing: 8,
+                                              alignment:
+                                                  WrapAlignment.spaceBetween,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              children: [
+                                                Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      _quizzes[i]['title']
+                                                          .toString(),
+                                                      style: TextStyle(
+                                                        fontSize: 14.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: c.textPrimary,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 2),
+                                                    Text(
+                                                      '${_quizzes[i]['subjects']?['code'] ?? ''} • Duration: ${_quizzes[i]['duration_minutes']} minutes',
+                                                      style: TextStyle(
+                                                        fontSize: 12.5,
+                                                        color: c.textSecondary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                CleanButton(
+                                                  label: 'Attempt Quiz',
+                                                  size: CleanButtonSize.compact,
+                                                  onPressed: () =>
+                                                      _attemptQuiz(_quizzes[i]),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
                                       ],
                                     ),
-                                  ),
-                                )),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
@@ -1011,91 +1565,219 @@ class _QuizRunnerBodyState extends State<_QuizRunnerBody> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final mins = (_secondsLeft ~/ 60).toString().padLeft(2, '0');
     final secs = (_secondsLeft % 60).toString().padLeft(2, '0');
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 680, maxHeight: 620),
-      child: Padding(
-        padding: const EdgeInsets.all(CatalystSpacing.s20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(widget.quizTitle,
-                      style: Theme.of(context).textTheme.headlineSmall),
-                ),
-                if (widget.submittedResult == null)
-                  CatalystBadge(
-                    label: '$mins:$secs',
-                    tone: CatalystBadgeTone.warning,
-                  ),
-              ],
-            ),
-            const SizedBox(height: CatalystSpacing.s12),
-            if (widget.submittedResult != null) ...[
-              CatalystCard(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          color: c.surfaceWhite,
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Quiz Auto-Graded!',
-                        style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: CatalystSpacing.s8),
                     Text(
-                      'Score: ${widget.submittedResult!['score']} / ${widget.submittedResult!['max_score']}',
-                      style: Theme.of(context).textTheme.titleLarge,
+                      widget.quizTitle,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.submittedResult == null
+                          ? '${widget.questions.length} questions • Select one option per question'
+                          : 'Submitted • Auto-Graded Review',
+                      style: TextStyle(fontSize: 12.5, color: c.textMuted),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: CatalystSpacing.s12),
-              if (widget.submittedAnswers.isNotEmpty)
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: widget.submittedAnswers.length,
+              if (widget.submittedResult == null)
+                CleanStatusBadge(
+                  label: '$mins:$secs',
+                  tone: CleanStatusTone.warning,
+                  icon: LucideIcons.clock,
+                ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: c.borderLight),
+        Expanded(
+          child: Container(
+            color: c.canvasBackground,
+            padding: const EdgeInsets.all(20),
+            child: widget.submittedResult != null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CleanCard(
+                        accentBorderColor: c.success,
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Quiz Auto-Graded!',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Score: ${widget.submittedResult!['score']} / ${widget.submittedResult!['max_score']}',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: c.success,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      if (widget.submittedAnswers.isNotEmpty)
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: widget.submittedAnswers.length,
+                            itemBuilder: (_, idx) {
+                              final ans = widget.submittedAnswers[idx];
+                              final qq = ans['quiz_questions']
+                                      as Map<String, dynamic>? ??
+                                  {};
+                              final snap = qq['question_snapshot_json']
+                                      as Map<String, dynamic>? ??
+                                  {};
+                              final ok = ans['is_correct'] == true;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: CleanCard(
+                                  accentBorderColor:
+                                      ok ? c.success : c.destructive,
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              'Q${idx + 1}. ${snap['question'] ?? ''}',
+                                              style: TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: c.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          CleanStatusBadge(
+                                            label: ok
+                                                ? '+${ans['marks_awarded'] ?? qq['marks'] ?? 1}'
+                                                : '${ans['marks_awarded'] ?? 0}',
+                                            tone: ok
+                                                ? CleanStatusTone.success
+                                                : CleanStatusTone.danger,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Your answer: ${ans['selected_answer_json'] ?? 'Unanswered'}  •  Correct: ${snap['correct_answer'] ?? '-'}',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: c.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                    ],
+                  )
+                : ListView.builder(
+                    itemCount: widget.questions.length,
                     itemBuilder: (_, idx) {
-                      final ans = widget.submittedAnswers[idx];
-                      final qq = ans['quiz_questions'] as Map<String, dynamic>? ?? {};
-                      final snap = qq['question_snapshot_json']
+                      final q = widget.questions[idx];
+                      final qId = q['id'].toString();
+                      final snap = q['question_snapshot_json']
                               as Map<String, dynamic>? ??
                           {};
-                      final ok = ans['is_correct'] == true;
+                      final opts = (snap['options'] as List? ?? [])
+                          .map((e) => e.toString())
+                          .toList();
                       return Padding(
-                        padding:
-                            const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                        child: CatalystCard(
-                          padding: const EdgeInsets.all(CatalystSpacing.s12),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: CleanCard(
+                          padding: const EdgeInsets.all(16),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Q${idx + 1}. ${snap['question'] ?? ''}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall,
-                                    ),
-                                  ),
-                                  CatalystBadge(
-                                    label: ok
-                                        ? '+${ans['marks_awarded'] ?? qq['marks'] ?? 1}'
-                                        : '${ans['marks_awarded'] ?? 0}',
-                                    tone: ok
-                                        ? CatalystBadgeTone.success
-                                        : CatalystBadgeTone.danger,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: CatalystSpacing.s4),
                               Text(
-                                'Your answer: ${ans['selected_answer_json'] ?? 'Unanswered'}  |  Correct: ${snap['correct_answer'] ?? '-'}',
-                                style: Theme.of(context).textTheme.bodySmall,
+                                'Q${idx + 1}. ${snap['question'] ?? ''}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              RadioGroup<String>(
+                                groupValue: widget.answers[qId],
+                                onChanged: (v) {
+                                  if (v != null) widget.onSelect(qId, v);
+                                },
+                                child: Column(
+                                  children: opts
+                                      .map((opt) => Container(
+                                            margin:
+                                                const EdgeInsets.only(bottom: 6),
+                                            decoration: BoxDecoration(
+                                              color: widget.answers[qId] == opt
+                                                  ? c.surfaceMuted
+                                                  : c.surfaceWhite,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      AppTheme.radiusMd),
+                                              border: Border.all(
+                                                color:
+                                                    widget.answers[qId] == opt
+                                                        ? c.primary
+                                                        : c.borderLight,
+                                              ),
+                                            ),
+                                            child: RadioListTile<String>(
+                                              dense: true,
+                                              value: opt,
+                                              title: Text(
+                                                opt,
+                                                style: TextStyle(
+                                                  fontSize: 13.5,
+                                                  color: c.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ))
+                                      .toList(),
+                                ),
                               ),
                             ],
                           ),
@@ -1103,77 +1785,101 @@ class _QuizRunnerBodyState extends State<_QuizRunnerBody> {
                       );
                     },
                   ),
-                )
-              else
-                const Spacer(),
-              const SizedBox(height: CatalystSpacing.s12),
-              CatalystButton(label: 'Close', onPressed: widget.onClose),
-            ] else ...[
-              Expanded(
-                child: ListView.builder(
-                  itemCount: widget.questions.length,
-                  itemBuilder: (_, idx) {
-                    final q = widget.questions[idx];
-                    final qId = q['id'].toString();
-                    final snap =
-                        q['question_snapshot_json'] as Map<String, dynamic>? ??
-                            {};
-                    final opts = (snap['options'] as List? ?? [])
-                        .map((e) => e.toString())
-                        .toList();
-                    return Padding(
-                      padding:
-                          const EdgeInsets.only(bottom: CatalystSpacing.s12),
-                      child: CatalystCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Q${idx + 1}. ${snap['question'] ?? ''}',
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            RadioGroup<String>(
-                              groupValue: widget.answers[qId],
-                              onChanged: (v) {
-                                if (v != null) widget.onSelect(qId, v);
-                              },
-                              child: Column(
-                                children: opts
-                                    .map((opt) => RadioListTile<String>(
-                                          value: opt,
-                                          title: Text(opt),
-                                        ))
-                                    .toList(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: CatalystSpacing.s12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  CatalystButton(
-                    label: 'Exit',
-                    variant: CatalystButtonVariant.ghost,
-                    onPressed: widget.onClose,
-                  ),
-                  const SizedBox(width: CatalystSpacing.s8),
-                  CatalystButton(
-                    label: 'Submit Quiz',
-                    isLoading: widget.submitting,
-                    onPressed: widget.onSubmit,
-                  ),
-                ],
-              ),
-            ],
-          ],
+          ),
         ),
-      ),
+        Divider(height: 1, color: c.borderLight),
+        Container(
+          color: c.surfaceWhite,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          child: widget.submittedResult != null
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    CleanButton(label: 'Close', onPressed: widget.onClose),
+                  ],
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    CleanButton(
+                      label: 'Exit',
+                      variant: CleanButtonVariant.outline,
+                      onPressed: widget.onClose,
+                    ),
+                    const SizedBox(width: 8),
+                    CleanButton(
+                      label: 'Submit Quiz',
+                      isLoading: widget.submitting,
+                      onPressed: () async {
+                        var confirmed = false;
+                        final ok = await showCleanStatefulSidePanel<bool>(
+                          context: context,
+                          title: 'Submit Quiz Attempt',
+                          subtitle:
+                              '${widget.answers.length} of ${widget.questions.length} answered',
+                          builder: (ctx, setPanel) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Once submitted, your attempt will be auto-graded immediately and cannot be edited.',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: c.surfaceMuted,
+                                  borderRadius:
+                                      BorderRadius.circular(AppTheme.radiusMd),
+                                  border: Border.all(color: c.borderLight),
+                                ),
+                                child: CheckboxListTile(
+                                  value: confirmed,
+                                  onChanged: (v) =>
+                                      setPanel(() => confirmed = v ?? false),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  dense: true,
+                                  title: Text(
+                                    'Confirm finishing and submitting this quiz.',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          footerBuilder: (ctx, _) => Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              CleanButton(
+                                label: 'Cancel',
+                                variant: CleanButtonVariant.outline,
+                                onPressed: () => Navigator.pop(ctx, false),
+                              ),
+                              const SizedBox(width: 8),
+                              CleanButton(
+                                label: 'Confirm & Submit',
+                                onPressed: confirmed
+                                    ? () => Navigator.pop(ctx, true)
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        );
+                        if (ok == true) {
+                          widget.onSubmit();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }

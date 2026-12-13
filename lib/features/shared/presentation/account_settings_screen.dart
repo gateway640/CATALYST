@@ -9,7 +9,9 @@ import '../../auth/presentation/auth_controller.dart';
 import '../data/shared_repository.dart';
 
 class AccountSettingsScreen extends ConsumerStatefulWidget {
-  const AccountSettingsScreen({super.key});
+  const AccountSettingsScreen({this.embedded = false, super.key});
+
+  final bool embedded;
 
   @override
   ConsumerState<AccountSettingsScreen> createState() =>
@@ -69,29 +71,170 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
     }
   }
 
-  Future<void> _changePassword() async {
+  Future<void> _confirmAndChangePassword() async {
     final pass = _newPassCtrl.text;
     if (pass.length < 8) {
       CatalystToast.show(context, 'Use at least 8 characters.',
           tone: CatalystToastTone.warning);
       return;
     }
-    setState(() => _savingPass = true);
-    try {
-      await ref.read(authRepositoryProvider).updateOwnPassword(pass);
-      _newPassCtrl.clear();
-      if (mounted) {
-        CatalystToast.show(context, 'Password updated successfully.',
-            tone: CatalystToastTone.success);
-      }
-    } catch (e) {
-      if (mounted) {
-        CatalystToast.show(context, e.toString(),
-            tone: CatalystToastTone.danger);
-      }
-    } finally {
-      if (mounted) setState(() => _savingPass = false);
-    }
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Confirm Password Update',
+      subtitle: 'Update authentication credentials for your Catalyst account',
+      width: 420,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Security Notice',
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Your new password takes effect immediately across web and mobile sessions.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: ctx.clean.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: ctx.clean.borderLight),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: CheckboxListTile(
+              value: confirmed,
+              onChanged:
+                  saving ? null : (v) => setD(() => confirmed = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              activeColor: ctx.clean.primary,
+              title: Text(
+                'Confirm changing my account password.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: ctx.clean.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      footerBuilder: (ctx, setD) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+          ),
+          const SizedBox(width: 10),
+          CleanButton(
+            label: 'Confirm Password',
+            icon: LucideIcons.keyRound,
+            isLoading: saving,
+            onPressed: (!confirmed || saving)
+                ? null
+                : () async {
+                    setD(() => saving = true);
+                    setState(() => _savingPass = true);
+                    try {
+                      await ref
+                          .read(authRepositoryProvider)
+                          .updateOwnPassword(pass);
+                      _newPassCtrl.clear();
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (mounted) {
+                        CatalystToast.show(
+                          context,
+                          'Password updated successfully.',
+                          tone: CatalystToastTone.success,
+                        );
+                      }
+                    } catch (e) {
+                      setD(() => saving = false);
+                      if (mounted) {
+                        CatalystToast.show(
+                          context,
+                          e.toString(),
+                          tone: CatalystToastTone.danger,
+                        );
+                      }
+                    } finally {
+                      if (mounted) setState(() => _savingPass = false);
+                    }
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmSignOut() async {
+    var confirmed = false;
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Sign Out of Catalyst',
+      subtitle: 'End your current active session on this device',
+      width: 400,
+      builder: (ctx, setD) => Container(
+        decoration: BoxDecoration(
+          color: ctx.clean.destructiveBg,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: ctx.clean.destructiveBorder),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: CheckboxListTile(
+          value: confirmed,
+          onChanged: (v) => setD(() => confirmed = v ?? false),
+          controlAffinity: ListTileControlAffinity.leading,
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          activeColor: ctx.clean.destructive,
+          title: Text(
+            'Confirm signing out and returning to the login screen.',
+            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: ctx.clean.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+          ),
+        ),
+      ),
+      footerBuilder: (ctx, setD) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+          const SizedBox(width: 10),
+          CleanButton(
+            label: 'Confirm Sign Out',
+            variant: CleanButtonVariant.destructive,
+            onPressed: !confirmed
+                ? null
+                : () {
+                    Navigator.of(ctx).pop();
+                    ref.read(bootControllerProvider.notifier).signOut();
+                  },
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -102,42 +245,30 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
     final college = _profile?['colleges'] as Map<String, dynamic>?;
 
     if (_loading) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ShadSkeleton(height: 28, width: 220),
-            SizedBox(height: 16),
-            ShadSkeleton(height: 180),
-            SizedBox(height: 16),
-            ShadSkeleton(height: 140),
-          ],
-        ),
+      final skeleton = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const [
+          CleanCard(
+            padding: EdgeInsets.all(16),
+            child: ShadSkeleton(height: 160),
+          ),
+          SizedBox(height: 16),
+          CleanCard(
+            padding: EdgeInsets.all(16),
+            child: ShadSkeleton(height: 140),
+          ),
+        ],
       );
+      return widget.embedded
+          ? skeleton
+          : Padding(padding: const EdgeInsets.all(20), child: skeleton);
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Account & Preferences',
-              style: Theme.of(context).textTheme.headlineLarge,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Manage your profile identity, contact info, language, and account security.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 20),
-            CleanCard(
-              padding: const EdgeInsets.all(20),
-              title: 'Profile & Contact',
-              subtitle: 'Your institutional identity and phone number',
+    final cards = <Widget>[
+          CleanCard(
+            padding: const EdgeInsets.all(16),
+            title: 'Profile & Contact',
+            subtitle: 'Your institutional identity and phone number',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -283,29 +414,21 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                       const SizedBox(width: 12),
                       SizedBox(
                         width: 210,
-                        child: DropdownButtonFormField<String>(
-                          initialValue: locale.languageCode,
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                          ),
-                          items: const [
-                            DropdownMenuItem(value: 'en', child: Text('English')),
-                            DropdownMenuItem(
-                                value: 'te', child: Text('తెలుగు (Telugu)')),
-                            DropdownMenuItem(
-                                value: 'hi', child: Text('हिन्दी (Hindi)')),
+                        child: CleanDropdown<String>(
+                          value: locale.languageCode,
+                          expandTrigger: true,
+                          height: 40,
+                          options: const [
+                            CleanDropdownOption(
+                                value: 'en', label: 'English'),
+                            CleanDropdownOption(
+                                value: 'te', label: 'తెలుగు (Telugu)'),
+                            CleanDropdownOption(
+                                value: 'hi', label: 'हिन्दी (Hindi)'),
                           ],
-                          onChanged: (v) {
-                            if (v != null) {
-                              ref
-                                  .read(localeProvider.notifier)
-                                  .setLocale(Locale(v));
-                            }
-                          },
+                          onChanged: (v) => ref
+                              .read(localeProvider.notifier)
+                              .setLocale(Locale(v)),
                         ),
                       ),
                     ],
@@ -344,7 +467,7 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                       final btn = CleanButton(
                         label: 'Update Password',
                         isLoading: _savingPass,
-                        onPressed: _changePassword,
+                        onPressed: _confirmAndChangePassword,
                       );
                       if (!wide) {
                         return Column(
@@ -399,16 +522,27 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                         icon: LucideIcons.logOut,
                         variant: CleanButtonVariant.destructive,
                         size: CleanButtonSize.compact,
-                        onPressed: () =>
-                            ref.read(bootControllerProvider.notifier).signOut(),
+                        onPressed: _confirmSignOut,
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+        ];
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: cards,
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: cards,
       ),
     );
   }

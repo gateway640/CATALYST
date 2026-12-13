@@ -636,17 +636,17 @@ void main() {
                 slices: [
                   CleanChartSlice(
                     label: 'Invited',
-                    value: 108,
+                    value: 3,
                     color: Color(0xFFA855F7),
                   ),
                   CleanChartSlice(
                     label: 'Inactive',
-                    value: 1,
+                    value: 0,
                     color: Color(0xFFEC4899),
                   ),
                   CleanChartSlice(
                     label: 'Activated',
-                    value: 142,
+                    value: 4,
                     color: Color(0xFF10B981),
                   ),
                 ],

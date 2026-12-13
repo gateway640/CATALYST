@@ -49,6 +49,7 @@ class _HostelTransportHubScreenState extends State<HostelTransportHubScreen>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.clean;
     final pages = [
       _HostelMessTab(isAdmin: widget.isAdmin),
       _GatePassTab(isStaff: widget.isStaff),
@@ -61,18 +62,25 @@ class _HostelTransportHubScreenState extends State<HostelTransportHubScreen>
 
     return Column(
       children: [
-        TabBar(
-          controller: _tabCtrl,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: const [
-            Tab(text: 'Hostel & Mess'),
-            Tab(text: 'Gate Pass (QR)'),
-            Tab(text: 'Hostel Feedback'),
-            Tab(text: 'Live Bus Tracking'),
-          ],
+        Container(
+          color: c.surfaceWhite,
+          width: double.infinity,
+          child: TabBar(
+            controller: _tabCtrl,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: c.textPrimary,
+            unselectedLabelColor: c.textMuted,
+            indicatorColor: c.primary,
+            tabs: const [
+              Tab(text: 'Hostel & Mess'),
+              Tab(text: 'Gate Pass (QR)'),
+              Tab(text: 'Hostel Feedback'),
+              Tab(text: 'Live Bus Tracking'),
+            ],
+          ),
         ),
-        const Divider(height: 1),
+        const ShadDivider(),
         Expanded(
           child: TabBarView(
             controller: _tabCtrl,
@@ -94,10 +102,12 @@ class _HostelMessTab extends ConsumerStatefulWidget {
 }
 
 class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
+  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _hostels = [];
   List<Map<String, dynamic>> _allocations = [];
   List<Map<String, dynamic>> _mess = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -105,10 +115,22 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
-    setState(() => _loading = true);
+    if (collegeId == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final repo = ref.read(ecosystemRepositoryProvider);
       final h = await repo.fetchHostels(collegeId);
@@ -121,149 +143,265 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
           _mess = m;
         });
       }
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _createHostelDialog(String collegeId) async {
+  Future<void> _createHostelPanel(String collegeId) async {
     final nameCtrl = TextEditingController();
     final codeCtrl = TextEditingController();
     final wardenCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     var gender = 'boys';
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Add Hostel Block',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CatalystTextField(controller: nameCtrl, label: 'Hostel Name *'),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(controller: codeCtrl, label: 'Code (e.g. BH1) *'),
-            const SizedBox(height: CatalystSpacing.s8),
-            DropdownButtonFormField<String>(
-              initialValue: gender,
-              decoration: const InputDecoration(labelText: 'Type'),
-              items: const [
-                DropdownMenuItem(value: 'boys', child: Text('Boys Hostel')),
-                DropdownMenuItem(value: 'girls', child: Text('Girls Hostel')),
-                DropdownMenuItem(value: 'coed', child: Text('Co-Ed Block')),
-              ],
-              onChanged: (v) => setD(() => gender = v ?? 'boys'),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(controller: wardenCtrl, label: 'Warden Name'),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(controller: phoneCtrl, label: 'Warden Phone'),
-          ],
-        ),
+      subtitle: 'Register a residential hostel block and warden contact',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CatalystTextField(
+            controller: nameCtrl,
+            label: 'Hostel Name *',
+            hint: 'e.g., Vivekananda Boys Hostel',
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: CatalystTextField(
+                  controller: codeCtrl,
+                  label: 'Block Code *',
+                  hint: 'e.g., BH1',
+                  onChanged: (_) => setD(() {}),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: CleanDropdown<String>(
+                  label: 'Block Type',
+                  value: gender,
+                  expandTrigger: true,
+                  options: const [
+                    CleanDropdownOption(value: 'boys', label: 'Boys Hostel'),
+                    CleanDropdownOption(value: 'girls', label: 'Girls Hostel'),
+                    CleanDropdownOption(value: 'coed', label: 'Co-Ed Block'),
+                  ],
+                  onChanged: (v) => setD(() => gender = v),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(controller: wardenCtrl, label: 'Warden Name'),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: phoneCtrl,
+            label: 'Warden Phone',
+            keyboardType: TextInputType.phone,
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm creating this hostel block for the campus.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Save Hostel',
-          onPressed: () {
-            if (nameCtrl.text.trim().isEmpty || codeCtrl.text.trim().isEmpty) {
-              return;
-            }
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
-    );
-    if (ok != true) return;
-    await ref.read(ecosystemRepositoryProvider).createHostel(
-          collegeId: collegeId,
-          name: nameCtrl.text,
-          code: codeCtrl.text,
-          genderType: gender,
-          wardenName: wardenCtrl.text,
-          wardenPhone: phoneCtrl.text,
+      footerBuilder: (ctx, setD) {
+        final valid = nameCtrl.text.trim().isNotEmpty &&
+            codeCtrl.text.trim().isNotEmpty &&
+            confirmed &&
+            !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Save Hostel',
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      try {
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .createHostel(
+                              collegeId: collegeId,
+                              name: nameCtrl.text.trim(),
+                              code: codeCtrl.text.trim(),
+                              genderType: gender,
+                              wardenName: wardenCtrl.text.trim(),
+                              wardenPhone: phoneCtrl.text.trim(),
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(context, 'Hostel block added.',
+                              tone: CatalystToastTone.success);
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+            ),
+          ],
         );
-    _load();
+      },
+    );
+    nameCtrl.dispose();
+    codeCtrl.dispose();
+    wardenCtrl.dispose();
+    phoneCtrl.dispose();
   }
 
-  Future<void> _addRoomDialog(String collegeId) async {
-    if (_hostels.isEmpty) return;
+  Future<void> _addRoomPanel(String collegeId) async {
+    if (_hostels.isEmpty) {
+      CatalystToast.show(context, 'Add a hostel block first.',
+          tone: CatalystToastTone.warning);
+      return;
+    }
     var hostelId = _hostels.first['id'].toString();
     final roomCtrl = TextEditingController();
     final feeCtrl = TextEditingController(text: '4500');
     var roomType = 'non_ac';
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Add Hostel Room',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: hostelId,
-              decoration: const InputDecoration(labelText: 'Hostel'),
-              items: _hostels
-                  .map((h) => DropdownMenuItem(
-                        value: h['id'].toString(),
-                        child: Text(h['name'].toString()),
-                      ))
-                  .toList(),
-              onChanged: (v) => setD(() => hostelId = v ?? hostelId),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(controller: roomCtrl, label: 'Room No (e.g. 101) *'),
-            const SizedBox(height: CatalystSpacing.s8),
-            DropdownButtonFormField<String>(
-              initialValue: roomType,
-              decoration: const InputDecoration(labelText: 'Room Category'),
-              items: const [
-                DropdownMenuItem(value: 'non_ac', child: Text('Non-AC')),
-                DropdownMenuItem(value: 'ac', child: Text('AC Room')),
-                DropdownMenuItem(value: 'single', child: Text('Single Room')),
-                DropdownMenuItem(value: 'dorm', child: Text('Dormitory')),
-              ],
-              onChanged: (v) => setD(() => roomType = v ?? 'non_ac'),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: feeCtrl,
-                label: 'Monthly Fee (INR)',
-                keyboardType: TextInputType.number),
-          ],
-        ),
+      subtitle: 'Create a room inventory unit with monthly fee rate',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Hostel Block',
+            value: hostelId,
+            expandTrigger: true,
+            options: _hostels
+                .map((h) => CleanDropdownOption<String>(
+                      value: h['id'].toString(),
+                      label: h['name'].toString(),
+                    ))
+                .toList(),
+            onChanged: (v) => setD(() => hostelId = v),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: roomCtrl,
+            label: 'Room Number *',
+            hint: 'e.g., 101',
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: CleanDropdown<String>(
+                  label: 'Room Category',
+                  value: roomType,
+                  expandTrigger: true,
+                  options: const [
+                    CleanDropdownOption(value: 'non_ac', label: 'Non-AC'),
+                    CleanDropdownOption(value: 'ac', label: 'AC Room'),
+                    CleanDropdownOption(value: 'single', label: 'Single Room'),
+                    CleanDropdownOption(value: 'dorm', label: 'Dormitory'),
+                  ],
+                  onChanged: (v) => setD(() => roomType = v),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: CatalystTextField(
+                  controller: feeCtrl,
+                  label: 'Monthly Fee (INR)',
+                  keyboardType: TextInputType.number,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm adding this room to the selected hostel block.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Add Room',
-          onPressed: () {
-            if (roomCtrl.text.trim().isEmpty) return;
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
-    );
-    if (ok != true) return;
-    await ref.read(ecosystemRepositoryProvider).createHostelRoom(
-          collegeId: collegeId,
-          hostelId: hostelId,
-          roomNumber: roomCtrl.text,
-          roomType: roomType,
-          monthlyFee: double.tryParse(feeCtrl.text) ?? 4500,
+      footerBuilder: (ctx, setD) {
+        final valid = roomCtrl.text.trim().isNotEmpty && confirmed && !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Add Room',
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      try {
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .createHostelRoom(
+                              collegeId: collegeId,
+                              hostelId: hostelId,
+                              roomNumber: roomCtrl.text.trim(),
+                              roomType: roomType,
+                              monthlyFee: double.tryParse(feeCtrl.text) ?? 4500,
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(context, 'Hostel room added.',
+                              tone: CatalystToastTone.success);
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+            ),
+          ],
         );
-    _load();
+      },
+    );
+    roomCtrl.dispose();
+    feeCtrl.dispose();
   }
 
-  Future<void> _allocateDialog(String collegeId) async {
+  Future<void> _allocatePanel(String collegeId) async {
     final rooms = <Map<String, dynamic>>[
       for (final h in _hostels)
         for (final r in (h['hostel_rooms'] as List? ?? []))
@@ -281,142 +419,241 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
     var room = rooms.first;
     var stuId = students.first.id;
     final bedCtrl = TextEditingController(text: 'Bed-A');
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
-      title: 'Allocate Hostel Room',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: stuId,
-              decoration: const InputDecoration(labelText: 'Student'),
-              items: students
-                  .map((s) => DropdownMenuItem(
-                        value: s.id,
-                        child: Text(
-                            '${s.pinNumber} — ${s.profiles?['full_name'] ?? ''}'),
-                      ))
-                  .toList(),
-              onChanged: (v) => setD(() => stuId = v ?? stuId),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            DropdownButtonFormField<String>(
-              initialValue: room['id'].toString(),
-              decoration: const InputDecoration(labelText: 'Hostel Room'),
-              items: rooms
-                  .map((r) => DropdownMenuItem(
-                        value: r['id'].toString(),
-                        child: Text('${r['hostel_name']} - Room ${r['room_number']}'),
-                      ))
-                  .toList(),
-              onChanged: (v) => setD(() {
-                room = rooms.firstWhere((e) => e['id'].toString() == v);
-              }),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(controller: bedCtrl, label: 'Bed Code'),
-          ],
-        ),
+      title: 'Allocate Hostel Bed',
+      subtitle: 'Assign a student resident to a hostel room and bed',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Student Resident',
+            value: stuId,
+            expandTrigger: true,
+            options: students
+                .map((s) => CleanDropdownOption<String>(
+                      value: s.id,
+                      label:
+                          '${s.pinNumber} — ${s.profiles?['full_name'] ?? ''}',
+                    ))
+                .toList(),
+            onChanged: (v) => setD(() => stuId = v),
+          ),
+          const SizedBox(height: 16),
+          CleanDropdown<String>(
+            label: 'Hostel Room',
+            value: room['id'].toString(),
+            expandTrigger: true,
+            options: rooms
+                .map((r) => CleanDropdownOption<String>(
+                      value: r['id'].toString(),
+                      label:
+                          '${r['hostel_name']} - Room ${r['room_number']}',
+                    ))
+                .toList(),
+            onChanged: (v) => setD(() {
+              room = rooms.firstWhere((e) => e['id'].toString() == v);
+            }),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(controller: bedCtrl, label: 'Bed Code'),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm allocating this bed and activating resident billing.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Allocate Bed',
-          onPressed: () => Navigator.pop(context, true),
-        ),
-      ],
+      footerBuilder: (ctx, setD) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+          ),
+          const SizedBox(width: 10),
+          CleanButton(
+            label: 'Allocate Bed',
+            isLoading: saving,
+            onPressed: (!confirmed || saving)
+                ? null
+                : () async {
+                    setD(() => saving = true);
+                    try {
+                      await ref
+                          .read(ecosystemRepositoryProvider)
+                          .allocateHostelRoom(
+                            collegeId: collegeId,
+                            hostelId: room['hostel_id'].toString(),
+                            roomId: room['id'].toString(),
+                            studentId: stuId,
+                            bedNo: bedCtrl.text.trim(),
+                          );
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (mounted) {
+                        CatalystToast.show(context, 'Bed allocated.',
+                            tone: CatalystToastTone.success);
+                      }
+                      _load();
+                    } catch (e) {
+                      setD(() => saving = false);
+                      if (mounted) {
+                        CatalystToast.show(context, e.toString(),
+                            tone: CatalystToastTone.danger);
+                      }
+                    }
+                  },
+          ),
+        ],
+      ),
     );
-    if (ok != true) return;
-    await ref.read(ecosystemRepositoryProvider).allocateHostelRoom(
-          collegeId: collegeId,
-          hostelId: room['hostel_id'].toString(),
-          roomId: room['id'].toString(),
-          studentId: stuId,
-          bedNo: bedCtrl.text,
-        );
-    _load();
+    bedCtrl.dispose();
   }
 
-  Future<void> _editMessDialog(String collegeId) async {
+  Future<void> _editMessPanel(String collegeId) async {
     var dow = DateTime.now().weekday;
     var meal = 'breakfast';
     final itemsCtrl = TextEditingController();
     final timeCtrl = TextEditingController(text: '07:30 AM - 09:00 AM');
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Update Weekly Mess Menu',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<int>(
-              initialValue: dow,
-              decoration: const InputDecoration(labelText: 'Day'),
-              items: const [
-                DropdownMenuItem(value: 1, child: Text('Monday')),
-                DropdownMenuItem(value: 2, child: Text('Tuesday')),
-                DropdownMenuItem(value: 3, child: Text('Wednesday')),
-                DropdownMenuItem(value: 4, child: Text('Thursday')),
-                DropdownMenuItem(value: 5, child: Text('Friday')),
-                DropdownMenuItem(value: 6, child: Text('Saturday')),
-                DropdownMenuItem(value: 7, child: Text('Sunday')),
-              ],
-              onChanged: (v) => setD(() => dow = v ?? 1),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            DropdownButtonFormField<String>(
-              initialValue: meal,
-              decoration: const InputDecoration(labelText: 'Meal'),
-              items: const [
-                DropdownMenuItem(value: 'breakfast', child: Text('Breakfast')),
-                DropdownMenuItem(value: 'lunch', child: Text('Lunch')),
-                DropdownMenuItem(value: 'snacks', child: Text('Evening Snacks')),
-                DropdownMenuItem(value: 'dinner', child: Text('Dinner')),
-              ],
-              onChanged: (v) => setD(() => meal = v ?? 'breakfast'),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: itemsCtrl,
-                label: 'Menu Items *',
-                hint: 'Idli, Sambar, Chutney, Boiled Egg / Tea',
-                maxLines: 2),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(controller: timeCtrl, label: 'Mess Timings'),
-          ],
-        ),
+      subtitle: 'Set daily meal items and dining hall serving windows',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: CleanDropdown<int>(
+                  label: 'Day of Week',
+                  value: dow,
+                  expandTrigger: true,
+                  options: const [
+                    CleanDropdownOption(value: 1, label: 'Monday'),
+                    CleanDropdownOption(value: 2, label: 'Tuesday'),
+                    CleanDropdownOption(value: 3, label: 'Wednesday'),
+                    CleanDropdownOption(value: 4, label: 'Thursday'),
+                    CleanDropdownOption(value: 5, label: 'Friday'),
+                    CleanDropdownOption(value: 6, label: 'Saturday'),
+                    CleanDropdownOption(value: 7, label: 'Sunday'),
+                  ],
+                  onChanged: (v) => setD(() => dow = v),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: CleanDropdown<String>(
+                  label: 'Meal Slot',
+                  value: meal,
+                  expandTrigger: true,
+                  options: const [
+                    CleanDropdownOption(
+                        value: 'breakfast', label: 'Breakfast'),
+                    CleanDropdownOption(value: 'lunch', label: 'Lunch'),
+                    CleanDropdownOption(
+                        value: 'snacks', label: 'Evening Snacks'),
+                    CleanDropdownOption(value: 'dinner', label: 'Dinner'),
+                  ],
+                  onChanged: (v) => setD(() => meal = v),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: itemsCtrl,
+            label: 'Menu Items *',
+            hint: 'Idli, Sambar, Chutney, Boiled Egg / Tea',
+            minLines: 2,
+            maxLines: 4,
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(controller: timeCtrl, label: 'Mess Timings'),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm publishing this updated weekly mess schedule.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Save Menu',
-          onPressed: () {
-            if (itemsCtrl.text.trim().isEmpty) return;
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
-    );
-    if (ok != true) return;
-    await ref.read(ecosystemRepositoryProvider).upsertMessMenu(
-          collegeId: collegeId,
-          dayOfWeek: dow,
-          mealType: meal,
-          menuItems: itemsCtrl.text,
-          timings: timeCtrl.text,
+      footerBuilder: (ctx, setD) {
+        final valid = itemsCtrl.text.trim().isNotEmpty && confirmed && !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Save Menu',
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      try {
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .upsertMessMenu(
+                              collegeId: collegeId,
+                              dayOfWeek: dow,
+                              mealType: meal,
+                              menuItems: itemsCtrl.text.trim(),
+                              timings: timeCtrl.text.trim(),
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(context, 'Mess menu updated.',
+                              tone: CatalystToastTone.success);
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+            ),
+          ],
         );
-    _load();
+      },
+    );
+    itemsCtrl.dispose();
+    timeCtrl.dispose();
+  }
+
+  List<Map<String, dynamic>> get _filteredAllocations {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    if (q.isEmpty) return _allocations;
+    return _allocations.where((a) {
+      final stu =
+          '${a['students']?['pin_number'] ?? ''} ${a['students']?['profiles']?['full_name'] ?? ''}'
+              .toLowerCase();
+      final hostel = (a['hostels']?['name'] ?? '').toString().toLowerCase();
+      final room =
+          (a['hostel_rooms']?['room_number'] ?? '').toString().toLowerCase();
+      return stu.contains(q) || hostel.contains(q) || room.contains(q);
+    }).toList();
   }
 
   @override
@@ -424,11 +661,14 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
     final boot = ref.watch(bootControllerProvider).value;
     if (!(boot?.hostelEnabled ?? true)) {
       return const Padding(
-        padding: EdgeInsets.all(CatalystSpacing.s24),
-        child: CatalystEmptyState(
-          icon: LucideIcons.ban,
-          title: 'Hostel Module Disabled',
-          message: 'Hostel management is disabled on your subscription plan.',
+        padding: EdgeInsets.all(20),
+        child: CleanCard(
+          padding: EdgeInsets.all(20),
+          child: CatalystEmptyState(
+            icon: LucideIcons.ban,
+            title: 'Hostel Module Disabled',
+            message: 'Hostel management is disabled on your subscription plan.',
+          ),
         ),
       );
     }
@@ -444,79 +684,225 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
       7: 'Sun'
     };
 
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s8,
-          runSpacing: CatalystSpacing.s8,
-          alignment: WrapAlignment.spaceBetween,
+    final showFilters =
+        _allocations.isNotEmpty || _searchCtrl.text.isNotEmpty;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Hostel Accommodation & Mess Menu',
-                style: Theme.of(context).textTheme.headlineSmall),
-            if (widget.isAdmin)
-              Wrap(
-                spacing: CatalystSpacing.s8,
-                children: [
-                  CatalystButton(
-                      label: 'Add Hostel',
-                      size: CatalystButtonSize.compact,
-                      onPressed: () => _createHostelDialog(collegeId)),
-                  CatalystButton(
-                      label: 'Add Room',
-                      variant: CatalystButtonVariant.secondary,
-                      size: CatalystButtonSize.compact,
-                      onPressed: () => _addRoomDialog(collegeId)),
-                  CatalystButton(
-                      label: 'Allocate Bed',
-                      variant: CatalystButtonVariant.secondary,
-                      size: CatalystButtonSize.compact,
-                      onPressed: () => _allocateDialog(collegeId)),
-                  CatalystButton(
-                      label: 'Set Mess Menu',
-                      variant: CatalystButtonVariant.ghost,
-                      size: CatalystButtonSize.compact,
-                      onPressed: () => _editMessDialog(collegeId)),
-                ],
+            CleanCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              title: 'Hostel Accommodation & Allocations',
+              subtitle:
+                  'Residential blocks, room/bed allotments, and warden contacts',
+              trailing: widget.isAdmin
+                  ? Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        CleanButton(
+                          label: 'Add Hostel',
+                          icon: LucideIcons.building,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _createHostelPanel(collegeId),
+                        ),
+                        CleanButton(
+                          label: 'Add Room',
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _addRoomPanel(collegeId),
+                        ),
+                        CleanButton(
+                          label: 'Allocate Bed',
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _allocatePanel(collegeId),
+                        ),
+                        CleanButton(
+                          label: 'Set Mess Menu',
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _editMessPanel(collegeId),
+                        ),
+                      ],
+                    )
+                  : null,
+              child: _loading
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: ShadSkeleton(height: 180),
+                    )
+                  : _error != null
+                      ? CatalystErrorState(message: _error!, onRetry: _load)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (showFilters) ...[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox(
+                                  width: 300,
+                                  child: CleanSearchInput(
+                                    height: 36,
+                                    controller: _searchCtrl,
+                                    hint:
+                                        'Search PIN, resident, hostel, or room...',
+                                    onChanged: (_) => setState(() {}),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            CatalystDataTable<Map<String, dynamic>>(
+                      items: _filteredAllocations,
+                      embedded: true,
+                      emptyTitle: 'No Room Allocations Yet',
+                      emptyMessage:
+                          'Allocate hostel rooms and beds to students to see them here.',
+                      columns: [
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Student',
+                          cellBuilder: (_, a) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                a['students']?['profiles']?['full_name']
+                                        ?.toString() ??
+                                    '—',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              Text(
+                                a['students']?['pin_number']?.toString() ?? '',
+                                style: catalystMonoStyle(context, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Hostel & Room',
+                          cellBuilder: (_, a) => Text(
+                            '${a['hostels']?['name'] ?? '—'}  •  Room ${a['hostel_rooms']?['room_number'] ?? '-'}',
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Bed',
+                          cellBuilder: (_, a) => CleanStatusBadge(
+                            label: a['bed_no']?.toString() ?? 'Bed',
+                            tone: CleanStatusTone.blue,
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Warden',
+                          cellBuilder: (_, a) => Text(
+                            '${a['hostels']?['warden_name'] ?? '-'} ${a['hostels']?['warden_phone'] ?? ''}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                      mobileCardBuilder: (_, a) => Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${a['students']?['pin_number'] ?? ''} ${a['students']?['profiles']?['full_name'] ?? ''}',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${a['hostels']?['name'] ?? ''} - Room ${a['hostel_rooms']?['room_number'] ?? ''} (${a['bed_no'] ?? '-'})',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Warden: ${a['hostels']?['warden_name'] ?? '-'} ${a['hostels']?['warden_phone'] ?? ''}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              if (!_loading && _error == null) ...[
+                const SizedBox(height: 16),
+                CleanCard(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                  title: 'Weekly Hostel Mess Menu',
+                  subtitle:
+                      'Published breakfast, lunch, evening snack, and dinner schedule',
+                  child: CatalystDataTable<Map<String, dynamic>>(
+                      items: _mess,
+                      embedded: true,
+                      emptyTitle: 'No Mess Menu Published',
+                      emptyMessage:
+                          'Weekly mess schedule has not been published yet.',
+                      columns: [
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Day',
+                          cellBuilder: (_, m) => Text(
+                            days[m['day_of_week']] ?? 'Day',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Meal',
+                          cellBuilder: (_, m) => CleanStatusBadge(
+                            label: m['meal_type'].toString().toUpperCase(),
+                            tone: CleanStatusTone.neutral,
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Timings',
+                          cellBuilder: (_, m) =>
+                              Text(m['timings']?.toString() ?? '—'),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Menu Items',
+                          cellBuilder: (_, m) => ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 360),
+                            child: Text(m['menu_items']?.toString() ?? '—'),
+                          ),
+                        ),
+                      ],
+                      mobileCardBuilder: (_, m) => Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${days[m['day_of_week']] ?? 'Day'} • ${m['meal_type'].toString().toUpperCase()}',
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall,
+                                ),
+                                Text(
+                                  m['timings']?.toString() ?? '',
+                                  style:
+                                      Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(m['menu_items']?.toString() ?? ''),
+                          ],
+                        ),
+                      ),
+                    ),
+                ),
+              ],
           ],
         ),
-        const SizedBox(height: CatalystSpacing.s16),
-        if (_loading)
-          const CatalystLoadingState(message: 'Loading hostel details...')
-        else ...[
-          Text('Allocations (${_allocations.length})',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: CatalystSpacing.s8),
-          if (_allocations.isEmpty)
-            const Text('No active room allocations yet.')
-          else
-            ..._allocations.map((a) => Padding(
-                  padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                  child: CatalystCard(
-                    child: Text(
-                      '${a['students']?['pin_number'] ?? ''} ${a['students']?['profiles']?['full_name'] ?? ''}  |  ${a['hostels']?['name'] ?? ''} - Room ${a['hostel_rooms']?['room_number'] ?? ''} (${a['bed_no'] ?? '-'})  |  Warden: ${a['hostels']?['warden_name'] ?? '-'} ${a['hostels']?['warden_phone'] ?? ''}',
-                    ),
-                  ),
-                )),
-          const SizedBox(height: CatalystSpacing.s16),
-          Text('Weekly Hostel Mess Menu',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: CatalystSpacing.s8),
-          if (_mess.isEmpty)
-            const Text('Weekly mess schedule has not been published yet.')
-          else
-            ..._mess.map((m) => Padding(
-                  padding: const EdgeInsets.only(bottom: CatalystSpacing.s4),
-                  child: CatalystCard(
-                    padding: const EdgeInsets.all(CatalystSpacing.s12),
-                    child: Text(
-                      '${days[m['day_of_week']] ?? 'Day'} | ${m['meal_type'].toString().toUpperCase()} (${m['timings'] ?? ''}): ${m['menu_items']}',
-                    ),
-                  ),
-                )),
-        ],
-      ],
+      ),
     );
   }
 }
@@ -531,9 +917,12 @@ class _GatePassTab extends ConsumerStatefulWidget {
 }
 
 class _GatePassTabState extends ConsumerState<_GatePassTab> {
+  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _passes = [];
   RealtimeChannel? _channel;
   bool _loading = true;
+  String? _error;
+  String _statusFilter = 'all';
 
   @override
   void initState() {
@@ -544,6 +933,7 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
   @override
   void dispose() {
     _channel?.unsubscribe();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -567,20 +957,28 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
 
   Future<void> _load() async {
     final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    if (collegeId == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     _listenRealtime(collegeId);
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
           .fetchHostelGatePasses(collegeId);
       if (mounted) setState(() => _passes = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _applyPass(String collegeId) async {
+  Future<void> _applyPassPanel(String collegeId) async {
     final stuId = await ref
         .read(attendanceRepositoryProvider)
         .fetchStudentIdForCurrentUser();
@@ -589,207 +987,538 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
     final destCtrl = TextEditingController();
     final reasonCtrl = TextEditingController();
     final hrsCtrl = TextEditingController(text: '4');
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Request Hostel Gate Pass',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: type,
-              decoration: const InputDecoration(labelText: 'Pass Type'),
-              items: const [
-                DropdownMenuItem(value: 'day_outing', child: Text('Day Outing')),
-                DropdownMenuItem(value: 'home_visit', child: Text('Home Visit')),
-                DropdownMenuItem(value: 'medical', child: Text('Medical Visit')),
-                DropdownMenuItem(value: 'emergency', child: Text('Emergency')),
-              ],
-              onChanged: (v) => setD(() => type = v ?? 'day_outing'),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(controller: destCtrl, label: 'Destination *'),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: reasonCtrl, label: 'Reason *', maxLines: 2),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: hrsCtrl,
-                label: 'Duration (Hours)',
-                keyboardType: TextInputType.number),
-          ],
-        ),
+      subtitle: 'Apply for an outing, medical, or home visit QR pass',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Pass Type',
+            value: type,
+            expandTrigger: true,
+            options: const [
+              CleanDropdownOption(value: 'day_outing', label: 'Day Outing'),
+              CleanDropdownOption(value: 'home_visit', label: 'Home Visit'),
+              CleanDropdownOption(value: 'medical', label: 'Medical Visit'),
+              CleanDropdownOption(value: 'emergency', label: 'Emergency'),
+            ],
+            onChanged: (v) => setD(() => type = v),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: destCtrl,
+            label: 'Destination *',
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: reasonCtrl,
+            label: 'Reason *',
+            minLines: 2,
+            maxLines: 4,
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: hrsCtrl,
+            label: 'Expected Duration (Hours)',
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm gate pass details and submit for warden approval.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Submit Pass',
-          onPressed: () {
-            if (destCtrl.text.trim().isEmpty || reasonCtrl.text.trim().isEmpty) {
-              return;
-            }
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
-    );
-    if (ok != true) return;
-    final now = DateTime.now();
-    await ref.read(ecosystemRepositoryProvider).requestHostelGatePass(
-          collegeId: collegeId,
-          studentId: stuId,
-          passType: type,
-          destination: destCtrl.text,
-          reason: reasonCtrl.text,
-          departureAt: now,
-          expectedReturnAt:
-              now.add(Duration(hours: int.tryParse(hrsCtrl.text) ?? 4)),
+      footerBuilder: (ctx, setD) {
+        final valid = destCtrl.text.trim().isNotEmpty &&
+            reasonCtrl.text.trim().isNotEmpty &&
+            confirmed &&
+            !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Submit Pass',
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      try {
+                        final now = DateTime.now();
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .requestHostelGatePass(
+                              collegeId: collegeId,
+                              studentId: stuId,
+                              passType: type,
+                              destination: destCtrl.text.trim(),
+                              reason: reasonCtrl.text.trim(),
+                              departureAt: now,
+                              expectedReturnAt: now.add(
+                                Duration(
+                                    hours: int.tryParse(hrsCtrl.text) ?? 4),
+                              ),
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(context, 'Gate pass requested.',
+                              tone: CatalystToastTone.success);
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+            ),
+          ],
         );
-    _load();
+      },
+    );
+    destCtrl.dispose();
+    reasonCtrl.dispose();
+    hrsCtrl.dispose();
+  }
+
+  Future<void> _showQrPanel(Map<String, dynamic> p) async {
+    await showCleanSidePanel<void>(
+      context: context,
+      title: 'Hostel Security Gate Pass',
+      subtitle:
+          '${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''}',
+      width: 400,
+      footerBuilder: (panelCtx) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Close',
+            variant: CleanButtonVariant.outline,
+            onPressed: () => Navigator.of(panelCtx).pop(),
+          ),
+        ],
+      ),
+      builder: (panelCtx) => Column(
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                QrImageView(
+                  data: 'CATALYST_PASS:${p['qr_token']}',
+                  size: 200,
+                ),
+                const SizedBox(height: 12),
+                SelectableText(
+                  'Token: ${p['qr_token']}',
+                  style: catalystMonoStyle(panelCtx, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmPassDecision(
+    Map<String, dynamic> p,
+    String targetStatus,
+  ) async {
+    final isReject = targetStatus == 'rejected';
+    final label = targetStatus == 'approved'
+        ? 'Approve Gate Pass'
+        : (isReject ? 'Reject Gate Pass' : 'Mark Student Returned');
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: label,
+      subtitle:
+          '${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''}',
+      width: 420,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Destination: ${p['destination'] ?? '—'}',
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Reason: ${p['reason'] ?? '—'}',
+                  style: Theme.of(ctx).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            danger: isReject,
+            text: 'Confirm setting gate pass status to ${targetStatus.toUpperCase()}.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
+      ),
+      footerBuilder: (ctx, setD) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+          ),
+          const SizedBox(width: 10),
+          CleanButton(
+            label: label,
+            variant: isReject
+                ? CleanButtonVariant.destructive
+                : CleanButtonVariant.primary,
+            isLoading: saving,
+            onPressed: (!confirmed || saving)
+                ? null
+                : () async {
+                    setD(() => saving = true);
+                    try {
+                      await ref
+                          .read(ecosystemRepositoryProvider)
+                          .decideGatePass(
+                            passId: p['id'].toString(),
+                            status: targetStatus,
+                          );
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (mounted) {
+                        CatalystToast.show(
+                          context,
+                          'Gate pass updated.',
+                          tone: CatalystToastTone.success,
+                        );
+                      }
+                      _load();
+                    } catch (e) {
+                      setD(() => saving = false);
+                      if (mounted) {
+                        CatalystToast.show(context, e.toString(),
+                            tone: CatalystToastTone.danger);
+                      }
+                    }
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+
+  CleanStatusTone _statusTone(String st) => switch (st) {
+        'approved' || 'returned' => CleanStatusTone.success,
+        'rejected' => CleanStatusTone.danger,
+        _ => CleanStatusTone.warning,
+      };
+
+  List<Map<String, dynamic>> get _filtered {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    return _passes.where((p) {
+      final st = (p['status'] ?? 'pending').toString();
+      if (_statusFilter != 'all' && st != _statusFilter) return false;
+      if (q.isEmpty) return true;
+      final stu =
+          '${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''}'
+              .toLowerCase();
+      final dest = (p['destination'] ?? '').toString().toLowerCase();
+      return stu.contains(q) || dest.contains(q);
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final collegeId = ref.watch(collegeIdProvider) ?? '';
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
+    final filtered = _filtered;
+
+    final showFilters = _passes.isNotEmpty ||
+        _searchCtrl.text.isNotEmpty ||
+        _statusFilter != 'all';
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Digital Gate Passes & Security Check',
-                style: Theme.of(context).textTheme.headlineSmall),
-            if (!widget.isStaff)
-              CatalystButton(
-                label: 'Apply Gate Pass',
-                icon: LucideIcons.qrCode,
-                onPressed: () => _applyPass(collegeId),
-              ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        if (_loading)
-          const CatalystLoadingState(message: 'Loading gate passes...')
-        else if (_passes.isEmpty)
-          const CatalystEmptyState(
-            icon: LucideIcons.doorOpen,
-            title: 'No gate pass requests',
-            message: 'Hostel outing and home visit QR passes appear here.',
-          )
-        else
-          ..._passes.map((p) {
-            final st = p['status'].toString();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-              child: CatalystCard(
-                child: Wrap(
-                  spacing: CatalystSpacing.s12,
-                  runSpacing: CatalystSpacing.s8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''} — ${p['pass_type'].toString().replaceAll('_', ' ').toUpperCase()}',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        Text(
-                          'To: ${p['destination']} | Reason: ${p['reason']}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: CatalystSpacing.s8,
-                      children: [
-                        CatalystBadge(
-                          label: st.toUpperCase(),
-                          tone: st == 'approved' || st == 'returned'
-                              ? CatalystBadgeTone.success
-                              : st == 'rejected'
-                                  ? CatalystBadgeTone.danger
-                                  : CatalystBadgeTone.warning,
-                        ),
-                        if (st == 'approved' || st == 'checked_out')
-                          CatalystButton(
-                            label: 'Show QR Pass',
-                            variant: CatalystButtonVariant.secondary,
-                            size: CatalystButtonSize.compact,
-                            icon: LucideIcons.qrCode,
-                            onPressed: () => showCatalystDialog<void>(
-                              context: context,
-                              title: 'Hostel Security Gate Pass',
-                              content: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    color: Colors.white,
-                                    padding: const EdgeInsets.all(12),
-                                    child: QrImageView(
-                                      data: 'CATALYST_PASS:${p['qr_token']}',
-                                      size: 180,
-                                    ),
-                                  ),
-                                  const SizedBox(height: CatalystSpacing.s8),
-                                  SelectableText('Token: ${p['qr_token']}'),
-                                ],
+            CleanCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              title: 'Digital Gate Passes',
+              subtitle:
+                  'Hostel outing approvals, QR security passes, and return logs',
+              trailing: !widget.isStaff
+                  ? CleanButton(
+                      label: 'Apply Gate Pass',
+                      icon: LucideIcons.qrCode,
+                      size: CleanButtonSize.compact,
+                      onPressed: () => _applyPassPanel(collegeId),
+                    )
+                  : null,
+              child: _loading
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: ShadSkeleton(height: 160),
+                    )
+                  : _error != null
+                      ? CatalystErrorState(message: _error!, onRetry: _load)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (showFilters) ...[
+                              LayoutBuilder(
+                                builder: (_, box) {
+                                  final compact = box.maxWidth < 600;
+                                  final search = CleanSearchInput(
+                                    height: 36,
+                                    controller: _searchCtrl,
+                                    hint:
+                                        'Search student PIN, name, or destination...',
+                                    onChanged: (_) => setState(() {}),
+                                  );
+                                  final filter = CleanDropdown<String>(
+                                    value: _statusFilter,
+                                    height: 36,
+                                    expandTrigger: compact,
+                                    options: const [
+                                      CleanDropdownOption(
+                                          value: 'all', label: 'All Passes'),
+                                      CleanDropdownOption(
+                                          value: 'pending', label: 'Pending'),
+                                      CleanDropdownOption(
+                                          value: 'approved', label: 'Approved'),
+                                      CleanDropdownOption(
+                                          value: 'returned', label: 'Returned'),
+                                      CleanDropdownOption(
+                                          value: 'rejected', label: 'Rejected'),
+                                    ],
+                                    onChanged: (v) =>
+                                        setState(() => _statusFilter = v),
+                                  );
+                                  if (compact) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        search,
+                                        const SizedBox(height: 10),
+                                        filter,
+                                      ],
+                                    );
+                                  }
+                                  return Row(
+                                    children: [
+                                      SizedBox(width: 280, child: search),
+                                      const SizedBox(width: 10),
+                                      SizedBox(width: 165, child: filter),
+                                    ],
+                                  );
+                                },
                               ),
-                              actions: [
-                                CatalystButton(
-                                  label: 'Close',
-                                  onPressed: () => Navigator.pop(context),
-                                ),
-                              ],
+                              const SizedBox(height: 12),
+                            ],
+                            CatalystDataTable<Map<String, dynamic>>(
+                      items: filtered,
+                      embedded: true,
+                      emptyTitle: 'No Gate Pass Requests',
+                      emptyMessage:
+                          'Hostel outing and home visit QR passes appear here.',
+                      columns: [
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Student & Type',
+                          cellBuilder: (_, p) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''}',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              Text(
+                                p['pass_type']
+                                    .toString()
+                                    .replaceAll('_', ' ')
+                                    .toUpperCase(),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Destination & Reason',
+                          cellBuilder: (_, p) => ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 260),
+                            child: Text(
+                              'To: ${p['destination']} • ${p['reason']}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                        if (widget.isStaff && st == 'pending') ...[
-                          CatalystButton(
-                            label: 'Approve',
-                            size: CatalystButtonSize.compact,
-                            onPressed: () => ref
-                                .read(ecosystemRepositoryProvider)
-                                .decideGatePass(
-                                    passId: p['id'].toString(),
-                                    status: 'approved'),
-                          ),
-                          CatalystButton(
-                            label: 'Reject',
-                            variant: CatalystButtonVariant.destructive,
-                            size: CatalystButtonSize.compact,
-                            onPressed: () => ref
-                                .read(ecosystemRepositoryProvider)
-                                .decideGatePass(
-                                    passId: p['id'].toString(),
-                                    status: 'rejected'),
-                          ),
-                        ],
-                        if (widget.isStaff && st == 'approved')
-                          CatalystButton(
-                            label: 'Mark Out / Return',
-                            variant: CatalystButtonVariant.secondary,
-                            size: CatalystButtonSize.compact,
-                            onPressed: () => ref
-                                .read(ecosystemRepositoryProvider)
-                                .decideGatePass(
-                                    passId: p['id'].toString(),
-                                    status: 'returned'),
-                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Status',
+                          cellBuilder: (_, p) {
+                            final st = p['status'].toString();
+                            return CleanStatusBadge(
+                              label: st.toUpperCase(),
+                              tone: _statusTone(st),
+                            );
+                          },
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Actions',
+                          cellBuilder: (_, p) {
+                            final st = p['status'].toString();
+                            return Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                if (st == 'approved' || st == 'checked_out')
+                                  CleanButton(
+                                    label: 'QR Pass',
+                                    variant: CleanButtonVariant.outline,
+                                    size: CleanButtonSize.compact,
+                                    icon: LucideIcons.qrCode,
+                                    onPressed: () => _showQrPanel(p),
+                                  ),
+                                if (widget.isStaff && st == 'pending') ...[
+                                  CleanButton(
+                                    label: 'Approve',
+                                    size: CleanButtonSize.compact,
+                                    onPressed: () =>
+                                        _confirmPassDecision(p, 'approved'),
+                                  ),
+                                  CleanButton(
+                                    label: 'Reject',
+                                    variant: CleanButtonVariant.destructive,
+                                    size: CleanButtonSize.compact,
+                                    onPressed: () =>
+                                        _confirmPassDecision(p, 'rejected'),
+                                  ),
+                                ],
+                                if (widget.isStaff && st == 'approved')
+                                  CleanButton(
+                                    label: 'Mark Return',
+                                    variant: CleanButtonVariant.secondary,
+                                    size: CleanButtonSize.compact,
+                                    onPressed: () =>
+                                        _confirmPassDecision(p, 'returned'),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
                       ],
+                      mobileCardBuilder: (_, p) {
+                        final st = p['status'].toString();
+                        return Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                  ),
+                                  CleanStatusBadge(
+                                    label: st.toUpperCase(),
+                                    tone: _statusTone(st),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${p['pass_type'].toString().replaceAll('_', ' ').toUpperCase()} • To: ${p['destination']}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(p['reason']?.toString() ?? ''),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  if (st == 'approved' || st == 'checked_out')
+                                    CleanButton(
+                                      label: 'Show QR',
+                                      variant: CleanButtonVariant.outline,
+                                      size: CleanButtonSize.compact,
+                                      icon: LucideIcons.qrCode,
+                                      onPressed: () => _showQrPanel(p),
+                                    ),
+                                  if (widget.isStaff && st == 'pending') ...[
+                                    CleanButton(
+                                      label: 'Approve',
+                                      size: CleanButtonSize.compact,
+                                      onPressed: () =>
+                                          _confirmPassDecision(p, 'approved'),
+                                    ),
+                                    CleanButton(
+                                      label: 'Reject',
+                                      variant: CleanButtonVariant.destructive,
+                                      size: CleanButtonSize.compact,
+                                      onPressed: () =>
+                                          _confirmPassDecision(p, 'rejected'),
+                                    ),
+                                  ],
+                                  if (widget.isStaff && st == 'approved')
+                                    CleanButton(
+                                      label: 'Mark Return',
+                                      variant: CleanButtonVariant.secondary,
+                                      size: CleanButtonSize.compact,
+                                      onPressed: () =>
+                                          _confirmPassDecision(p, 'returned'),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
-            );
-          }),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -804,8 +1533,10 @@ class _HostelFeedbackTab extends ConsumerStatefulWidget {
 }
 
 class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
+  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -813,21 +1544,35 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
-    setState(() => _loading = true);
+    if (collegeId == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
           .fetchHostelFeedback(collegeId);
       if (mounted) setState(() => _items = list);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _submitDialog(String collegeId) async {
+  Future<void> _submitPanel(String collegeId) async {
     final stuId = await ref
         .read(attendanceRepositoryProvider)
         .fetchStudentIdForCurrentUser();
@@ -835,138 +1580,378 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
     var cat = 'mess_food';
     var rating = 4;
     final commentCtrl = TextEditingController();
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Hostel Food & Facility Feedback',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: cat,
-              decoration: const InputDecoration(labelText: 'Area'),
-              items: const [
-                DropdownMenuItem(value: 'mess_food', child: Text('Mess Food')),
-                DropdownMenuItem(
-                    value: 'cleanliness', child: Text('Room Cleanliness')),
-                DropdownMenuItem(
-                    value: 'maintenance', child: Text('Plumbing / Electrical')),
-                DropdownMenuItem(value: 'wifi', child: Text('Hostel WiFi')),
-                DropdownMenuItem(value: 'security', child: Text('Security')),
-              ],
-              onChanged: (v) => setD(() => cat = v ?? 'mess_food'),
-            ),
-            Slider(
-              value: rating.toDouble(),
-              min: 1,
-              max: 5,
-              divisions: 4,
-              label: '$rating / 5 Stars',
-              onChanged: (v) => setD(() => rating = v.round()),
-            ),
-            CatalystTextField(
-                controller: commentCtrl, label: 'Feedback / Issue *', maxLines: 3),
-          ],
-        ),
+      subtitle: 'Rate dining quality, cleanliness, or report room maintenance',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Feedback Category',
+            value: cat,
+            expandTrigger: true,
+            options: const [
+              CleanDropdownOption(value: 'mess_food', label: 'Mess Food'),
+              CleanDropdownOption(
+                  value: 'cleanliness', label: 'Room Cleanliness'),
+              CleanDropdownOption(
+                  value: 'maintenance', label: 'Plumbing / Electrical'),
+              CleanDropdownOption(value: 'wifi', label: 'Hostel WiFi'),
+              CleanDropdownOption(value: 'security', label: 'Security'),
+            ],
+            onChanged: (v) => setD(() => cat = v),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Rating (1 = Poor, 5 = Excellent)',
+            style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                  color: ctx.clean.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (var r = 1; r <= 5; r++)
+                CleanButton(
+                  label: '$r ★',
+                  size: CleanButtonSize.compact,
+                  variant: rating == r
+                      ? CleanButtonVariant.primary
+                      : CleanButtonVariant.outline,
+                  onPressed: () => setD(() => rating = r),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: commentCtrl,
+            label: 'Feedback / Maintenance Note *',
+            minLines: 3,
+            maxLines: 5,
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm submitting this feedback to the hostel warden desk.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Submit',
-          onPressed: () {
-            if (commentCtrl.text.trim().isEmpty) return;
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
-    );
-    if (ok != true) return;
-    await ref.read(ecosystemRepositoryProvider).submitHostelFeedback(
-          collegeId: collegeId,
-          studentId: stuId,
-          category: cat,
-          rating: rating,
-          comment: commentCtrl.text,
+      footerBuilder: (ctx, setD) {
+        final valid = commentCtrl.text.trim().isNotEmpty && confirmed && !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Submit Feedback',
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      try {
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .submitHostelFeedback(
+                              collegeId: collegeId,
+                              studentId: stuId,
+                              category: cat,
+                              rating: rating,
+                              comment: commentCtrl.text.trim(),
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(context, 'Feedback submitted.',
+                              tone: CatalystToastTone.success);
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+            ),
+          ],
         );
-    _load();
+      },
+    );
+    commentCtrl.dispose();
+  }
+
+  Future<void> _confirmResolvePanel(Map<String, dynamic> f) async {
+    final noteCtrl = TextEditingController(text: 'Addressed by Hostel Warden');
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'Resolve Hostel Feedback',
+      subtitle:
+          '${f['category'].toString().replaceAll('_', ' ').toUpperCase()} — ${f['rating']}/5',
+      width: 440,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.all(14),
+            child: Text(f['comment']?.toString() ?? ''),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: noteCtrl,
+            label: 'Resolution Note',
+            minLines: 2,
+            maxLines: 3,
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm marking this hostel feedback ticket as resolved.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
+      ),
+      footerBuilder: (ctx, setD) => Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          CleanButton(
+            label: 'Cancel',
+            variant: CleanButtonVariant.outline,
+            onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+          ),
+          const SizedBox(width: 10),
+          CleanButton(
+            label: 'Confirm Resolution',
+            isLoading: saving,
+            onPressed: (!confirmed || saving)
+                ? null
+                : () async {
+                    setD(() => saving = true);
+                    try {
+                      await ref
+                          .read(ecosystemRepositoryProvider)
+                          .resolveHostelFeedback(
+                            f['id'].toString(),
+                            'resolved',
+                            noteCtrl.text.trim(),
+                          );
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      if (mounted) {
+                        CatalystToast.show(context, 'Feedback marked resolved.',
+                            tone: CatalystToastTone.success);
+                      }
+                      _load();
+                    } catch (e) {
+                      setD(() => saving = false);
+                      if (mounted) {
+                        CatalystToast.show(context, e.toString(),
+                            tone: CatalystToastTone.danger);
+                      }
+                    }
+                  },
+          ),
+        ],
+      ),
+    );
+    noteCtrl.dispose();
+  }
+
+  List<Map<String, dynamic>> get _filtered {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    if (q.isEmpty) return _items;
+    return _items.where((f) {
+      final cat = (f['category'] ?? '').toString().toLowerCase();
+      final msg = (f['comment'] ?? '').toString().toLowerCase();
+      return cat.contains(q) || msg.contains(q);
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final collegeId = ref.watch(collegeIdProvider) ?? '';
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
+    final filtered = _filtered;
+
+    final showFilters = _items.isNotEmpty || _searchCtrl.text.isNotEmpty;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Mess Food & Hostel Maintenance Feedback',
-                style: Theme.of(context).textTheme.headlineSmall),
-            if (!widget.isAdmin)
-              CatalystButton(
-                label: 'Submit Feedback',
-                icon: LucideIcons.utensils,
-                onPressed: () => _submitDialog(collegeId),
+            CleanCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              title: 'Hostel & Mess Feedback',
+              subtitle:
+                  'Track dining hygiene ratings, WiFi complaints, and warden fixes',
+              trailing: !widget.isAdmin
+                  ? CleanButton(
+                      label: 'Submit Feedback',
+                      icon: LucideIcons.utensils,
+                      size: CleanButtonSize.compact,
+                      onPressed: () => _submitPanel(collegeId),
+                    )
+                  : null,
+              child: _loading
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: ShadSkeleton(height: 160),
+                    )
+                  : _error != null
+                      ? CatalystErrorState(message: _error!, onRetry: _load)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (showFilters) ...[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox(
+                                  width: 300,
+                                  child: CleanSearchInput(
+                                    height: 36,
+                                    controller: _searchCtrl,
+                                    hint:
+                                        'Search category or complaint details...',
+                                    onChanged: (_) => setState(() {}),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            CatalystDataTable<Map<String, dynamic>>(
+                      items: filtered,
+                      embedded: true,
+                      emptyTitle: 'No Hostel Feedback Yet',
+                      emptyMessage:
+                          'Students can rate mess food and report room issues here.',
+                      columns: [
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Category',
+                          cellBuilder: (_, f) => CleanStatusBadge(
+                            label: f['category']
+                                .toString()
+                                .replaceAll('_', ' ')
+                                .toUpperCase(),
+                            tone: CleanStatusTone.blue,
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Rating',
+                          numeric: true,
+                          cellBuilder: (_, f) => Text(
+                            '${f['rating']} / 5 ★',
+                            style: const TextStyle(
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Comment',
+                          cellBuilder: (_, f) => ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 340),
+                            child: Text(
+                              f['comment']?.toString() ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Status',
+                          cellBuilder: (_, f) {
+                            final st = f['status']?.toString() ?? 'open';
+                            return CleanStatusBadge(
+                              label: st.toUpperCase(),
+                              tone: st == 'resolved'
+                                  ? CleanStatusTone.success
+                                  : CleanStatusTone.warning,
+                            );
+                          },
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Actions',
+                          cellBuilder: (_, f) {
+                            if (widget.isAdmin && f['status'] != 'resolved') {
+                              return CleanButton(
+                                label: 'Mark Resolved',
+                                size: CleanButtonSize.compact,
+                                onPressed: () => _confirmResolvePanel(f),
+                              );
+                            }
+                            return Text('—',
+                                style: Theme.of(context).textTheme.bodySmall);
+                          },
+                        ),
+                      ],
+                      mobileCardBuilder: (_, f) {
+                        final st = f['status']?.toString() ?? 'open';
+                        return Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${f['category'].toString().replaceAll('_', ' ').toUpperCase()} • ${f['rating']}/5 ★',
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall,
+                                  ),
+                                  CleanStatusBadge(
+                                    label: st.toUpperCase(),
+                                    tone: st == 'resolved'
+                                        ? CleanStatusTone.success
+                                        : CleanStatusTone.warning,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(f['comment']?.toString() ?? ''),
+                              if (widget.isAdmin && st != 'resolved') ...[
+                                const SizedBox(height: 10),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: CleanButton(
+                                    label: 'Mark Resolved',
+                                    size: CleanButtonSize.compact,
+                                    onPressed: () => _confirmResolvePanel(f),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
           ],
         ),
-        const SizedBox(height: CatalystSpacing.s16),
-        if (_loading)
-          const CatalystLoadingState(message: 'Loading hostel feedback...')
-        else if (_items.isEmpty)
-          const CatalystEmptyState(
-            icon: LucideIcons.utensilsCrossed,
-            title: 'No hostel feedback yet',
-            message: 'Students can rate mess food and report room issues here.',
-          )
-        else
-          ..._items.map((f) => Padding(
-                padding: const EdgeInsets.only(bottom: CatalystSpacing.s8),
-                child: CatalystCard(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${f['category'].toString().replaceAll('_', ' ').toUpperCase()} — Rating ${f['rating']}/5',
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            Text(f['comment'].toString(),
-                                style: Theme.of(context).textTheme.bodySmall),
-                          ],
-                        ),
-                      ),
-                      if (widget.isAdmin && f['status'] != 'resolved')
-                        CatalystButton(
-                          label: 'Mark Resolved',
-                          size: CatalystButtonSize.compact,
-                          onPressed: () async {
-                            await ref
-                                .read(ecosystemRepositoryProvider)
-                                .resolveHostelFeedback(
-                                  f['id'].toString(),
-                                  'resolved',
-                                  'Addressed by Hostel Warden',
-                                );
-                            _load();
-                          },
-                        )
-                      else
-                        CatalystBadge(label: f['status'].toString().toUpperCase()),
-                    ],
-                  ),
-                ),
-              )),
-      ],
+      ),
     );
   }
 }
@@ -982,10 +1967,12 @@ class _LiveTransportTab extends ConsumerStatefulWidget {
 }
 
 class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
+  final _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _routes = [];
   List<Map<String, dynamic>> _passes = [];
   RealtimeChannel? _channel;
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -996,6 +1983,7 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
   @override
   void dispose() {
     _channel?.unsubscribe();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -1019,9 +2007,15 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
 
   Future<void> _load() async {
     final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    if (collegeId == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     _listenLiveRoutes(collegeId);
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final repo = ref.read(ecosystemRepositoryProvider);
       final r = await repo.fetchTransportRoutes(collegeId);
@@ -1032,205 +2026,414 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
           _passes = p;
         });
       }
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _createRouteDialog(String collegeId) async {
+  Future<void> _createRoutePanel(String collegeId) async {
     final codeCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final startCtrl = TextEditingController();
-    final stopsCtrl = TextEditingController(text: 'Main Junction, RTC Complex, Campus Gate');
+    final stopsCtrl =
+        TextEditingController(text: 'Main Junction, RTC Complex, Campus Gate');
     final busCtrl = TextEditingController();
     final driverCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Add College Bus Route',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
+      subtitle: 'Configure route stops, assigned vehicle, and driver info',
+      width: 480,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CatalystTextField(controller: codeCtrl, label: 'Route Code (e.g. R-01) *'),
-          const SizedBox(height: CatalystSpacing.s8),
-          CatalystTextField(controller: nameCtrl, label: 'Route Name *'),
-          const SizedBox(height: CatalystSpacing.s8),
-          CatalystTextField(controller: startCtrl, label: 'Starting Point *'),
-          const SizedBox(height: CatalystSpacing.s8),
+          Row(
+            children: [
+              SizedBox(
+                width: 130,
+                child: CatalystTextField(
+                  controller: codeCtrl,
+                  label: 'Route Code *',
+                  hint: 'R-01',
+                  onChanged: (_) => setD(() {}),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: CatalystTextField(
+                  controller: nameCtrl,
+                  label: 'Route Name *',
+                  hint: 'Kakinada Central Express',
+                  onChanged: (_) => setD(() {}),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           CatalystTextField(
-              controller: stopsCtrl, label: 'Stops (comma separated)'),
-          const SizedBox(height: CatalystSpacing.s8),
-          CatalystTextField(controller: busCtrl, label: 'Vehicle Reg No'),
-          const SizedBox(height: CatalystSpacing.s8),
-          CatalystTextField(controller: driverCtrl, label: 'Driver Name'),
-          const SizedBox(height: CatalystSpacing.s8),
-          CatalystTextField(controller: phoneCtrl, label: 'Driver Phone'),
+            controller: startCtrl,
+            label: 'Starting Point *',
+            hint: 'City Center',
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: stopsCtrl,
+            label: 'Route Stops (comma separated)',
+            minLines: 2,
+            maxLines: 3,
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: CatalystTextField(
+                  controller: busCtrl,
+                  label: 'Vehicle Reg No',
+                  hint: 'AP05 AB 1234',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: CatalystTextField(
+                  controller: driverCtrl,
+                  label: 'Driver Name',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: phoneCtrl,
+            label: 'Driver Phone',
+            keyboardType: TextInputType.phone,
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm publishing this campus bus route.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
         ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Save Route',
-          onPressed: () {
-            if (codeCtrl.text.trim().isEmpty || nameCtrl.text.trim().isEmpty) {
-              return;
-            }
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
-    );
-    if (ok != true) return;
-    final stops = stopsCtrl.text
-        .split(',')
-        .map((s) => {'stop': s.trim()})
-        .where((m) => (m['stop'] ?? '').isNotEmpty)
-        .toList();
-    await ref.read(ecosystemRepositoryProvider).createTransportRoute(
-          collegeId: collegeId,
-          routeCode: codeCtrl.text,
-          routeName: nameCtrl.text,
-          startPoint: startCtrl.text.trim().isEmpty ? 'City Center' : startCtrl.text,
-          stops: stops,
-          vehicleNo: busCtrl.text,
-          driverName: driverCtrl.text,
-          driverPhone: phoneCtrl.text,
+      footerBuilder: (ctx, setD) {
+        final valid = codeCtrl.text.trim().isNotEmpty &&
+            nameCtrl.text.trim().isNotEmpty &&
+            confirmed &&
+            !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Save Route',
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      try {
+                        final stops = stopsCtrl.text
+                            .split(',')
+                            .map((s) => {'stop': s.trim()})
+                            .where((m) => (m['stop'] ?? '').isNotEmpty)
+                            .toList();
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .createTransportRoute(
+                              collegeId: collegeId,
+                              routeCode: codeCtrl.text.trim(),
+                              routeName: nameCtrl.text.trim(),
+                              startPoint: startCtrl.text.trim().isEmpty
+                                  ? 'City Center'
+                                  : startCtrl.text.trim(),
+                              stops: stops,
+                              vehicleNo: busCtrl.text.trim(),
+                              driverName: driverCtrl.text.trim(),
+                              driverPhone: phoneCtrl.text.trim(),
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(context, 'Bus route added.',
+                              tone: CatalystToastTone.success);
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+            ),
+          ],
         );
-    _load();
+      },
+    );
+    codeCtrl.dispose();
+    nameCtrl.dispose();
+    startCtrl.dispose();
+    stopsCtrl.dispose();
+    busCtrl.dispose();
+    driverCtrl.dispose();
+    phoneCtrl.dispose();
   }
 
-  Future<void> _updateLiveLocationDialog(Map<String, dynamic> route) async {
+  Future<void> _updateLiveLocationPanel(Map<String, dynamic> route) async {
     var status = route['trip_status']?.toString() ?? 'morning_pickup';
+    const validStatuses = {
+      'idle',
+      'morning_pickup',
+      'on_campus',
+      'evening_drop',
+      'delayed'
+    };
+    if (!validStatuses.contains(status)) status = 'morning_pickup';
     final stopCtrl = TextEditingController(
-        text: route['current_stop_name']?.toString() ?? route['start_point'].toString());
+      text: route['current_stop_name']?.toString() ??
+          route['start_point'].toString(),
+    );
     final etaCtrl =
         TextEditingController(text: (route['eta_minutes'] ?? 15).toString());
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
-      title: 'Live Trip Update — ${route['route_code']}',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: status,
-              decoration: const InputDecoration(labelText: 'Trip Status'),
-              items: const [
-                DropdownMenuItem(value: 'idle', child: Text('Parked / Idle')),
-                DropdownMenuItem(
-                    value: 'morning_pickup', child: Text('Morning Pickup')),
-                DropdownMenuItem(value: 'on_campus', child: Text('On Campus')),
-                DropdownMenuItem(
-                    value: 'evening_drop', child: Text('Evening Drop')),
-                DropdownMenuItem(value: 'delayed', child: Text('Traffic Delayed')),
-              ],
-              onChanged: (v) => setD(() => status = v ?? 'morning_pickup'),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: stopCtrl, label: 'Current Stop / Landmark *'),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(
-                controller: etaCtrl,
-                label: 'Estimated Arrival (Minutes)',
-                keyboardType: TextInputType.number),
-          ],
-        ),
+      title: 'Live Trip Update',
+      subtitle: '${route['route_code']} — ${route['route_name']}',
+      width: 440,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Trip Status',
+            value: status,
+            expandTrigger: true,
+            options: const [
+              CleanDropdownOption(value: 'idle', label: 'Parked / Idle'),
+              CleanDropdownOption(
+                  value: 'morning_pickup', label: 'Morning Pickup'),
+              CleanDropdownOption(value: 'on_campus', label: 'On Campus'),
+              CleanDropdownOption(value: 'evening_drop', label: 'Evening Drop'),
+              CleanDropdownOption(value: 'delayed', label: 'Traffic Delayed'),
+            ],
+            onChanged: (v) => setD(() => status = v),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: stopCtrl,
+            label: 'Current Stop / Landmark *',
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: etaCtrl,
+            label: 'Estimated Arrival (Minutes)',
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm broadcasting this live trip status update.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Broadcast Live',
-          onPressed: () => Navigator.pop(context, true),
-        ),
-      ],
-    );
-    if (ok != true) return;
-    await ref.read(ecosystemRepositoryProvider).updateBusLiveStatus(
-          routeId: route['id'].toString(),
-          tripStatus: status,
-          currentStopName: stopCtrl.text,
-          etaMinutes: int.tryParse(etaCtrl.text),
+      footerBuilder: (ctx, setD) {
+        final valid = stopCtrl.text.trim().isNotEmpty && confirmed && !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Broadcast Live',
+              icon: LucideIcons.radio,
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      try {
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .updateBusLiveStatus(
+                              routeId: route['id'].toString(),
+                              tripStatus: status,
+                              currentStopName: stopCtrl.text.trim(),
+                              etaMinutes: int.tryParse(etaCtrl.text),
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(context, 'Live status updated.',
+                              tone: CatalystToastTone.success);
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+            ),
+          ],
         );
-    _load();
+      },
+    );
+    stopCtrl.dispose();
+    etaCtrl.dispose();
   }
 
-  Future<void> _issueBusPassDialog(String collegeId) async {
+  Future<void> _issueBusPassPanel(String collegeId) async {
     final students = ref.read(studentsListProvider).value ?? [];
-    if (_routes.isEmpty || students.isEmpty) return;
+    if (_routes.isEmpty || students.isEmpty) {
+      CatalystToast.show(context, 'Create routes and students first.',
+          tone: CatalystToastTone.warning);
+      return;
+    }
     var routeId = _routes.first['id'].toString();
     var stuId = students.first.id;
     final stopCtrl = TextEditingController();
+    var confirmed = false;
+    var saving = false;
 
-    final ok = await showCatalystDialog<bool>(
+    await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Issue Student Bus Pass',
-      content: StatefulBuilder(
-        builder: (ctx, setD) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: stuId,
-              decoration: const InputDecoration(labelText: 'Student'),
-              items: students
-                  .map((s) => DropdownMenuItem(
-                        value: s.id,
-                        child: Text(
-                            '${s.pinNumber} — ${s.profiles?['full_name'] ?? ''}'),
-                      ))
-                  .toList(),
-              onChanged: (v) => setD(() => stuId = v ?? stuId),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            DropdownButtonFormField<String>(
-              initialValue: routeId,
-              decoration: const InputDecoration(labelText: 'Bus Route'),
-              items: _routes
-                  .map((r) => DropdownMenuItem(
-                        value: r['id'].toString(),
-                        child: Text('${r['route_code']} - ${r['route_name']}'),
-                      ))
-                  .toList(),
-              onChanged: (v) => setD(() => routeId = v ?? routeId),
-            ),
-            const SizedBox(height: CatalystSpacing.s8),
-            CatalystTextField(controller: stopCtrl, label: 'Boarding Stop *'),
-          ],
-        ),
+      subtitle: 'Link a student commuter to a route and boarding stop',
+      width: 460,
+      builder: (ctx, setD) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Student',
+            value: stuId,
+            expandTrigger: true,
+            options: students
+                .map((s) => CleanDropdownOption<String>(
+                      value: s.id,
+                      label:
+                          '${s.pinNumber} — ${s.profiles?['full_name'] ?? ''}',
+                    ))
+                .toList(),
+            onChanged: (v) => setD(() => stuId = v),
+          ),
+          const SizedBox(height: 16),
+          CleanDropdown<String>(
+            label: 'Bus Route',
+            value: routeId,
+            expandTrigger: true,
+            options: _routes
+                .map((r) => CleanDropdownOption<String>(
+                      value: r['id'].toString(),
+                      label: '${r['route_code']} - ${r['route_name']}',
+                    ))
+                .toList(),
+            onChanged: (v) => setD(() => routeId = v),
+          ),
+          const SizedBox(height: 16),
+          CatalystTextField(
+            controller: stopCtrl,
+            label: 'Boarding Stop *',
+            onChanged: (_) => setD(() {}),
+          ),
+          const SizedBox(height: 16),
+          _ConfirmBox(
+            value: confirmed,
+            enabled: !saving,
+            text: 'Confirm issuing this student transport pass.',
+            onChanged: (v) => setD(() => confirmed = v),
+          ),
+        ],
       ),
-      actions: [
-        CatalystButton(
-          label: 'Cancel',
-          variant: CatalystButtonVariant.ghost,
-          onPressed: () => Navigator.pop(context, false),
-        ),
-        CatalystButton(
-          label: 'Issue Bus Pass',
-          onPressed: () {
-            if (stopCtrl.text.trim().isEmpty) return;
-            Navigator.pop(context, true);
-          },
-        ),
-      ],
-    );
-    if (ok != true) return;
-    await ref.read(ecosystemRepositoryProvider).allocateBusPass(
-          collegeId: collegeId,
-          routeId: routeId,
-          studentId: stuId,
-          boardingStop: stopCtrl.text,
+      footerBuilder: (ctx, setD) {
+        final valid = stopCtrl.text.trim().isNotEmpty && confirmed && !saving;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            CleanButton(
+              label: 'Cancel',
+              variant: CleanButtonVariant.outline,
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(),
+            ),
+            const SizedBox(width: 10),
+            CleanButton(
+              label: 'Issue Bus Pass',
+              isLoading: saving,
+              onPressed: !valid
+                  ? null
+                  : () async {
+                      setD(() => saving = true);
+                      try {
+                        await ref
+                            .read(ecosystemRepositoryProvider)
+                            .allocateBusPass(
+                              collegeId: collegeId,
+                              routeId: routeId,
+                              studentId: stuId,
+                              boardingStop: stopCtrl.text.trim(),
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          CatalystToast.show(context, 'Bus pass issued.',
+                              tone: CatalystToastTone.success);
+                        }
+                        _load();
+                      } catch (e) {
+                        setD(() => saving = false);
+                        if (mounted) {
+                          CatalystToast.show(context, e.toString(),
+                              tone: CatalystToastTone.danger);
+                        }
+                      }
+                    },
+            ),
+          ],
         );
-    _load();
+      },
+    );
+    stopCtrl.dispose();
+  }
+
+  CleanStatusTone _tripTone(String st) => switch (st) {
+        'delayed' => CleanStatusTone.danger,
+        'idle' => CleanStatusTone.neutral,
+        _ => CleanStatusTone.success,
+      };
+
+  List<Map<String, dynamic>> get _filteredRoutes {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    if (q.isEmpty) return _routes;
+    return _routes.where((r) {
+      final route =
+          '${r['route_code'] ?? ''} ${r['route_name'] ?? ''} ${r['vehicle_no'] ?? ''}'
+              .toLowerCase();
+      final stop = (r['current_stop_name'] ?? r['start_point'] ?? '')
+          .toString()
+          .toLowerCase();
+      final driver = (r['driver_name'] ?? '').toString().toLowerCase();
+      return route.contains(q) || stop.contains(q) || driver.contains(q);
+    }).toList();
   }
 
   @override
@@ -1238,128 +2441,301 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
     final boot = ref.watch(bootControllerProvider).value;
     if (!(boot?.transportEnabled ?? true)) {
       return const Padding(
-        padding: EdgeInsets.all(CatalystSpacing.s24),
-        child: CatalystEmptyState(
-          icon: LucideIcons.ban,
-          title: 'Transport Module Disabled',
-          message: 'Bus routes & tracking are disabled on your plan.',
+        padding: EdgeInsets.all(20),
+        child: CleanCard(
+          padding: EdgeInsets.all(20),
+          child: CatalystEmptyState(
+            icon: LucideIcons.ban,
+            title: 'Transport Module Disabled',
+            message: 'Bus routes & tracking are disabled on your plan.',
+          ),
         ),
       );
     }
 
     final collegeId = ref.watch(collegeIdProvider) ?? '';
-    return ListView(
-      padding: const EdgeInsets.all(CatalystSpacing.s24),
-      children: [
-        Wrap(
-          spacing: CatalystSpacing.s12,
-          alignment: WrapAlignment.spaceBetween,
+    final showFilters = _routes.isNotEmpty || _searchCtrl.text.isNotEmpty;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Live College Bus Tracker & Passes',
-                    style: Theme.of(context).textTheme.headlineSmall),
-                Text('Real-time trip status, current stop, ETA & driver contact.',
-                    style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-            if (widget.isAdmin)
-              Wrap(
-                spacing: CatalystSpacing.s8,
-                children: [
-                  CatalystButton(
-                    label: 'New Route',
-                    size: CatalystButtonSize.compact,
-                    icon: LucideIcons.bus,
-                    onPressed: () => _createRouteDialog(collegeId),
-                  ),
-                  CatalystButton(
-                    label: 'Issue Bus Pass',
-                    variant: CatalystButtonVariant.secondary,
-                    size: CatalystButtonSize.compact,
-                    onPressed: () => _issueBusPassDialog(collegeId),
-                  ),
-                ],
-              ),
-          ],
-        ),
-        const SizedBox(height: CatalystSpacing.s16),
-        if (_loading)
-          const CatalystLoadingState(message: 'Loading bus telemetry...')
-        else ...[
-          if (_routes.isEmpty)
-            const CatalystEmptyState(
-              icon: LucideIcons.bus,
-              title: 'No bus routes configured',
-              message: 'Admin can create routes, stops, and driver info here.',
-            )
-          else
-            ..._routes.map((r) {
-              final st = r['trip_status']?.toString() ?? 'idle';
-              return Padding(
-                padding: const EdgeInsets.only(bottom: CatalystSpacing.s12),
-                child: CatalystCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Wrap(
-                        spacing: CatalystSpacing.s12,
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            '${r['route_code']} — ${r['route_name']} (${r['vehicle_no'] ?? '-'})',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Wrap(
-                            spacing: CatalystSpacing.s8,
-                            children: [
-                              CatalystBadge(
-                                label: st.replaceAll('_', ' ').toUpperCase(),
-                                tone: st == 'delayed'
-                                    ? CatalystBadgeTone.danger
-                                    : st == 'idle'
-                                        ? CatalystBadgeTone.neutral
-                                        : CatalystBadgeTone.success,
-                              ),
-                              if (widget.isStaff)
-                                CatalystButton(
-                                  label: 'Update Live Bus',
-                                  size: CatalystButtonSize.compact,
-                                  onPressed: () => _updateLiveLocationDialog(r),
+            CleanCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              title: 'Live College Bus Tracker & Routes',
+              subtitle:
+                  'Real-time trip status, current stops, ETA telemetry, and bus passes',
+              trailing: widget.isAdmin
+                  ? Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        CleanButton(
+                          label: 'New Route',
+                          size: CleanButtonSize.compact,
+                          icon: LucideIcons.bus,
+                          onPressed: () => _createRoutePanel(collegeId),
+                        ),
+                        CleanButton(
+                          label: 'Issue Bus Pass',
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _issueBusPassPanel(collegeId),
+                        ),
+                      ],
+                    )
+                  : null,
+              child: _loading
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: ShadSkeleton(height: 180),
+                    )
+                  : _error != null
+                      ? CatalystErrorState(message: _error!, onRetry: _load)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (showFilters) ...[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox(
+                                  width: 300,
+                                  child: CleanSearchInput(
+                                    height: 36,
+                                    controller: _searchCtrl,
+                                    hint:
+                                        'Search route code, name, stop, or driver...',
+                                    onChanged: (_) => setState(() {}),
+                                  ),
                                 ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            CatalystDataTable<Map<String, dynamic>>(
+                      items: _filteredRoutes,
+                      embedded: true,
+                      emptyTitle: 'No Bus Routes Configured',
+                      emptyMessage:
+                          'Admin can create routes, stops, and driver info here.',
+                      columns: [
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Route & Vehicle',
+                          cellBuilder: (_, r) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${r['route_code']} — ${r['route_name']}',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              Text(
+                                'Bus: ${r['vehicle_no'] ?? '-'}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                             ],
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: CatalystSpacing.s8),
-                      Text(
-                        'Live Location: ${r['current_stop_name'] ?? r['start_point']}  |  ETA: ${r['eta_minutes'] ?? '-'} min  |  Driver: ${r['driver_name'] ?? '-'} (${r['driver_phone'] ?? '-'})',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          if (_passes.isNotEmpty) ...[
-            const SizedBox(height: CatalystSpacing.s16),
-            Text('Active Bus Passes (${_passes.length})',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: CatalystSpacing.s8),
-            ..._passes.map((p) => Padding(
-                  padding: const EdgeInsets.only(bottom: CatalystSpacing.s4),
-                  child: CatalystCard(
-                    padding: const EdgeInsets.all(CatalystSpacing.s12),
-                    child: Text(
-                      '${p['pass_number']} | ${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''} | Route ${p['transport_routes']?['route_code'] ?? ''} | Stop: ${p['boarding_stop']}',
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Live Stop & ETA',
+                          cellBuilder: (_, r) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${r['current_stop_name'] ?? r['start_point']}',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              Text(
+                                'ETA: ${r['eta_minutes'] ?? '-'} min',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Driver',
+                          cellBuilder: (_, r) => Text(
+                            '${r['driver_name'] ?? '-'} (${r['driver_phone'] ?? '-'})',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Status',
+                          cellBuilder: (_, r) {
+                            final st = r['trip_status']?.toString() ?? 'idle';
+                            return CleanStatusBadge(
+                              label: st.replaceAll('_', ' ').toUpperCase(),
+                              tone: _tripTone(st),
+                            );
+                          },
+                        ),
+                        CatalystColumn<Map<String, dynamic>>(
+                          label: 'Actions',
+                          cellBuilder: (_, r) {
+                            if (widget.isStaff) {
+                              return CleanButton(
+                                label: 'Update Live Bus',
+                                variant: CleanButtonVariant.outline,
+                                size: CleanButtonSize.compact,
+                                onPressed: () => _updateLiveLocationPanel(r),
+                              );
+                            }
+                            return Text('—',
+                                style: Theme.of(context).textTheme.bodySmall);
+                          },
+                        ),
+                      ],
+                      mobileCardBuilder: (_, r) {
+                        final st = r['trip_status']?.toString() ?? 'idle';
+                        return Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${r['route_code']} — ${r['route_name']} (${r['vehicle_no'] ?? '-'})',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                  ),
+                                  CleanStatusBadge(
+                                    label: st.replaceAll('_', ' ').toUpperCase(),
+                                    tone: _tripTone(st),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Live: ${r['current_stop_name'] ?? r['start_point']} • ETA ${r['eta_minutes'] ?? '-'} min • Driver ${r['driver_name'] ?? '-'} (${r['driver_phone'] ?? '-'})',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              if (widget.isStaff) ...[
+                                const SizedBox(height: 10),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: CleanButton(
+                                    label: 'Update Live Bus',
+                                    variant: CleanButtonVariant.outline,
+                                    size: CleanButtonSize.compact,
+                                    onPressed: () =>
+                                        _updateLiveLocationPanel(r),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                  ),
-                )),
+                  ],
+                ),
+              ),
+              if (!_loading && _error == null && _passes.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                CleanCard(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                  title: 'Active Bus Passes (${_passes.length})',
+                  subtitle: 'Issued student commuter passes and assigned stops',
+                  child: CatalystDataTable<Map<String, dynamic>>(
+                        items: _passes,
+                        embedded: true,
+                        emptyTitle: 'No Bus Passes Issued',
+                        emptyMessage: '',
+                        columns: [
+                          CatalystColumn<Map<String, dynamic>>(
+                            label: 'Pass No',
+                            cellBuilder: (_, p) => Text(
+                              p['pass_number']?.toString() ?? '—',
+                              style: catalystMonoStyle(context, fontSize: 12),
+                            ),
+                          ),
+                          CatalystColumn<Map<String, dynamic>>(
+                            label: 'Student',
+                            cellBuilder: (_, p) => Text(
+                              '${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''}',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          CatalystColumn<Map<String, dynamic>>(
+                            label: 'Route',
+                            cellBuilder: (_, p) => CleanStatusBadge(
+                              label: p['transport_routes']?['route_code']
+                                      ?.toString() ??
+                                  '—',
+                              tone: CleanStatusTone.blue,
+                            ),
+                          ),
+                          CatalystColumn<Map<String, dynamic>>(
+                            label: 'Boarding Stop',
+                            cellBuilder: (_, p) => Text(
+                              p['boarding_stop']?.toString() ?? '—',
+                            ),
+                          ),
+                        ],
+                        mobileCardBuilder: (_, p) => Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Text(
+                            '${p['pass_number']} | ${p['students']?['pin_number'] ?? ''} ${p['students']?['profiles']?['full_name'] ?? ''} | Route ${p['transport_routes']?['route_code'] ?? ''} | Stop: ${p['boarding_stop']}',
+                          ),
+                        ),
+                      ),
+                ),
+              ],
           ],
-        ],
-      ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConfirmBox extends StatelessWidget {
+  const _ConfirmBox({
+    required this.value,
+    required this.enabled,
+    required this.text,
+    required this.onChanged,
+    this.danger = false,
+  });
+
+  final bool value;
+  final bool enabled;
+  final String text;
+  final ValueChanged<bool> onChanged;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    return Container(
+      decoration: BoxDecoration(
+        color: danger ? c.destructiveBg : c.surfaceMuted,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: danger ? c.destructiveBorder : c.borderLight),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      child: CheckboxListTile(
+        value: value,
+        onChanged: enabled ? (v) => onChanged(v ?? false) : null,
+        controlAffinity: ListTileControlAffinity.leading,
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        activeColor: danger ? c.destructive : c.primary,
+        title: Text(
+          text,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: c.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+        ),
+      ),
     );
   }
 }
