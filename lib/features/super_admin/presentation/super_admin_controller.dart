@@ -8,8 +8,12 @@ final superAdminRepositoryProvider = Provider<SuperAdminRepository>(
   (ref) => SuperAdminRepository(ref.watch(supabaseClientProvider)),
 );
 
-final platformSettingsProvider = FutureProvider<PlatformSettingsModel>(
-  (ref) => ref.watch(superAdminRepositoryProvider).fetchPlatformSettings(),
+final institutionProvider = FutureProvider<InstitutionModel>(
+  (ref) => ref.watch(superAdminRepositoryProvider).fetchInstitution(),
+);
+
+final institutionSettingsProvider = FutureProvider<InstitutionSettingsModel>(
+  (ref) => ref.watch(superAdminRepositoryProvider).fetchInstitutionSettings(),
 );
 
 final platformMetricsProvider = FutureProvider<PlatformMetrics>(
@@ -20,21 +24,21 @@ final platformAnalyticsProvider = FutureProvider<PlatformAnalytics>(
   (ref) => ref.watch(superAdminRepositoryProvider).fetchPlatformAnalytics(),
 );
 
-final collegesListProvider =
-    FutureProvider.family<List<CollegeModel>, bool>((ref, includeDeleted) {
+final schoolsListProvider =
+    FutureProvider.family<List<SchoolModel>, bool>((ref, includeDeleted) {
   return ref
       .watch(superAdminRepositoryProvider)
-      .fetchColleges(includeDeleted: includeDeleted);
+      .fetchSchools(includeDeleted: includeDeleted);
 });
 
 class ImpersonationNotifier extends Notifier<ImpersonationState?> {
   @override
   ImpersonationState? build() => null;
 
-  Future<void> start(String collegeId, {String reason = 'Support review'}) async {
+  Future<void> start(String schoolId, {String reason = 'Support review'}) async {
     final result = await ref
         .read(superAdminRepositoryProvider)
-        .startImpersonation(collegeId: collegeId, reason: reason);
+        .startImpersonation(schoolId: schoolId, reason: reason);
     state = result;
   }
 
@@ -43,7 +47,7 @@ class ImpersonationNotifier extends Notifier<ImpersonationState?> {
     if (current != null) {
       await ref
           .read(superAdminRepositoryProvider)
-          .stopImpersonation(current.collegeId);
+          .stopImpersonation(current.schoolId);
     }
     state = null;
   }
@@ -52,4 +56,20 @@ class ImpersonationNotifier extends Notifier<ImpersonationState?> {
 final impersonationProvider =
     NotifierProvider<ImpersonationNotifier, ImpersonationState?>(
   ImpersonationNotifier.new,
+);
+
+/// Holds the active school selected by Principal / Super Admin for direct
+/// school-wise workspace operations across all modules.
+class SelectedPrincipalSchoolNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void selectSchool(String? schoolId) {
+    state = (schoolId == null || schoolId.trim().isEmpty) ? null : schoolId;
+  }
+}
+
+final selectedPrincipalSchoolIdProvider =
+    NotifierProvider<SelectedPrincipalSchoolNotifier, String?>(
+  SelectedPrincipalSchoolNotifier.new,
 );

@@ -8,7 +8,7 @@ part of 'exam_models.dart';
 
 _ExamItem _$ExamItemFromJson(Map<String, dynamic> json) => _ExamItem(
   id: json['id'] as String,
-  collegeId: json['college_id'] as String,
+  schoolId: json['school_id'] as String,
   academicYearId: json['academic_year_id'] as String,
   termId: json['term_id'] as String,
   name: json['name'] as String,
@@ -16,11 +16,12 @@ _ExamItem _$ExamItemFromJson(Map<String, dynamic> json) => _ExamItem(
   startDate: DateTime.parse(json['start_date'] as String),
   endDate: DateTime.parse(json['end_date'] as String),
   isPublished: json['is_published'] as bool? ?? false,
+  status: json['status'] as String? ?? 'scheduled',
 );
 
 Map<String, dynamic> _$ExamItemToJson(_ExamItem instance) => <String, dynamic>{
   'id': instance.id,
-  'college_id': instance.collegeId,
+  'school_id': instance.schoolId,
   'academic_year_id': instance.academicYearId,
   'term_id': instance.termId,
   'name': instance.name,
@@ -28,6 +29,7 @@ Map<String, dynamic> _$ExamItemToJson(_ExamItem instance) => <String, dynamic>{
   'start_date': instance.startDate.toIso8601String(),
   'end_date': instance.endDate.toIso8601String(),
   'is_published': instance.isPublished,
+  'status': instance.status,
 };
 
 _ExamSubjectItem _$ExamSubjectItemFromJson(Map<String, dynamic> json) =>

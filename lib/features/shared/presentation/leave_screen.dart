@@ -41,7 +41,7 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
 
   Future<void> _load() async {
     final boot = ref.read(bootControllerProvider).value;
-    final collegeId = ref.read(collegeIdProvider);
+    final schoolId = ref.read(schoolIdProvider);
     if (boot == null) return;
     setState(() {
       _loading = true;
@@ -50,8 +50,8 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
     try {
       final repo = ref.read(sharedRepositoryProvider);
       final mine = await repo.fetchMyLeaves();
-      final queue = (widget.canApprove && collegeId != null)
-          ? await repo.fetchCollegeLeaveQueue(collegeId)
+      final queue = (widget.canApprove && schoolId != null)
+          ? await repo.fetchSchoolLeaveQueue(schoolId)
           : <Map<String, dynamic>>[];
       if (mounted) {
         setState(() {
@@ -66,8 +66,8 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
   }
 
   Future<void> _openApplyPanel() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     final reasonCtrl = TextEditingController();
     var leaveType = 'sick';
     var startDate = DateTime.now();
@@ -245,7 +245,7 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
                             ? 'student'
                             : 'faculty';
                         await ref.read(sharedRepositoryProvider).submitLeave(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               applicantRole: role,
                               leaveType: leaveType,
                               startDate: startDate,
@@ -381,8 +381,9 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
           CleanButton(
             label: isApprove ? 'Confirm Approval' : 'Confirm Rejection',
             variant: isApprove
-                ? CleanButtonVariant.primary
+                ? CleanButtonVariant.success
                 : CleanButtonVariant.destructive,
+            icon: isApprove ? LucideIcons.check : LucideIcons.x,
             isLoading: saving,
             onPressed: (!confirmed || saving)
                 ? null
@@ -443,7 +444,8 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
   Widget build(BuildContext context) {
     final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
-    final isAdmin = boot?.parsedRole == UserRole.collegeAdmin;
+    final isAdmin = boot?.parsedRole == UserRole.schoolAdmin ||
+        boot?.parsedRole == UserRole.superAdmin;
 
     final pendingCount =
         _approvalQueue.where((e) => e['status'] == 'pending').length;
@@ -657,6 +659,8 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
               children: [
                 CleanButton(
                   label: 'Approve',
+                  variant: CleanButtonVariant.successOutline,
+                  icon: LucideIcons.check,
                   size: CleanButtonSize.compact,
                   onPressed: () => _openDecisionPanel(r, 'approved'),
                 ),
@@ -664,7 +668,8 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
                 CleanButton(
                   label: 'Reject',
                   size: CleanButtonSize.compact,
-                  variant: CleanButtonVariant.destructive,
+                  variant: CleanButtonVariant.destructiveOutline,
+                  icon: LucideIcons.x,
                   onPressed: () => _openDecisionPanel(r, 'rejected'),
                 ),
               ],
@@ -711,13 +716,16 @@ class _LeaveManagementScreenState extends ConsumerState<LeaveManagementScreen> {
                     CleanButton(
                       label: 'Reject',
                       size: CleanButtonSize.compact,
-                      variant: CleanButtonVariant.destructive,
+                      variant: CleanButtonVariant.destructiveOutline,
+                      icon: LucideIcons.x,
                       onPressed: () => _openDecisionPanel(r, 'rejected'),
                     ),
                     const SizedBox(width: 8),
                     CleanButton(
                       label: 'Approve',
                       size: CleanButtonSize.compact,
+                      variant: CleanButtonVariant.successOutline,
+                      icon: LucideIcons.check,
                       onPressed: () => _openDecisionPanel(r, 'approved'),
                     ),
                   ],

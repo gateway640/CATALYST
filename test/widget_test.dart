@@ -47,19 +47,20 @@ void main() {
     await tester.tap(find.text('Student PIN'));
     await tester.pumpAndSettle();
 
-    expect(find.text('College code'), findsOneWidget);
+    expect(find.text('Student PIN'), findsWidgets);
+    expect(find.text('College code'), findsNothing);
     expect(find.text('Email address'), findsNothing);
 
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    expect(find.text('Enter 2–16 alphanumeric college code'), findsOneWidget);
+    expect(find.text('Enter your student PIN'), findsOneWidget);
   });
 
   testWidgets('MaintenanceScreen displays active message and countdown', (tester) async {
     final status = BootStatus(
       authenticated: true,
       role: 'student',
-      collegeId: 'c1',
+      schoolId: 's1',
       globalMaintenance: true,
       globalMessage: 'Database migration underway',
       globalEndsAt: DateTime.now().toUtc().add(const Duration(minutes: 45)),

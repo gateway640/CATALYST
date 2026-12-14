@@ -6,15 +6,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/ui/catalyst_ui.dart';
 import 'auth_controller.dart';
 
-enum AuthPortalRole { superAdmin, collegeAdmin, faculty, student }
+enum AuthPortalRole { superAdmin, schoolAdmin, faculty, student }
 
 class DedicatedAuthScreen extends ConsumerStatefulWidget {
-  final AuthPortalRole portalRole;
-
   const DedicatedAuthScreen({
-    super.key,
     required this.portalRole,
+    super.key,
   });
+
+  final AuthPortalRole portalRole;
 
   @override
   ConsumerState<DedicatedAuthScreen> createState() =>
@@ -24,10 +24,8 @@ class DedicatedAuthScreen extends ConsumerStatefulWidget {
 class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
-  final _passwordCtrl = TextEditingController();
-  final _collegeCodeCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
-
+  final _passwordCtrl = TextEditingController();
   bool _obscurePassword = true;
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -35,9 +33,8 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
   @override
   void dispose() {
     _emailCtrl.dispose();
-    _passwordCtrl.dispose();
-    _collegeCodeCtrl.dispose();
     _pinCtrl.dispose();
+    _passwordCtrl.dispose();
     super.dispose();
   }
 
@@ -47,12 +44,10 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
       _isSubmitting = true;
       _errorMessage = null;
     });
-
     try {
       final controller = ref.read(bootControllerProvider.notifier);
       if (widget.portalRole == AuthPortalRole.student) {
         await controller.signInStudentPin(
-          collegeCode: _collegeCodeCtrl.text,
           pin: _pinCtrl.text,
           password: _passwordCtrl.text,
         );
@@ -80,13 +75,13 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
         context: context,
         width: 440,
         title: 'Student Password Reset',
-        subtitle: 'College Code + PIN authentication policy',
+        subtitle: 'PIN-based authentication policy',
         builder: (_) => CleanCard(
           accentBorderColor: c.accentBlue,
           padding: const EdgeInsets.all(16),
           child: Text(
-            'Student accounts use College Code + PIN authentication. '
-            'Ask your College Administrator or class mentor to issue a temporary password reset.',
+            'Student accounts sign in using their college-wide PIN number and password. '
+            'Please ask your School Administrator or class advisor to issue a temporary password reset.',
             style: TextStyle(fontSize: 13.5, color: c.textSecondary),
           ),
         ),
@@ -186,27 +181,34 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
   Widget build(BuildContext context) {
     final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
+    final instName = boot?.institutionName ?? 'Catalyst University';
+    final instShort = boot?.institutionShortCode ?? 'CAT';
 
-    final (portalTitle, portalSubtitle, portalIcon) = switch (widget.portalRole) {
+    final (portalTitle, portalSubtitle, portalIcon, portalAccent) =
+        switch (widget.portalRole) {
       AuthPortalRole.superAdmin => (
-          'Super Admin Sign In',
-          'Platform governance, tenants & security operations',
+          'Chairperson / Super Admin',
+          'College governance, schools, shared policies & audits',
           LucideIcons.shieldCheck,
+          const Color(0xFF7C3AED),
         ),
-      AuthPortalRole.collegeAdmin => (
-          'College Admin Sign In',
-          'Academic setup, faculty, students & examinations',
+      AuthPortalRole.schoolAdmin => (
+          'School Admin Sign In',
+          'School departments, faculty, students & examinations',
           LucideIcons.building2,
+          c.success,
         ),
       AuthPortalRole.faculty => (
           'Faculty Portal Sign In',
           'Attendance, LMS, marks entry & OMR evaluation',
           LucideIcons.users,
+          const Color(0xFF4F46E5),
         ),
       AuthPortalRole.student => (
           'Student Portal Sign In',
-          'PIN sign-in for timetable, attendance & results',
+          'Sign in with your PIN number and password',
           LucideIcons.graduationCap,
+          c.accentBlue,
         ),
     };
 
@@ -215,7 +217,6 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Minimal FinScope Top Bar
             Container(
               height: 56,
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -240,22 +241,40 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    'Catalyst',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.35,
-                      color: c.textPrimary,
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$instShort | ',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.35,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          TextSpan(
+                            text: 'Catalyst',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.35,
+                              color: c.accentBlue,
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const Spacer(),
                   Wrap(
                     spacing: 8,
                     children: [
                       CleanButton(
                         label: 'Admissions',
-                        variant: CleanButtonVariant.outline,
+                        variant: CleanButtonVariant.secondary,
                         size: CleanButtonSize.compact,
                         onPressed: () => context.push('/admissions'),
                       ),
@@ -281,6 +300,31 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        // Fixed College Identity Header
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Row(
+                            children: [
+                              CleanStatusBadge(
+                                label: instShort,
+                                tone: CleanStatusTone.blue,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  instName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         if (boot?.platformAnnouncement != null &&
                             boot!.platformAnnouncement!.trim().isNotEmpty) ...[
                           CleanCard(
@@ -302,19 +346,21 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
                           ),
                           const SizedBox(height: 16),
                         ],
-                        // Clean segmented portal role switcher
                         Container(
                           padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
                             color: c.surfaceMuted,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: c.borderLight),
+                            border: Border.all(
+                              color: c.infoBorder.withValues(alpha: 0.75),
+                            ),
                           ),
                           child: Row(
                             children: [
                               _RoleTabButton(
                                 label: 'Student',
                                 icon: LucideIcons.graduationCap,
+                                accent: c.accentBlue,
                                 isSelected:
                                     widget.portalRole == AuthPortalRole.student,
                                 onTap: () => context.go('/login/student'),
@@ -322,20 +368,23 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
                               _RoleTabButton(
                                 label: 'Faculty',
                                 icon: LucideIcons.users,
+                                accent: const Color(0xFF4F46E5),
                                 isSelected:
                                     widget.portalRole == AuthPortalRole.faculty,
                                 onTap: () => context.go('/login/faculty'),
                               ),
                               _RoleTabButton(
-                                label: 'Admin',
+                                label: 'School',
                                 icon: LucideIcons.building2,
+                                accent: c.success,
                                 isSelected: widget.portalRole ==
-                                    AuthPortalRole.collegeAdmin,
-                                onTap: () => context.go('/login/college-admin'),
+                                    AuthPortalRole.schoolAdmin,
+                                onTap: () => context.go('/login/school-admin'),
                               ),
                               _RoleTabButton(
-                                label: 'Platform',
+                                label: 'Principal',
                                 icon: LucideIcons.shieldCheck,
+                                accent: const Color(0xFF7C3AED),
                                 isSelected: widget.portalRole ==
                                     AuthPortalRole.superAdmin,
                                 onTap: () => context.go('/login/super-admin'),
@@ -346,6 +395,7 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
                         const SizedBox(height: 16),
                         CleanCard(
                           padding: const EdgeInsets.all(28),
+                          accentColor: portalAccent,
                           child: Form(
                             key: _formKey,
                             child: Column(
@@ -354,15 +404,20 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
                                 Row(
                                   children: [
                                     Container(
-                                      width: 36,
-                                      height: 36,
+                                      width: 38,
+                                      height: 38,
                                       alignment: Alignment.center,
                                       decoration: BoxDecoration(
-                                        color: c.surfaceMuted,
-                                        borderRadius: BorderRadius.circular(8),
+                                        color: portalAccent.withValues(
+                                            alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(9),
+                                        border: Border.all(
+                                          color: portalAccent.withValues(
+                                              alpha: 0.28),
+                                        ),
                                       ),
                                       child: Icon(portalIcon,
-                                          size: 18, color: c.textPrimary),
+                                          size: 18, color: portalAccent),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -412,22 +467,6 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
                                 ],
                                 if (widget.portalRole ==
                                     AuthPortalRole.student) ...[
-                                  CatalystTextField(
-                                    controller: _collegeCodeCtrl,
-                                    label: 'College Code',
-                                    hint: 'e.g. aec',
-                                    prefixIcon: LucideIcons.building2,
-                                    textInputAction: TextInputAction.next,
-                                    validator: (v) {
-                                      final value = v?.trim() ?? '';
-                                      if (!RegExp(r'^[a-zA-Z0-9]{2,16}$')
-                                          .hasMatch(value)) {
-                                        return 'Enter 2–16 alphanumeric college code';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                  const SizedBox(height: 14),
                                   CatalystTextField(
                                     controller: _pinCtrl,
                                     label: 'Student PIN',
@@ -527,12 +566,14 @@ class _DedicatedAuthScreenState extends ConsumerState<DedicatedAuthScreen> {
 class _RoleTabButton extends StatelessWidget {
   final String label;
   final IconData icon;
+  final Color accent;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _RoleTabButton({
     required this.label,
     required this.icon,
+    required this.accent,
     required this.isSelected,
     required this.onTap,
   });
@@ -551,7 +592,9 @@ class _RoleTabButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(7),
-              border: isSelected ? Border.all(color: c.borderLight) : null,
+              border: isSelected
+                  ? Border.all(color: accent.withValues(alpha: 0.35))
+                  : null,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -559,7 +602,7 @@ class _RoleTabButton extends StatelessWidget {
                 Icon(
                   icon,
                   size: 15,
-                  color: isSelected ? c.textPrimary : c.textMuted,
+                  color: isSelected ? accent : c.textMuted,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -568,7 +611,7 @@ class _RoleTabButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected ? c.textPrimary : c.textSecondary,
+                    color: isSelected ? accent : c.textSecondary,
                   ),
                 ),
               ],

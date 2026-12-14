@@ -88,15 +88,14 @@ class CatalystAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: c.surfaceRaised,
+        color: const Color(0xFFDBEAFE),
         shape: BoxShape.circle,
-        border: Border.all(color: c.borderHairline, width: 1),
+        border: Border.all(color: const Color(0xFF93C5FD), width: 1),
         image: imageUrl != null && imageUrl!.isNotEmpty
             ? DecorationImage(image: NetworkImage(imageUrl!), fit: BoxFit.cover)
             : null,
@@ -106,8 +105,8 @@ class CatalystAvatar extends StatelessWidget {
               _initials,
               style: TextStyle(
                 fontSize: size * 0.36,
-                fontWeight: FontWeight.w600,
-                color: c.textSecondary,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF1D4ED8),
               ),
             )
           : null,

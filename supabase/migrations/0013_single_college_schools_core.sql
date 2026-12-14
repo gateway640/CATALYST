@@ -240,9 +240,11 @@ DROP TABLE IF EXISTS public.platform_settings;
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS chk_profile_college_role;
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_role_check;
 
+ALTER TABLE public.profiles DISABLE TRIGGER trg_profiles_anti_escalation;
 ALTER TABLE public.profiles DISABLE TRIGGER trg_audit_profiles;
 UPDATE public.profiles SET role = 'school_admin' WHERE role = 'college_admin';
 ALTER TABLE public.profiles ENABLE TRIGGER trg_audit_profiles;
+ALTER TABLE public.profiles ENABLE TRIGGER trg_profiles_anti_escalation;
 
 UPDATE auth.users u
 SET raw_app_meta_data =

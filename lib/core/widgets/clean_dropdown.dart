@@ -178,8 +178,8 @@ class _CleanDropdownState<T> extends State<CleanDropdown<T>> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               border: Border.all(
-                color: _isOpen ? c.borderStrong : c.borderLight,
-                width: _isOpen ? 1.3 : 1,
+                color: _isOpen ? c.primary : c.borderStrong,
+                width: _isOpen ? 1.4 : 1,
               ),
             ),
             child: Row(
@@ -287,7 +287,7 @@ class _CleanDropdownItem extends StatelessWidget {
                         fontSize: 13,
                         fontWeight:
                             selected ? FontWeight.w600 : FontWeight.w400,
-                        color: c.textPrimary,
+                        color: selected ? c.primary : c.textPrimary,
                       ),
                     ),
                     if (subtitle != null)

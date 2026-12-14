@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ExamItem {
 
- String get id;@JsonKey(name: 'college_id') String get collegeId;@JsonKey(name: 'academic_year_id') String get academicYearId;@JsonKey(name: 'term_id') String get termId; String get name;@JsonKey(name: 'exam_type') String get examType;@JsonKey(name: 'start_date') DateTime get startDate;@JsonKey(name: 'end_date') DateTime get endDate;@JsonKey(name: 'is_published') bool get isPublished;
+ String get id;@JsonKey(name: 'school_id') String get schoolId;@JsonKey(name: 'academic_year_id') String get academicYearId;@JsonKey(name: 'term_id') String get termId; String get name;@JsonKey(name: 'exam_type') String get examType;@JsonKey(name: 'start_date') DateTime get startDate;@JsonKey(name: 'end_date') DateTime get endDate;@JsonKey(name: 'is_published') bool get isPublished; String get status;
 /// Create a copy of ExamItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +29,16 @@ $ExamItemCopyWith<ExamItem> get copyWith => _$ExamItemCopyWithImpl<ExamItem>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ExamItem&&(identical(other.id, id) || other.id == id)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.academicYearId, academicYearId) || other.academicYearId == academicYearId)&&(identical(other.termId, termId) || other.termId == termId)&&(identical(other.name, name) || other.name == name)&&(identical(other.examType, examType) || other.examType == examType)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.isPublished, isPublished) || other.isPublished == isPublished));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ExamItem&&(identical(other.id, id) || other.id == id)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.academicYearId, academicYearId) || other.academicYearId == academicYearId)&&(identical(other.termId, termId) || other.termId == termId)&&(identical(other.name, name) || other.name == name)&&(identical(other.examType, examType) || other.examType == examType)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.isPublished, isPublished) || other.isPublished == isPublished)&&(identical(other.status, status) || other.status == status));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,collegeId,academicYearId,termId,name,examType,startDate,endDate,isPublished);
+int get hashCode => Object.hash(runtimeType,id,schoolId,academicYearId,termId,name,examType,startDate,endDate,isPublished,status);
 
 @override
 String toString() {
-  return 'ExamItem(id: $id, collegeId: $collegeId, academicYearId: $academicYearId, termId: $termId, name: $name, examType: $examType, startDate: $startDate, endDate: $endDate, isPublished: $isPublished)';
+  return 'ExamItem(id: $id, schoolId: $schoolId, academicYearId: $academicYearId, termId: $termId, name: $name, examType: $examType, startDate: $startDate, endDate: $endDate, isPublished: $isPublished, status: $status)';
 }
 
 
@@ -49,7 +49,7 @@ abstract mixin class $ExamItemCopyWith<$Res>  {
   factory $ExamItemCopyWith(ExamItem value, $Res Function(ExamItem) _then) = _$ExamItemCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'college_id') String collegeId,@JsonKey(name: 'academic_year_id') String academicYearId,@JsonKey(name: 'term_id') String termId, String name,@JsonKey(name: 'exam_type') String examType,@JsonKey(name: 'start_date') DateTime startDate,@JsonKey(name: 'end_date') DateTime endDate,@JsonKey(name: 'is_published') bool isPublished
+ String id,@JsonKey(name: 'school_id') String schoolId,@JsonKey(name: 'academic_year_id') String academicYearId,@JsonKey(name: 'term_id') String termId, String name,@JsonKey(name: 'exam_type') String examType,@JsonKey(name: 'start_date') DateTime startDate,@JsonKey(name: 'end_date') DateTime endDate,@JsonKey(name: 'is_published') bool isPublished, String status
 });
 
 
@@ -66,10 +66,10 @@ class _$ExamItemCopyWithImpl<$Res>
 
 /// Create a copy of ExamItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? collegeId = null,Object? academicYearId = null,Object? termId = null,Object? name = null,Object? examType = null,Object? startDate = null,Object? endDate = null,Object? isPublished = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? schoolId = null,Object? academicYearId = null,Object? termId = null,Object? name = null,Object? examType = null,Object? startDate = null,Object? endDate = null,Object? isPublished = null,Object? status = null,}) {
   return _then(ExamItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,academicYearId: null == academicYearId ? _self.academicYearId : academicYearId // ignore: cast_nullable_to_non_nullable
 as String,termId: null == termId ? _self.termId : termId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -77,7 +77,8 @@ as String,examType: null == examType ? _self.examType : examType // ignore: cast
 as String,startDate: null == startDate ? _self.startDate : startDate // ignore: cast_nullable_to_non_nullable
 as DateTime,endDate: null == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
 as DateTime,isPublished: null == isPublished ? _self.isPublished : isPublished // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -162,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'term_id')  String termId,  String name, @JsonKey(name: 'exam_type')  String examType, @JsonKey(name: 'start_date')  DateTime startDate, @JsonKey(name: 'end_date')  DateTime endDate, @JsonKey(name: 'is_published')  bool isPublished)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'term_id')  String termId,  String name, @JsonKey(name: 'exam_type')  String examType, @JsonKey(name: 'start_date')  DateTime startDate, @JsonKey(name: 'end_date')  DateTime endDate, @JsonKey(name: 'is_published')  bool isPublished,  String status)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ExamItem() when $default != null:
-return $default(_that.id,_that.collegeId,_that.academicYearId,_that.termId,_that.name,_that.examType,_that.startDate,_that.endDate,_that.isPublished);case _:
+return $default(_that.id,_that.schoolId,_that.academicYearId,_that.termId,_that.name,_that.examType,_that.startDate,_that.endDate,_that.isPublished,_that.status);case _:
   return orElse();
 
 }
@@ -183,10 +184,10 @@ return $default(_that.id,_that.collegeId,_that.academicYearId,_that.termId,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'term_id')  String termId,  String name, @JsonKey(name: 'exam_type')  String examType, @JsonKey(name: 'start_date')  DateTime startDate, @JsonKey(name: 'end_date')  DateTime endDate, @JsonKey(name: 'is_published')  bool isPublished)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'term_id')  String termId,  String name, @JsonKey(name: 'exam_type')  String examType, @JsonKey(name: 'start_date')  DateTime startDate, @JsonKey(name: 'end_date')  DateTime endDate, @JsonKey(name: 'is_published')  bool isPublished,  String status)  $default,) {final _that = this;
 switch (_that) {
 case _ExamItem():
-return $default(_that.id,_that.collegeId,_that.academicYearId,_that.termId,_that.name,_that.examType,_that.startDate,_that.endDate,_that.isPublished);case _:
+return $default(_that.id,_that.schoolId,_that.academicYearId,_that.termId,_that.name,_that.examType,_that.startDate,_that.endDate,_that.isPublished,_that.status);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +204,10 @@ return $default(_that.id,_that.collegeId,_that.academicYearId,_that.termId,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'term_id')  String termId,  String name, @JsonKey(name: 'exam_type')  String examType, @JsonKey(name: 'start_date')  DateTime startDate, @JsonKey(name: 'end_date')  DateTime endDate, @JsonKey(name: 'is_published')  bool isPublished)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'term_id')  String termId,  String name, @JsonKey(name: 'exam_type')  String examType, @JsonKey(name: 'start_date')  DateTime startDate, @JsonKey(name: 'end_date')  DateTime endDate, @JsonKey(name: 'is_published')  bool isPublished,  String status)?  $default,) {final _that = this;
 switch (_that) {
 case _ExamItem() when $default != null:
-return $default(_that.id,_that.collegeId,_that.academicYearId,_that.termId,_that.name,_that.examType,_that.startDate,_that.endDate,_that.isPublished);case _:
+return $default(_that.id,_that.schoolId,_that.academicYearId,_that.termId,_that.name,_that.examType,_that.startDate,_that.endDate,_that.isPublished,_that.status);case _:
   return null;
 
 }
@@ -218,11 +219,11 @@ return $default(_that.id,_that.collegeId,_that.academicYearId,_that.termId,_that
 @JsonSerializable()
 
 class _ExamItem implements ExamItem {
-  const _ExamItem({required this.id, @JsonKey(name: 'college_id') required this.collegeId, @JsonKey(name: 'academic_year_id') required this.academicYearId, @JsonKey(name: 'term_id') required this.termId, required this.name, @JsonKey(name: 'exam_type') this.examType = 'internal', @JsonKey(name: 'start_date') required this.startDate, @JsonKey(name: 'end_date') required this.endDate, @JsonKey(name: 'is_published') this.isPublished = false});
+  const _ExamItem({required this.id, @JsonKey(name: 'school_id') required this.schoolId, @JsonKey(name: 'academic_year_id') required this.academicYearId, @JsonKey(name: 'term_id') required this.termId, required this.name, @JsonKey(name: 'exam_type') this.examType = 'internal', @JsonKey(name: 'start_date') required this.startDate, @JsonKey(name: 'end_date') required this.endDate, @JsonKey(name: 'is_published') this.isPublished = false, this.status = 'scheduled'});
   factory _ExamItem.fromJson(Map<String, dynamic> json) => _$ExamItemFromJson(json);
 
 @override final  String id;
-@override@JsonKey(name: 'college_id') final  String collegeId;
+@override@JsonKey(name: 'school_id') final  String schoolId;
 @override@JsonKey(name: 'academic_year_id') final  String academicYearId;
 @override@JsonKey(name: 'term_id') final  String termId;
 @override final  String name;
@@ -230,6 +231,7 @@ class _ExamItem implements ExamItem {
 @override@JsonKey(name: 'start_date') final  DateTime startDate;
 @override@JsonKey(name: 'end_date') final  DateTime endDate;
 @override@JsonKey(name: 'is_published') final  bool isPublished;
+@override@JsonKey() final  String status;
 
 /// Create a copy of ExamItem
 /// with the given fields replaced by the non-null parameter values.
@@ -244,16 +246,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ExamItem&&(identical(other.id, id) || other.id == id)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.academicYearId, academicYearId) || other.academicYearId == academicYearId)&&(identical(other.termId, termId) || other.termId == termId)&&(identical(other.name, name) || other.name == name)&&(identical(other.examType, examType) || other.examType == examType)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.isPublished, isPublished) || other.isPublished == isPublished));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ExamItem&&(identical(other.id, id) || other.id == id)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.academicYearId, academicYearId) || other.academicYearId == academicYearId)&&(identical(other.termId, termId) || other.termId == termId)&&(identical(other.name, name) || other.name == name)&&(identical(other.examType, examType) || other.examType == examType)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.endDate, endDate) || other.endDate == endDate)&&(identical(other.isPublished, isPublished) || other.isPublished == isPublished)&&(identical(other.status, status) || other.status == status));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,collegeId,academicYearId,termId,name,examType,startDate,endDate,isPublished);
+int get hashCode => Object.hash(runtimeType,id,schoolId,academicYearId,termId,name,examType,startDate,endDate,isPublished,status);
 
 @override
 String toString() {
-  return 'ExamItem(id: $id, collegeId: $collegeId, academicYearId: $academicYearId, termId: $termId, name: $name, examType: $examType, startDate: $startDate, endDate: $endDate, isPublished: $isPublished)';
+  return 'ExamItem(id: $id, schoolId: $schoolId, academicYearId: $academicYearId, termId: $termId, name: $name, examType: $examType, startDate: $startDate, endDate: $endDate, isPublished: $isPublished, status: $status)';
 }
 
 
@@ -264,7 +266,7 @@ abstract mixin class _$ExamItemCopyWith<$Res> implements $ExamItemCopyWith<$Res>
   factory _$ExamItemCopyWith(_ExamItem value, $Res Function(_ExamItem) _then) = __$ExamItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'college_id') String collegeId,@JsonKey(name: 'academic_year_id') String academicYearId,@JsonKey(name: 'term_id') String termId, String name,@JsonKey(name: 'exam_type') String examType,@JsonKey(name: 'start_date') DateTime startDate,@JsonKey(name: 'end_date') DateTime endDate,@JsonKey(name: 'is_published') bool isPublished
+ String id,@JsonKey(name: 'school_id') String schoolId,@JsonKey(name: 'academic_year_id') String academicYearId,@JsonKey(name: 'term_id') String termId, String name,@JsonKey(name: 'exam_type') String examType,@JsonKey(name: 'start_date') DateTime startDate,@JsonKey(name: 'end_date') DateTime endDate,@JsonKey(name: 'is_published') bool isPublished, String status
 });
 
 
@@ -281,10 +283,10 @@ class __$ExamItemCopyWithImpl<$Res>
 
 /// Create a copy of ExamItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? collegeId = null,Object? academicYearId = null,Object? termId = null,Object? name = null,Object? examType = null,Object? startDate = null,Object? endDate = null,Object? isPublished = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? schoolId = null,Object? academicYearId = null,Object? termId = null,Object? name = null,Object? examType = null,Object? startDate = null,Object? endDate = null,Object? isPublished = null,Object? status = null,}) {
   return _then(_ExamItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,academicYearId: null == academicYearId ? _self.academicYearId : academicYearId // ignore: cast_nullable_to_non_nullable
 as String,termId: null == termId ? _self.termId : termId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -292,7 +294,8 @@ as String,examType: null == examType ? _self.examType : examType // ignore: cast
 as String,startDate: null == startDate ? _self.startDate : startDate // ignore: cast_nullable_to_non_nullable
 as DateTime,endDate: null == endDate ? _self.endDate : endDate // ignore: cast_nullable_to_non_nullable
 as DateTime,isPublished: null == isPublished ? _self.isPublished : isPublished // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

@@ -173,20 +173,20 @@ class _PeriodSlotsTabState extends ConsumerState<_PeriodSlotsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final rows = await ref
           .read(attendanceRepositoryProvider)
-          .fetchTimetableSlots(collegeId);
+          .fetchTimetableSlots(schoolId);
       if (mounted) setState(() => _slots = rows);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _openCreateSlotPanel(String collegeId) async {
+  Future<void> _openCreateSlotPanel(String schoolId) async {
     final nameCtrl =
         TextEditingController(text: 'Period ${_slots.length + 1}');
     final startCtrl = TextEditingController(text: '09:00');
@@ -205,17 +205,14 @@ class _PeriodSlotsTabState extends ConsumerState<_PeriodSlotsTab> {
         children: [
           CatalystTextField(controller: nameCtrl, label: 'Slot Label'),
           const SizedBox(height: 12),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
+            spacing: 10,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                    controller: startCtrl, label: 'Start (HH:MM)'),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: CatalystTextField(
-                    controller: endCtrl, label: 'End (HH:MM)'),
-              ),
+              CatalystTextField(
+                  controller: startCtrl, label: 'Start (HH:MM)'),
+              CatalystTextField(
+                  controller: endCtrl, label: 'End (HH:MM)'),
             ],
           ),
           const SizedBox(height: 12),
@@ -266,7 +263,7 @@ class _PeriodSlotsTabState extends ConsumerState<_PeriodSlotsTab> {
                           await ref
                               .read(attendanceRepositoryProvider)
                               .createTimetableSlot(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 name: nameCtrl.text,
                                 startTime: startCtrl.text.trim(),
                                 endTime: endCtrl.text.trim(),
@@ -298,8 +295,8 @@ class _PeriodSlotsTabState extends ConsumerState<_PeriodSlotsTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    final schoolId = ref.watch(schoolIdProvider);
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -309,12 +306,12 @@ class _PeriodSlotsTabState extends ConsumerState<_PeriodSlotsTab> {
           CleanCard(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
             title: 'Daily Bell / Period Slots',
-            subtitle: 'Ordered instructional periods across college working hours',
+            subtitle: 'Ordered instructional periods across school working hours',
             trailing: CleanButton(
               label: 'Add Period Slot',
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
-              onPressed: () => _openCreateSlotPanel(collegeId),
+              onPressed: () => _openCreateSlotPanel(schoolId),
             ),
             child: _loading
                 ? const Padding(
@@ -415,13 +412,13 @@ class _TimetableBuilderTabState extends ConsumerState<_TimetableBuilderTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(attendanceRepositoryProvider);
-      final slots = await repo.fetchTimetableSlots(collegeId);
-      final entries = await repo.fetchTimetables(collegeId);
+      final slots = await repo.fetchTimetableSlots(schoolId);
+      final entries = await repo.fetchTimetables(schoolId);
       if (mounted) {
         setState(() {
           _slots = slots;
@@ -433,7 +430,7 @@ class _TimetableBuilderTabState extends ConsumerState<_TimetableBuilderTab> {
     }
   }
 
-  Future<void> _addEntry(String collegeId) async {
+  Future<void> _addEntry(String schoolId) async {
     final terms = ref.read(termsProvider).value ?? [];
     final sections = ref.read(sectionsProvider).value ?? [];
     final subjects = ref.read(subjectsProvider).value ?? [];
@@ -607,7 +604,7 @@ class _TimetableBuilderTabState extends ConsumerState<_TimetableBuilderTab> {
                           await ref
                               .read(attendanceRepositoryProvider)
                               .createTimetableEntry(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 termId: termId,
                                 sectionId: secId,
                                 subjectId: subId,
@@ -734,12 +731,12 @@ class _TimetableBuilderTabState extends ConsumerState<_TimetableBuilderTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
-    final collegeName =
-        ref.watch(collegeProfileProvider).value?['name']?.toString() ??
+    final schoolId = ref.watch(schoolIdProvider);
+    final schoolName =
+        ref.watch(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
     final sections = ref.watch(sectionsProvider).value ?? [];
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     final visible = _filterSectionId == null
         ? _entries
@@ -795,7 +792,7 @@ class _TimetableBuilderTabState extends ConsumerState<_TimetableBuilderTab> {
                               : () async {
                                   final bytes =
                                       await CatalystPdfService.buildTimetablePdf(
-                                    collegeName: collegeName,
+                                    collegeName: schoolName,
                                     title: 'Weekly Class Timetable',
                                     entries: visible,
                                   );
@@ -809,7 +806,7 @@ class _TimetableBuilderTabState extends ConsumerState<_TimetableBuilderTab> {
                           label: 'Schedule Period',
                           size: CleanButtonSize.compact,
                           icon: LucideIcons.plus,
-                          onPressed: () => _addEntry(collegeId),
+                          onPressed: () => _addEntry(schoolId),
                         ),
                       ],
                     );
@@ -1009,13 +1006,13 @@ class _SubstitutionsTabState extends ConsumerState<_SubstitutionsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(attendanceRepositoryProvider);
-      final s = await repo.fetchTimetableSubstitutions(collegeId);
-      final tt = await repo.fetchTimetables(collegeId);
+      final s = await repo.fetchTimetableSubstitutions(schoolId);
+      final tt = await repo.fetchTimetables(schoolId);
       if (mounted) {
         setState(() {
           _subs = s;
@@ -1028,7 +1025,7 @@ class _SubstitutionsTabState extends ConsumerState<_SubstitutionsTab> {
   }
 
   Future<void> _openAssignSubPanel(
-      String collegeId, List<dynamic> faculty) async {
+      String schoolId, List<dynamic> faculty) async {
     var ttId = _slots.first['id'].toString();
     var origFacId = _slots.first['faculty_id'].toString();
     var subFacId = faculty.first.id.toString();
@@ -1147,7 +1144,7 @@ class _SubstitutionsTabState extends ConsumerState<_SubstitutionsTab> {
                           await ref
                               .read(attendanceRepositoryProvider)
                               .createTimetableSubstitution(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 timetableId: ttId,
                                 subDate: date,
                                 originalFacultyId: origFacId,
@@ -1177,9 +1174,9 @@ class _SubstitutionsTabState extends ConsumerState<_SubstitutionsTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final faculty = ref.watch(facultyListProvider).value ?? [];
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -1196,7 +1193,7 @@ class _SubstitutionsTabState extends ConsumerState<_SubstitutionsTab> {
               size: CleanButtonSize.compact,
               onPressed: (_slots.isEmpty || faculty.isEmpty)
                   ? null
-                  : () => _openAssignSubPanel(collegeId, faculty),
+                  : () => _openAssignSubPanel(schoolId, faculty),
             ),
             child: _loading
                 ? const Padding(
@@ -1302,14 +1299,14 @@ class _AttendanceDefaultersTabState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(attendanceRepositoryProvider);
       final t = double.tryParse(_threshCtrl.text) ?? 75.0;
-      final sess = await repo.fetchCollegeAttendanceSessions(collegeId);
-      final def = await repo.fetchCollegeDefaulters(collegeId, threshold: t);
+      final sess = await repo.fetchSchoolAttendanceSessions(schoolId);
+      final def = await repo.fetchSchoolDefaulters(schoolId, threshold: t);
       if (mounted) {
         setState(() {
           _sessions = sess;
@@ -1535,13 +1532,13 @@ class _AttendanceCorrectionsTabState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final rows = await ref
           .read(attendanceRepositoryProvider)
-          .fetchCollegeCorrections(collegeId);
+          .fetchSchoolCorrections(schoolId);
       if (mounted) setState(() => _requests = rows);
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -1667,6 +1664,8 @@ class _AttendanceCorrectionsTabState
                             children: [
                               CleanButton(
                                 label: 'Approve',
+                                variant: CleanButtonVariant.successOutline,
+                                icon: LucideIcons.check,
                                 size: CleanButtonSize.compact,
                                 onPressed: () =>
                                     _decideCorrection(cRow, true),
@@ -1674,7 +1673,8 @@ class _AttendanceCorrectionsTabState
                               const SizedBox(width: 6),
                               CleanButton(
                                 label: 'Reject',
-                                variant: CleanButtonVariant.destructive,
+                                variant: CleanButtonVariant.destructiveOutline,
+                                icon: LucideIcons.x,
                                 size: CleanButtonSize.compact,
                                 onPressed: () =>
                                     _decideCorrection(cRow, false),
@@ -1723,6 +1723,8 @@ class _AttendanceCorrectionsTabState
                               children: [
                                 CleanButton(
                                   label: 'Approve',
+                                  variant: CleanButtonVariant.successOutline,
+                                  icon: LucideIcons.check,
                                   size: CleanButtonSize.compact,
                                   onPressed: () =>
                                       _decideCorrection(cRow, true),
@@ -1730,7 +1732,9 @@ class _AttendanceCorrectionsTabState
                                 const SizedBox(width: 8),
                                 CleanButton(
                                   label: 'Reject',
-                                  variant: CleanButtonVariant.destructive,
+                                  variant:
+                                      CleanButtonVariant.destructiveOutline,
+                                  icon: LucideIcons.x,
                                   size: CleanButtonSize.compact,
                                   onPressed: () =>
                                       _decideCorrection(cRow, false),

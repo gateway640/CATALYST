@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AttendanceSession {
 
- String get id;@JsonKey(name: 'college_id') String get collegeId;@JsonKey(name: 'section_id') String get sectionId;@JsonKey(name: 'subject_id') String get subjectId;@JsonKey(name: 'faculty_id') String get facultyId;@JsonKey(name: 'session_date') DateTime get sessionDate;@JsonKey(name: 'start_time') String? get startTime;@JsonKey(name: 'end_time') String? get endTime;@JsonKey(name: 'topic_covered') String? get topicCovered;@JsonKey(name: 'is_finalized') bool get isFinalized;
+ String get id;@JsonKey(name: 'school_id') String get schoolId;@JsonKey(name: 'section_id') String get sectionId;@JsonKey(name: 'subject_id') String get subjectId;@JsonKey(name: 'faculty_id') String get facultyId;@JsonKey(name: 'session_date') DateTime get sessionDate;@JsonKey(name: 'start_time') String? get startTime;@JsonKey(name: 'end_time') String? get endTime;@JsonKey(name: 'topic_covered') String? get topicCovered;@JsonKey(name: 'is_finalized') bool get isFinalized;
 /// Create a copy of AttendanceSession
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +29,16 @@ $AttendanceSessionCopyWith<AttendanceSession> get copyWith => _$AttendanceSessio
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AttendanceSession&&(identical(other.id, id) || other.id == id)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.sectionId, sectionId) || other.sectionId == sectionId)&&(identical(other.subjectId, subjectId) || other.subjectId == subjectId)&&(identical(other.facultyId, facultyId) || other.facultyId == facultyId)&&(identical(other.sessionDate, sessionDate) || other.sessionDate == sessionDate)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.endTime, endTime) || other.endTime == endTime)&&(identical(other.topicCovered, topicCovered) || other.topicCovered == topicCovered)&&(identical(other.isFinalized, isFinalized) || other.isFinalized == isFinalized));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AttendanceSession&&(identical(other.id, id) || other.id == id)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.sectionId, sectionId) || other.sectionId == sectionId)&&(identical(other.subjectId, subjectId) || other.subjectId == subjectId)&&(identical(other.facultyId, facultyId) || other.facultyId == facultyId)&&(identical(other.sessionDate, sessionDate) || other.sessionDate == sessionDate)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.endTime, endTime) || other.endTime == endTime)&&(identical(other.topicCovered, topicCovered) || other.topicCovered == topicCovered)&&(identical(other.isFinalized, isFinalized) || other.isFinalized == isFinalized));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,collegeId,sectionId,subjectId,facultyId,sessionDate,startTime,endTime,topicCovered,isFinalized);
+int get hashCode => Object.hash(runtimeType,id,schoolId,sectionId,subjectId,facultyId,sessionDate,startTime,endTime,topicCovered,isFinalized);
 
 @override
 String toString() {
-  return 'AttendanceSession(id: $id, collegeId: $collegeId, sectionId: $sectionId, subjectId: $subjectId, facultyId: $facultyId, sessionDate: $sessionDate, startTime: $startTime, endTime: $endTime, topicCovered: $topicCovered, isFinalized: $isFinalized)';
+  return 'AttendanceSession(id: $id, schoolId: $schoolId, sectionId: $sectionId, subjectId: $subjectId, facultyId: $facultyId, sessionDate: $sessionDate, startTime: $startTime, endTime: $endTime, topicCovered: $topicCovered, isFinalized: $isFinalized)';
 }
 
 
@@ -49,7 +49,7 @@ abstract mixin class $AttendanceSessionCopyWith<$Res>  {
   factory $AttendanceSessionCopyWith(AttendanceSession value, $Res Function(AttendanceSession) _then) = _$AttendanceSessionCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'college_id') String collegeId,@JsonKey(name: 'section_id') String sectionId,@JsonKey(name: 'subject_id') String subjectId,@JsonKey(name: 'faculty_id') String facultyId,@JsonKey(name: 'session_date') DateTime sessionDate,@JsonKey(name: 'start_time') String? startTime,@JsonKey(name: 'end_time') String? endTime,@JsonKey(name: 'topic_covered') String? topicCovered,@JsonKey(name: 'is_finalized') bool isFinalized
+ String id,@JsonKey(name: 'school_id') String schoolId,@JsonKey(name: 'section_id') String sectionId,@JsonKey(name: 'subject_id') String subjectId,@JsonKey(name: 'faculty_id') String facultyId,@JsonKey(name: 'session_date') DateTime sessionDate,@JsonKey(name: 'start_time') String? startTime,@JsonKey(name: 'end_time') String? endTime,@JsonKey(name: 'topic_covered') String? topicCovered,@JsonKey(name: 'is_finalized') bool isFinalized
 });
 
 
@@ -66,10 +66,10 @@ class _$AttendanceSessionCopyWithImpl<$Res>
 
 /// Create a copy of AttendanceSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? collegeId = null,Object? sectionId = null,Object? subjectId = null,Object? facultyId = null,Object? sessionDate = null,Object? startTime = freezed,Object? endTime = freezed,Object? topicCovered = freezed,Object? isFinalized = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? schoolId = null,Object? sectionId = null,Object? subjectId = null,Object? facultyId = null,Object? sessionDate = null,Object? startTime = freezed,Object? endTime = freezed,Object? topicCovered = freezed,Object? isFinalized = null,}) {
   return _then(AttendanceSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,sectionId: null == sectionId ? _self.sectionId : sectionId // ignore: cast_nullable_to_non_nullable
 as String,subjectId: null == subjectId ? _self.subjectId : subjectId // ignore: cast_nullable_to_non_nullable
 as String,facultyId: null == facultyId ? _self.facultyId : facultyId // ignore: cast_nullable_to_non_nullable
@@ -163,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'section_id')  String sectionId, @JsonKey(name: 'subject_id')  String subjectId, @JsonKey(name: 'faculty_id')  String facultyId, @JsonKey(name: 'session_date')  DateTime sessionDate, @JsonKey(name: 'start_time')  String? startTime, @JsonKey(name: 'end_time')  String? endTime, @JsonKey(name: 'topic_covered')  String? topicCovered, @JsonKey(name: 'is_finalized')  bool isFinalized)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'section_id')  String sectionId, @JsonKey(name: 'subject_id')  String subjectId, @JsonKey(name: 'faculty_id')  String facultyId, @JsonKey(name: 'session_date')  DateTime sessionDate, @JsonKey(name: 'start_time')  String? startTime, @JsonKey(name: 'end_time')  String? endTime, @JsonKey(name: 'topic_covered')  String? topicCovered, @JsonKey(name: 'is_finalized')  bool isFinalized)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AttendanceSession() when $default != null:
-return $default(_that.id,_that.collegeId,_that.sectionId,_that.subjectId,_that.facultyId,_that.sessionDate,_that.startTime,_that.endTime,_that.topicCovered,_that.isFinalized);case _:
+return $default(_that.id,_that.schoolId,_that.sectionId,_that.subjectId,_that.facultyId,_that.sessionDate,_that.startTime,_that.endTime,_that.topicCovered,_that.isFinalized);case _:
   return orElse();
 
 }
@@ -184,10 +184,10 @@ return $default(_that.id,_that.collegeId,_that.sectionId,_that.subjectId,_that.f
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'section_id')  String sectionId, @JsonKey(name: 'subject_id')  String subjectId, @JsonKey(name: 'faculty_id')  String facultyId, @JsonKey(name: 'session_date')  DateTime sessionDate, @JsonKey(name: 'start_time')  String? startTime, @JsonKey(name: 'end_time')  String? endTime, @JsonKey(name: 'topic_covered')  String? topicCovered, @JsonKey(name: 'is_finalized')  bool isFinalized)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'section_id')  String sectionId, @JsonKey(name: 'subject_id')  String subjectId, @JsonKey(name: 'faculty_id')  String facultyId, @JsonKey(name: 'session_date')  DateTime sessionDate, @JsonKey(name: 'start_time')  String? startTime, @JsonKey(name: 'end_time')  String? endTime, @JsonKey(name: 'topic_covered')  String? topicCovered, @JsonKey(name: 'is_finalized')  bool isFinalized)  $default,) {final _that = this;
 switch (_that) {
 case _AttendanceSession():
-return $default(_that.id,_that.collegeId,_that.sectionId,_that.subjectId,_that.facultyId,_that.sessionDate,_that.startTime,_that.endTime,_that.topicCovered,_that.isFinalized);case _:
+return $default(_that.id,_that.schoolId,_that.sectionId,_that.subjectId,_that.facultyId,_that.sessionDate,_that.startTime,_that.endTime,_that.topicCovered,_that.isFinalized);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -204,10 +204,10 @@ return $default(_that.id,_that.collegeId,_that.sectionId,_that.subjectId,_that.f
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'section_id')  String sectionId, @JsonKey(name: 'subject_id')  String subjectId, @JsonKey(name: 'faculty_id')  String facultyId, @JsonKey(name: 'session_date')  DateTime sessionDate, @JsonKey(name: 'start_time')  String? startTime, @JsonKey(name: 'end_time')  String? endTime, @JsonKey(name: 'topic_covered')  String? topicCovered, @JsonKey(name: 'is_finalized')  bool isFinalized)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'section_id')  String sectionId, @JsonKey(name: 'subject_id')  String subjectId, @JsonKey(name: 'faculty_id')  String facultyId, @JsonKey(name: 'session_date')  DateTime sessionDate, @JsonKey(name: 'start_time')  String? startTime, @JsonKey(name: 'end_time')  String? endTime, @JsonKey(name: 'topic_covered')  String? topicCovered, @JsonKey(name: 'is_finalized')  bool isFinalized)?  $default,) {final _that = this;
 switch (_that) {
 case _AttendanceSession() when $default != null:
-return $default(_that.id,_that.collegeId,_that.sectionId,_that.subjectId,_that.facultyId,_that.sessionDate,_that.startTime,_that.endTime,_that.topicCovered,_that.isFinalized);case _:
+return $default(_that.id,_that.schoolId,_that.sectionId,_that.subjectId,_that.facultyId,_that.sessionDate,_that.startTime,_that.endTime,_that.topicCovered,_that.isFinalized);case _:
   return null;
 
 }
@@ -219,11 +219,11 @@ return $default(_that.id,_that.collegeId,_that.sectionId,_that.subjectId,_that.f
 @JsonSerializable()
 
 class _AttendanceSession implements AttendanceSession {
-  const _AttendanceSession({required this.id, @JsonKey(name: 'college_id') required this.collegeId, @JsonKey(name: 'section_id') required this.sectionId, @JsonKey(name: 'subject_id') required this.subjectId, @JsonKey(name: 'faculty_id') required this.facultyId, @JsonKey(name: 'session_date') required this.sessionDate, @JsonKey(name: 'start_time') this.startTime, @JsonKey(name: 'end_time') this.endTime, @JsonKey(name: 'topic_covered') this.topicCovered, @JsonKey(name: 'is_finalized') this.isFinalized = false});
+  const _AttendanceSession({required this.id, @JsonKey(name: 'school_id') required this.schoolId, @JsonKey(name: 'section_id') required this.sectionId, @JsonKey(name: 'subject_id') required this.subjectId, @JsonKey(name: 'faculty_id') required this.facultyId, @JsonKey(name: 'session_date') required this.sessionDate, @JsonKey(name: 'start_time') this.startTime, @JsonKey(name: 'end_time') this.endTime, @JsonKey(name: 'topic_covered') this.topicCovered, @JsonKey(name: 'is_finalized') this.isFinalized = false});
   factory _AttendanceSession.fromJson(Map<String, dynamic> json) => _$AttendanceSessionFromJson(json);
 
 @override final  String id;
-@override@JsonKey(name: 'college_id') final  String collegeId;
+@override@JsonKey(name: 'school_id') final  String schoolId;
 @override@JsonKey(name: 'section_id') final  String sectionId;
 @override@JsonKey(name: 'subject_id') final  String subjectId;
 @override@JsonKey(name: 'faculty_id') final  String facultyId;
@@ -246,16 +246,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AttendanceSession&&(identical(other.id, id) || other.id == id)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.sectionId, sectionId) || other.sectionId == sectionId)&&(identical(other.subjectId, subjectId) || other.subjectId == subjectId)&&(identical(other.facultyId, facultyId) || other.facultyId == facultyId)&&(identical(other.sessionDate, sessionDate) || other.sessionDate == sessionDate)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.endTime, endTime) || other.endTime == endTime)&&(identical(other.topicCovered, topicCovered) || other.topicCovered == topicCovered)&&(identical(other.isFinalized, isFinalized) || other.isFinalized == isFinalized));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AttendanceSession&&(identical(other.id, id) || other.id == id)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.sectionId, sectionId) || other.sectionId == sectionId)&&(identical(other.subjectId, subjectId) || other.subjectId == subjectId)&&(identical(other.facultyId, facultyId) || other.facultyId == facultyId)&&(identical(other.sessionDate, sessionDate) || other.sessionDate == sessionDate)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.endTime, endTime) || other.endTime == endTime)&&(identical(other.topicCovered, topicCovered) || other.topicCovered == topicCovered)&&(identical(other.isFinalized, isFinalized) || other.isFinalized == isFinalized));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,collegeId,sectionId,subjectId,facultyId,sessionDate,startTime,endTime,topicCovered,isFinalized);
+int get hashCode => Object.hash(runtimeType,id,schoolId,sectionId,subjectId,facultyId,sessionDate,startTime,endTime,topicCovered,isFinalized);
 
 @override
 String toString() {
-  return 'AttendanceSession(id: $id, collegeId: $collegeId, sectionId: $sectionId, subjectId: $subjectId, facultyId: $facultyId, sessionDate: $sessionDate, startTime: $startTime, endTime: $endTime, topicCovered: $topicCovered, isFinalized: $isFinalized)';
+  return 'AttendanceSession(id: $id, schoolId: $schoolId, sectionId: $sectionId, subjectId: $subjectId, facultyId: $facultyId, sessionDate: $sessionDate, startTime: $startTime, endTime: $endTime, topicCovered: $topicCovered, isFinalized: $isFinalized)';
 }
 
 
@@ -266,7 +266,7 @@ abstract mixin class _$AttendanceSessionCopyWith<$Res> implements $AttendanceSes
   factory _$AttendanceSessionCopyWith(_AttendanceSession value, $Res Function(_AttendanceSession) _then) = __$AttendanceSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'college_id') String collegeId,@JsonKey(name: 'section_id') String sectionId,@JsonKey(name: 'subject_id') String subjectId,@JsonKey(name: 'faculty_id') String facultyId,@JsonKey(name: 'session_date') DateTime sessionDate,@JsonKey(name: 'start_time') String? startTime,@JsonKey(name: 'end_time') String? endTime,@JsonKey(name: 'topic_covered') String? topicCovered,@JsonKey(name: 'is_finalized') bool isFinalized
+ String id,@JsonKey(name: 'school_id') String schoolId,@JsonKey(name: 'section_id') String sectionId,@JsonKey(name: 'subject_id') String subjectId,@JsonKey(name: 'faculty_id') String facultyId,@JsonKey(name: 'session_date') DateTime sessionDate,@JsonKey(name: 'start_time') String? startTime,@JsonKey(name: 'end_time') String? endTime,@JsonKey(name: 'topic_covered') String? topicCovered,@JsonKey(name: 'is_finalized') bool isFinalized
 });
 
 
@@ -283,10 +283,10 @@ class __$AttendanceSessionCopyWithImpl<$Res>
 
 /// Create a copy of AttendanceSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? collegeId = null,Object? sectionId = null,Object? subjectId = null,Object? facultyId = null,Object? sessionDate = null,Object? startTime = freezed,Object? endTime = freezed,Object? topicCovered = freezed,Object? isFinalized = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? schoolId = null,Object? sectionId = null,Object? subjectId = null,Object? facultyId = null,Object? sessionDate = null,Object? startTime = freezed,Object? endTime = freezed,Object? topicCovered = freezed,Object? isFinalized = null,}) {
   return _then(_AttendanceSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,sectionId: null == sectionId ? _self.sectionId : sectionId // ignore: cast_nullable_to_non_nullable
 as String,subjectId: null == subjectId ? _self.subjectId : subjectId // ignore: cast_nullable_to_non_nullable
 as String,facultyId: null == facultyId ? _self.facultyId : facultyId // ignore: cast_nullable_to_non_nullable
@@ -306,7 +306,7 @@ as bool,
 /// @nodoc
 mixin _$AttendanceRecord {
 
- String get id;@JsonKey(name: 'session_id') String get sessionId;@JsonKey(name: 'student_id') String get studentId;@JsonKey(name: 'college_id') String get collegeId; String get status; String? get remarks;@JsonKey(name: 'marked_by') String get markedBy;
+ String get id;@JsonKey(name: 'session_id') String get sessionId;@JsonKey(name: 'student_id') String get studentId;@JsonKey(name: 'school_id') String get schoolId; String get status; String? get remarks;@JsonKey(name: 'marked_by') String get markedBy;
 /// Create a copy of AttendanceRecord
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -319,16 +319,16 @@ $AttendanceRecordCopyWith<AttendanceRecord> get copyWith => _$AttendanceRecordCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AttendanceRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.studentId, studentId) || other.studentId == studentId)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.status, status) || other.status == status)&&(identical(other.remarks, remarks) || other.remarks == remarks)&&(identical(other.markedBy, markedBy) || other.markedBy == markedBy));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AttendanceRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.studentId, studentId) || other.studentId == studentId)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.status, status) || other.status == status)&&(identical(other.remarks, remarks) || other.remarks == remarks)&&(identical(other.markedBy, markedBy) || other.markedBy == markedBy));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,sessionId,studentId,collegeId,status,remarks,markedBy);
+int get hashCode => Object.hash(runtimeType,id,sessionId,studentId,schoolId,status,remarks,markedBy);
 
 @override
 String toString() {
-  return 'AttendanceRecord(id: $id, sessionId: $sessionId, studentId: $studentId, collegeId: $collegeId, status: $status, remarks: $remarks, markedBy: $markedBy)';
+  return 'AttendanceRecord(id: $id, sessionId: $sessionId, studentId: $studentId, schoolId: $schoolId, status: $status, remarks: $remarks, markedBy: $markedBy)';
 }
 
 
@@ -339,7 +339,7 @@ abstract mixin class $AttendanceRecordCopyWith<$Res>  {
   factory $AttendanceRecordCopyWith(AttendanceRecord value, $Res Function(AttendanceRecord) _then) = _$AttendanceRecordCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'session_id') String sessionId,@JsonKey(name: 'student_id') String studentId,@JsonKey(name: 'college_id') String collegeId, String status, String? remarks,@JsonKey(name: 'marked_by') String markedBy
+ String id,@JsonKey(name: 'session_id') String sessionId,@JsonKey(name: 'student_id') String studentId,@JsonKey(name: 'school_id') String schoolId, String status, String? remarks,@JsonKey(name: 'marked_by') String markedBy
 });
 
 
@@ -356,12 +356,12 @@ class _$AttendanceRecordCopyWithImpl<$Res>
 
 /// Create a copy of AttendanceRecord
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? sessionId = null,Object? studentId = null,Object? collegeId = null,Object? status = null,Object? remarks = freezed,Object? markedBy = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? sessionId = null,Object? studentId = null,Object? schoolId = null,Object? status = null,Object? remarks = freezed,Object? markedBy = null,}) {
   return _then(AttendanceRecord(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,studentId: null == studentId ? _self.studentId : studentId // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,remarks: freezed == remarks ? _self.remarks : remarks // ignore: cast_nullable_to_non_nullable
 as String?,markedBy: null == markedBy ? _self.markedBy : markedBy // ignore: cast_nullable_to_non_nullable
@@ -450,10 +450,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'session_id')  String sessionId, @JsonKey(name: 'student_id')  String studentId, @JsonKey(name: 'college_id')  String collegeId,  String status,  String? remarks, @JsonKey(name: 'marked_by')  String markedBy)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'session_id')  String sessionId, @JsonKey(name: 'student_id')  String studentId, @JsonKey(name: 'school_id')  String schoolId,  String status,  String? remarks, @JsonKey(name: 'marked_by')  String markedBy)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AttendanceRecord() when $default != null:
-return $default(_that.id,_that.sessionId,_that.studentId,_that.collegeId,_that.status,_that.remarks,_that.markedBy);case _:
+return $default(_that.id,_that.sessionId,_that.studentId,_that.schoolId,_that.status,_that.remarks,_that.markedBy);case _:
   return orElse();
 
 }
@@ -471,10 +471,10 @@ return $default(_that.id,_that.sessionId,_that.studentId,_that.collegeId,_that.s
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'session_id')  String sessionId, @JsonKey(name: 'student_id')  String studentId, @JsonKey(name: 'college_id')  String collegeId,  String status,  String? remarks, @JsonKey(name: 'marked_by')  String markedBy)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'session_id')  String sessionId, @JsonKey(name: 'student_id')  String studentId, @JsonKey(name: 'school_id')  String schoolId,  String status,  String? remarks, @JsonKey(name: 'marked_by')  String markedBy)  $default,) {final _that = this;
 switch (_that) {
 case _AttendanceRecord():
-return $default(_that.id,_that.sessionId,_that.studentId,_that.collegeId,_that.status,_that.remarks,_that.markedBy);case _:
+return $default(_that.id,_that.sessionId,_that.studentId,_that.schoolId,_that.status,_that.remarks,_that.markedBy);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -491,10 +491,10 @@ return $default(_that.id,_that.sessionId,_that.studentId,_that.collegeId,_that.s
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'session_id')  String sessionId, @JsonKey(name: 'student_id')  String studentId, @JsonKey(name: 'college_id')  String collegeId,  String status,  String? remarks, @JsonKey(name: 'marked_by')  String markedBy)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'session_id')  String sessionId, @JsonKey(name: 'student_id')  String studentId, @JsonKey(name: 'school_id')  String schoolId,  String status,  String? remarks, @JsonKey(name: 'marked_by')  String markedBy)?  $default,) {final _that = this;
 switch (_that) {
 case _AttendanceRecord() when $default != null:
-return $default(_that.id,_that.sessionId,_that.studentId,_that.collegeId,_that.status,_that.remarks,_that.markedBy);case _:
+return $default(_that.id,_that.sessionId,_that.studentId,_that.schoolId,_that.status,_that.remarks,_that.markedBy);case _:
   return null;
 
 }
@@ -506,13 +506,13 @@ return $default(_that.id,_that.sessionId,_that.studentId,_that.collegeId,_that.s
 @JsonSerializable()
 
 class _AttendanceRecord implements AttendanceRecord {
-  const _AttendanceRecord({required this.id, @JsonKey(name: 'session_id') required this.sessionId, @JsonKey(name: 'student_id') required this.studentId, @JsonKey(name: 'college_id') required this.collegeId, required this.status, this.remarks, @JsonKey(name: 'marked_by') required this.markedBy});
+  const _AttendanceRecord({required this.id, @JsonKey(name: 'session_id') required this.sessionId, @JsonKey(name: 'student_id') required this.studentId, @JsonKey(name: 'school_id') required this.schoolId, required this.status, this.remarks, @JsonKey(name: 'marked_by') required this.markedBy});
   factory _AttendanceRecord.fromJson(Map<String, dynamic> json) => _$AttendanceRecordFromJson(json);
 
 @override final  String id;
 @override@JsonKey(name: 'session_id') final  String sessionId;
 @override@JsonKey(name: 'student_id') final  String studentId;
-@override@JsonKey(name: 'college_id') final  String collegeId;
+@override@JsonKey(name: 'school_id') final  String schoolId;
 @override final  String status;
 @override final  String? remarks;
 @override@JsonKey(name: 'marked_by') final  String markedBy;
@@ -530,16 +530,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AttendanceRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.studentId, studentId) || other.studentId == studentId)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.status, status) || other.status == status)&&(identical(other.remarks, remarks) || other.remarks == remarks)&&(identical(other.markedBy, markedBy) || other.markedBy == markedBy));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AttendanceRecord&&(identical(other.id, id) || other.id == id)&&(identical(other.sessionId, sessionId) || other.sessionId == sessionId)&&(identical(other.studentId, studentId) || other.studentId == studentId)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.status, status) || other.status == status)&&(identical(other.remarks, remarks) || other.remarks == remarks)&&(identical(other.markedBy, markedBy) || other.markedBy == markedBy));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,sessionId,studentId,collegeId,status,remarks,markedBy);
+int get hashCode => Object.hash(runtimeType,id,sessionId,studentId,schoolId,status,remarks,markedBy);
 
 @override
 String toString() {
-  return 'AttendanceRecord(id: $id, sessionId: $sessionId, studentId: $studentId, collegeId: $collegeId, status: $status, remarks: $remarks, markedBy: $markedBy)';
+  return 'AttendanceRecord(id: $id, sessionId: $sessionId, studentId: $studentId, schoolId: $schoolId, status: $status, remarks: $remarks, markedBy: $markedBy)';
 }
 
 
@@ -550,7 +550,7 @@ abstract mixin class _$AttendanceRecordCopyWith<$Res> implements $AttendanceReco
   factory _$AttendanceRecordCopyWith(_AttendanceRecord value, $Res Function(_AttendanceRecord) _then) = __$AttendanceRecordCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'session_id') String sessionId,@JsonKey(name: 'student_id') String studentId,@JsonKey(name: 'college_id') String collegeId, String status, String? remarks,@JsonKey(name: 'marked_by') String markedBy
+ String id,@JsonKey(name: 'session_id') String sessionId,@JsonKey(name: 'student_id') String studentId,@JsonKey(name: 'school_id') String schoolId, String status, String? remarks,@JsonKey(name: 'marked_by') String markedBy
 });
 
 
@@ -567,12 +567,12 @@ class __$AttendanceRecordCopyWithImpl<$Res>
 
 /// Create a copy of AttendanceRecord
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? sessionId = null,Object? studentId = null,Object? collegeId = null,Object? status = null,Object? remarks = freezed,Object? markedBy = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? sessionId = null,Object? studentId = null,Object? schoolId = null,Object? status = null,Object? remarks = freezed,Object? markedBy = null,}) {
   return _then(_AttendanceRecord(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,sessionId: null == sessionId ? _self.sessionId : sessionId // ignore: cast_nullable_to_non_nullable
 as String,studentId: null == studentId ? _self.studentId : studentId // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as String,remarks: freezed == remarks ? _self.remarks : remarks // ignore: cast_nullable_to_non_nullable
 as String?,markedBy: null == markedBy ? _self.markedBy : markedBy // ignore: cast_nullable_to_non_nullable

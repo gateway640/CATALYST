@@ -7,7 +7,7 @@ part 'academic_models.g.dart';
 abstract class AcademicYear with _$AcademicYear {
   const factory AcademicYear({
     required String id,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') String? schoolId,
     required String name,
     @JsonKey(name: 'start_date') required DateTime startDate,
     @JsonKey(name: 'end_date') required DateTime endDate,
@@ -24,7 +24,7 @@ abstract class Term with _$Term {
   const factory Term({
     required String id,
     @JsonKey(name: 'academic_year_id') required String academicYearId,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') String? schoolId,
     required String name,
     @JsonKey(name: 'term_number') required int termNumber,
     @JsonKey(name: 'start_date') required DateTime startDate,
@@ -39,7 +39,7 @@ abstract class Term with _$Term {
 abstract class Department with _$Department {
   const factory Department({
     required String id,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     required String name,
     required String code,
     @JsonKey(name: 'hod_faculty_id') String? hodFacultyId,
@@ -54,7 +54,7 @@ abstract class Program with _$Program {
   const factory Program({
     required String id,
     @JsonKey(name: 'department_id') required String departmentId,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     required String name,
     required String code,
     @JsonKey(name: 'duration_years') @Default(4) int durationYears,
@@ -71,7 +71,7 @@ abstract class AcademicClass with _$AcademicClass {
     required String id,
     @JsonKey(name: 'program_id') required String programId,
     @JsonKey(name: 'academic_year_id') required String academicYearId,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') String? schoolId,
     required String name,
     @JsonKey(name: 'year_number') required int yearNumber,
   }) = _AcademicClass;
@@ -85,7 +85,7 @@ abstract class Section with _$Section {
   const factory Section({
     required String id,
     @JsonKey(name: 'class_id') required String classId,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     required String name,
     @Default(60) int capacity,
     @JsonKey(name: 'class_teacher_faculty_id') String? classTeacherFacultyId,
@@ -99,7 +99,7 @@ abstract class Section with _$Section {
 abstract class Subject with _$Subject {
   const factory Subject({
     required String id,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     @JsonKey(name: 'department_id') required String departmentId,
     required String name,
     required String code,
@@ -117,7 +117,7 @@ abstract class FacultyMember with _$FacultyMember {
   const factory FacultyMember({
     required String id,
     @JsonKey(name: 'profile_id') required String profileId,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     @JsonKey(name: 'department_id') required String departmentId,
     @JsonKey(name: 'employee_id') required String employeeId,
     @Default('Assistant Professor') String designation,
@@ -137,7 +137,7 @@ abstract class StudentRecord with _$StudentRecord {
   const factory StudentRecord({
     required String id,
     @JsonKey(name: 'profile_id') required String profileId,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     @JsonKey(name: 'pin_number') required String pinNumber,
     @JsonKey(name: 'admission_number') String? admissionNumber,
     @JsonKey(name: 'parent_name') String? parentName,

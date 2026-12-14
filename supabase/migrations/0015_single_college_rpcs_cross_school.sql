@@ -519,6 +519,7 @@ $$;
 -- =============================================================================
 -- 4. ATTENDANCE, EXAMS, RESULT GATE, OMR & ECOSYSTEM RPCs
 -- =============================================================================
+DROP FUNCTION IF EXISTS public.save_attendance_batch(uuid, uuid, uuid, uuid, date, text, text, jsonb);
 CREATE OR REPLACE FUNCTION public.save_attendance_batch(
   p_school_id uuid,
   p_section_id uuid,
@@ -1995,7 +1996,14 @@ BEGIN
 END;
 $$;
 
--- Re-grant RPC execution to authenticated (+ anon ONLY on public admission/certificate verify)
+-- Re-grant RPC execution strictly to authenticated (+ anon ONLY on public admission/certificate verify)
+REVOKE ALL ON FUNCTION public.decide_cross_school_request(uuid, text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.save_attendance_batch(uuid, uuid, uuid, uuid, date, text, text, jsonb) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.set_maintenance(text, uuid, boolean, text, timestamptz) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.broadcast_platform_announcement(text, text, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.decide_admission(uuid, text, text, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.run_nightly_maintenance() FROM PUBLIC, anon;
+
 GRANT EXECUTE ON FUNCTION public.list_public_admission_programs(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_public_admission(uuid, uuid, text, text, text, date, text, text, text, numeric) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.check_admission_status_public(text, text) TO anon, authenticated;

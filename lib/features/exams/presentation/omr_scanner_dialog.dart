@@ -14,12 +14,12 @@ import '../data/exam_repository.dart';
 class OmrScannerDialog extends ConsumerStatefulWidget {
   const OmrScannerDialog({
     required this.omrExam,
-    required this.collegeId,
+    required this.schoolId,
     super.key,
   });
 
   final Map<String, dynamic> omrExam;
-  final String collegeId;
+  final String schoolId;
 
   @override
   ConsumerState<OmrScannerDialog> createState() => _OmrScannerDialogState();
@@ -124,7 +124,7 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
     });
     try {
       await ref.read(examRepositoryProvider).uploadAndProcessOmrScan(
-            collegeId: widget.collegeId,
+            schoolId: widget.schoolId,
             omrExamId: _omrExamId,
             imageBytes: bytes,
             fileName: fileName,
@@ -847,6 +847,7 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
                 const SizedBox.shrink(),
               CleanButton(
                 label: 'Save Matched to Exam Marks',
+                variant: CleanButtonVariant.success,
                 icon: LucideIcons.checkCheck,
                 isLoading: _savingMarks,
                 onPressed: canSave
@@ -903,6 +904,8 @@ class _OmrScannerDialogState extends ConsumerState<OmrScannerDialog> {
                               const SizedBox(width: 8),
                               CleanButton(
                                 label: 'Confirm & Save Marks',
+                                variant: CleanButtonVariant.success,
+                                icon: LucideIcons.checkCheck,
                                 onPressed: confirmed
                                     ? () => Navigator.pop(ctx, true)
                                     : null,

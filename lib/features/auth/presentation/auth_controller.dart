@@ -23,10 +23,10 @@ final appVersionProvider = FutureProvider<String>((ref) async {
 });
 
 class BootController extends AsyncNotifier<BootStatus> {
-  RealtimeChannel? _platformChannel;
-  RealtimeChannel? _collegeChannel;
+  RealtimeChannel? _institutionChannel;
+  RealtimeChannel? _schoolChannel;
   StreamSubscription<AuthState>? _authSub;
-  String? _subscribedCollegeId;
+  String? _subscribedSchoolId;
 
   @override
   Future<BootStatus> build() async {
@@ -36,12 +36,12 @@ class BootController extends AsyncNotifier<BootStatus> {
       refresh();
     });
 
-    _subscribePlatformRealtime(client);
+    _subscribeInstitutionRealtime(client);
 
     ref.onDispose(() {
       _authSub?.cancel();
-      _platformChannel?.unsubscribe();
-      _collegeChannel?.unsubscribe();
+      _institutionChannel?.unsubscribe();
+      _schoolChannel?.unsubscribe();
     });
 
     return _loadBootStatus();
@@ -50,7 +50,7 @@ class BootController extends AsyncNotifier<BootStatus> {
   Future<BootStatus> _loadBootStatus() async {
     final repo = ref.read(authRepositoryProvider);
     final status = await repo.fetchBootStatus();
-    _syncCollegeRealtime(status.collegeId);
+    _syncSchoolRealtime(status.schoolId);
     return status;
   }
 
@@ -65,37 +65,43 @@ class BootController extends AsyncNotifier<BootStatus> {
     }
   }
 
-  void _subscribePlatformRealtime(SupabaseClient client) {
-    _platformChannel?.unsubscribe();
-    _platformChannel = client
-        .channel('public:platform_settings')
+  void _subscribeInstitutionRealtime(SupabaseClient client) {
+    _institutionChannel?.unsubscribe();
+    _institutionChannel = client
+        .channel('public:institution_settings')
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
           schema: 'public',
-          table: 'platform_settings',
+          table: 'institution_settings',
+          callback: (_) => refresh(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'institution',
           callback: (_) => refresh(),
         )
         .subscribe();
   }
 
-  void _syncCollegeRealtime(String? collegeId) {
-    if (collegeId == _subscribedCollegeId) return;
-    _collegeChannel?.unsubscribe();
-    _collegeChannel = null;
-    _subscribedCollegeId = collegeId;
+  void _syncSchoolRealtime(String? schoolId) {
+    if (schoolId == _subscribedSchoolId) return;
+    _schoolChannel?.unsubscribe();
+    _schoolChannel = null;
+    _subscribedSchoolId = schoolId;
 
-    if (collegeId == null || collegeId.isEmpty) return;
+    if (schoolId == null || schoolId.isEmpty) return;
     final client = ref.read(supabaseClientProvider);
-    _collegeChannel = client
-        .channel('public:college_settings:$collegeId')
+    _schoolChannel = client
+        .channel('public:schools:$schoolId')
         .onPostgresChanges(
           event: PostgresChangeEvent.update,
           schema: 'public',
-          table: 'college_settings',
+          table: 'schools',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
-            column: 'college_id',
-            value: collegeId,
+            column: 'id',
+            value: schoolId,
           ),
           callback: (_) => refresh(),
         )
@@ -114,14 +120,33 @@ class BootController extends AsyncNotifier<BootStatus> {
   }
 
   Future<void> signInStudentPin({
-    required String collegeCode,
     required String pin,
     required String password,
   }) async {
     await ref.read(authRepositoryProvider).signInStudentPin(
-          collegeCode: collegeCode,
           pin: pin,
           password: password,
+        );
+    await refresh();
+  }
+
+  Future<void> bootstrapSuperAdmin({
+    required String institutionName,
+    required String shortCode,
+    required int pinLength,
+    required String adminName,
+    required String adminEmail,
+    required String password,
+    String? contactEmail,
+  }) async {
+    await ref.read(authRepositoryProvider).bootstrapSuperAdmin(
+          institutionName: institutionName,
+          shortCode: shortCode,
+          pinLength: pinLength,
+          adminName: adminName,
+          adminEmail: adminEmail,
+          password: password,
+          contactEmail: contactEmail,
         );
     await refresh();
   }
@@ -140,7 +165,7 @@ class BootController extends AsyncNotifier<BootStatus> {
 
   Future<void> signOut() async {
     await ref.read(authRepositoryProvider).signOut();
-    _syncCollegeRealtime(null);
+    _syncSchoolRealtime(null);
     await refresh();
   }
 }
@@ -149,7 +174,6 @@ final bootControllerProvider = AsyncNotifierProvider<BootController, BootStatus>
   BootController.new,
 );
 
-/// Bridges Riverpod boot/version state into GoRouter's refreshListenable.
 class RouterRefreshNotifier extends ChangeNotifier {
   RouterRefreshNotifier(Ref ref) {
     ref.listen<AsyncValue<BootStatus>>(

@@ -242,7 +242,7 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
     final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     final locale = ref.watch(localeProvider);
-    final college = _profile?['colleges'] as Map<String, dynamic>?;
+    final college = _profile?['schools'] as Map<String, dynamic>?;
 
     if (_loading) {
       final skeleton = Column(
@@ -288,7 +288,7 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${_profile?['email'] ?? '—'}  •  ${college?['name'] ?? 'Platform'}',
+                              '${_profile?['email'] ?? '—'}  •  ${college?['name'] ?? boot?.institutionName ?? 'Catalyst'}',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],

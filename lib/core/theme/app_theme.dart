@@ -164,22 +164,35 @@ class AppTheme {
         height: 64,
         backgroundColor: c.surfaceWhite,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: c.surfaceMuted,
+        indicatorColor: c.secondary,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? c.textPrimary : c.textSecondary,
+            color: selected ? c.primary : c.textSecondary,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 20,
-            color: selected ? c.textPrimary : c.textSecondary,
+            color: selected ? c.primary : c.textSecondary,
           );
         }),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        side: BorderSide(color: c.borderStrong, width: 1.5),
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return c.primary;
+          return Colors.transparent;
+        }),
+        checkColor: WidgetStatePropertyAll(c.primaryForeground),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: c.primary,
+        linearTrackColor: c.secondary,
       ),
       dividerTheme: DividerThemeData(
         color: c.borderSubtle,
@@ -220,7 +233,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: c.textPrimary,
+          foregroundColor: c.primary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusMd),
           ),
@@ -249,7 +262,7 @@ class AppTheme {
           elevation: 0,
           backgroundColor: c.surfaceWhite,
           foregroundColor: c.textPrimary,
-          side: BorderSide(color: c.borderLight, width: 1),
+          side: BorderSide(color: c.borderStrong, width: 1),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusMd),
           ),

@@ -71,12 +71,12 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
     var confirmed = false;
     final fullName = user['full_name']?.toString() ?? 'Account';
     final email = user['email']?.toString() ?? '-';
-    final college = user['colleges'] as Map<String, dynamic>?;
+    final school = user['schools'] as Map<String, dynamic>?;
 
     await showCleanStatefulSidePanel<void>(
       context: context,
       title: 'Reset Password',
-      subtitle: '$fullName • ${college?['name'] ?? 'Platform'}',
+      subtitle: '$fullName • ${school?['name'] ?? 'Institution Office'}',
       builder: (panelCtx, setPanel) {
         final c = panelCtx.clean;
         return Column(
@@ -211,21 +211,18 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
 
   String _formatRole(String role) => switch (role) {
         'super_admin' => 'Super Admin',
-        'college_admin' => 'College Admin',
+        'school_admin' => 'School Admin',
         'faculty' => 'Faculty',
         'student' => 'Student',
-        _ => _cap(role),
+        _ => role,
       };
 
   CleanStatusTone _roleTone(String role) => switch (role) {
         'super_admin' => CleanStatusTone.blue,
-        'college_admin' => CleanStatusTone.warning,
+        'school_admin' => CleanStatusTone.warning,
         'faculty' => CleanStatusTone.success,
         _ => CleanStatusTone.neutral,
       };
-
-  String _cap(String s) =>
-      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
   @override
   Widget build(BuildContext context) {
@@ -238,9 +235,9 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
       if (q.isEmpty) return true;
       final name = (u['full_name'] ?? '').toString().toLowerCase();
       final email = (u['email'] ?? '').toString().toLowerCase();
-      final college = u['colleges'] as Map<String, dynamic>?;
-      final cCode = (college?['code'] ?? '').toString().toLowerCase();
-      return name.contains(q) || email.contains(q) || cCode.contains(q);
+      final school = u['schools'] as Map<String, dynamic>?;
+      final sCode = (school?['code'] ?? '').toString().toLowerCase();
+      return name.contains(q) || email.contains(q) || sCode.contains(q);
     }).toList();
 
     return RefreshIndicator(
@@ -259,7 +256,7 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
                     final searchField = CleanSearchInput(
                       height: 36,
                       controller: _searchCtrl,
-                      hint: 'Search users by name, email or PIN...',
+                      hint: 'Search users by name, email or school code...',
                       onChanged: (_) => setState(() {}),
                       onSubmitted: (_) => _loadUsers(),
                     );
@@ -279,7 +276,7 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
                             CleanDropdownOption(
                                 value: 'faculty', label: 'Faculty'),
                             CleanDropdownOption(
-                                value: 'college_admin', label: 'College Admins'),
+                                value: 'school_admin', label: 'School Admins'),
                             CleanDropdownOption(
                                 value: 'super_admin', label: 'Super Admins'),
                           ],
@@ -335,7 +332,7 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
                   CatalystDataTable<Map<String, dynamic>>(
                     items: filtered,
                     embedded: true,
-                    pageSize: 8,
+                    pageSize: 10,
                     emptyTitle: 'No matching accounts',
                     emptyMessage:
                         'Try a different name, email, role filter, or click Search.',
@@ -378,23 +375,24 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
                         },
                       ),
                       CatalystColumn(
-                        label: 'College',
+                        label: 'School',
                         sortValue: (u) {
-                          final col = u['colleges'] as Map<String, dynamic>?;
-                          return (col?['name'] ?? 'Platform').toString();
+                          final sch = u['schools'] as Map<String, dynamic>?;
+                          return (sch?['name'] ?? 'Institution Office')
+                              .toString();
                         },
                         cellBuilder: (_, u) {
-                          final col = u['colleges'] as Map<String, dynamic>?;
-                          final colName =
-                              col?['name']?.toString() ?? 'Platform';
-                          final colCode =
-                              (col?['code']?.toString() ?? 'SA').toUpperCase();
+                          final sch = u['schools'] as Map<String, dynamic>?;
+                          final sName =
+                              sch?['name']?.toString() ?? 'Institution Office';
+                          final sCode =
+                              (sch?['code']?.toString() ?? 'SA').toUpperCase();
                           return Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Flexible(
                                 child: Text(
-                                  colName,
+                                  sName,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 13,
@@ -413,7 +411,7 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
-                                  colCode,
+                                  sCode,
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
@@ -427,153 +425,69 @@ class _SuperAdminUsersScreenState extends ConsumerState<SuperAdminUsersScreen> {
                       ),
                       CatalystColumn(
                         label: 'Status',
-                        sortValue: (u) => (u['status'] ?? 'active').toString(),
                         cellBuilder: (_, u) {
-                          final status = (u['status'] ?? 'active').toString();
+                          final st = u['status']?.toString() ?? 'active';
                           return CleanStatusBadge(
-                            label: _cap(status),
-                            tone: status == 'active'
-                                ? CleanStatusTone.success
-                                : CleanStatusTone.warning,
+                            label: st,
+                            tone: st == 'suspended'
+                                ? CleanStatusTone.danger
+                                : (st == 'invited'
+                                    ? CleanStatusTone.warning
+                                    : CleanStatusTone.success),
                           );
                         },
                       ),
                       CatalystColumn(
                         label: 'Actions',
                         numeric: true,
-                        cellBuilder: (_, u) => Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _UserActionIconButton(
-                              tooltip: 'Copy email / login ID',
-                              icon: LucideIcons.copy,
-                              onPressed: () async {
-                                final email = u['email']?.toString() ?? '';
-                                if (email.isEmpty) return;
-                                await Clipboard.setData(
-                                    ClipboardData(text: email));
-                                if (context.mounted) {
-                                  CatalystToast.show(
-                                    context,
-                                    'Copied $email',
-                                    tone: CatalystToastTone.info,
-                                  );
-                                }
-                              },
-                            ),
-                            const SizedBox(width: 6),
-                            _UserActionIconButton(
-                              tooltip: 'Reset password',
-                              icon: LucideIcons.keyRound,
-                              onPressed: () => _resetPassword(u),
-                            ),
-                          ],
+                        cellBuilder: (_, u) => CleanButton(
+                          label: 'Reset Password',
+                          icon: LucideIcons.keyRound,
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _resetPassword(u),
                         ),
                       ),
                     ],
-                    mobileCardBuilder: (_, u) {
-                      final col = u['colleges'] as Map<String, dynamic>?;
-                      final status = (u['status'] ?? 'active').toString();
-                      final role = (u['role'] ?? '').toString();
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  u['full_name']?.toString() ?? 'Unknown',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: c.textPrimary,
-                                  ),
+                    mobileCardBuilder: (_, u) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                u['full_name']?.toString() ?? 'Account',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
                                 ),
                               ),
-                              CleanStatusBadge(
-                                label: _cap(status),
-                                tone: status == 'active'
-                                    ? CleanStatusTone.success
-                                    : CleanStatusTone.warning,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${u['email'] ?? '-'} • ${col?['name'] ?? 'Platform'}',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: c.textSecondary,
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              CleanStatusBadge(
-                                label: _formatRole(role),
-                                tone: _roleTone(role),
-                              ),
-                              CleanButton(
-                                label: 'Reset Password',
-                                size: CleanButtonSize.compact,
-                                variant: CleanButtonVariant.outline,
-                                onPressed: () => _resetPassword(u),
-                              ),
-                            ],
-                          ),
-                        ],
-                      );
-                    },
+                            CleanStatusBadge(
+                              label: _formatRole((u['role'] ?? '').toString()),
+                              tone: _roleTone((u['role'] ?? '').toString()),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          u['email']?.toString() ?? '-',
+                          style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                        ),
+                        const SizedBox(height: 8),
+                        CleanButton(
+                          label: 'Reset Password',
+                          variant: CleanButtonVariant.outline,
+                          size: CleanButtonSize.compact,
+                          onPressed: () => _resetPassword(u),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _UserActionIconButton extends StatelessWidget {
-  const _UserActionIconButton({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.clean;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: c.surfaceWhite,
-        borderRadius: BorderRadius.circular(6),
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: c.borderLight),
-            ),
-            child: Icon(
-              icon,
-              size: 14,
-              color: c.textSecondary,
-            ),
-          ),
-        ),
       ),
     );
   }

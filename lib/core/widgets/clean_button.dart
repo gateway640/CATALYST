@@ -3,7 +3,17 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-enum CleanButtonVariant { primary, outline, secondary, ghost, destructive }
+enum CleanButtonVariant {
+  primary,
+  outline,
+  secondary,
+  ghost,
+  destructive,
+  destructiveOutline,
+  success,
+  successOutline,
+  warning,
+}
 
 enum CleanButtonSize { compact, standard, large }
 
@@ -48,22 +58,42 @@ class CleanButton extends StatelessWidget {
       CleanButtonVariant.outline => (
           c.surfaceWhite,
           c.textPrimary,
-          c.borderLight,
+          c.borderStrong,
         ),
       CleanButtonVariant.secondary => (
-          c.surfaceMuted,
-          c.textPrimary,
-          Colors.transparent,
+          c.secondary,
+          c.secondaryForeground,
+          c.infoBorder,
         ),
       CleanButtonVariant.ghost => (
           Colors.transparent,
-          c.textSecondary,
+          c.accentBlue,
           Colors.transparent,
         ),
       CleanButtonVariant.destructive => (
           c.destructive,
           c.destructiveForeground,
           Colors.transparent,
+        ),
+      CleanButtonVariant.destructiveOutline => (
+          c.destructiveBg,
+          c.destructive,
+          c.destructiveBorder,
+        ),
+      CleanButtonVariant.success => (
+          c.success,
+          Colors.white,
+          Colors.transparent,
+        ),
+      CleanButtonVariant.successOutline => (
+          c.successBg,
+          c.success,
+          c.successBorder,
+        ),
+      CleanButtonVariant.warning => (
+          c.warningBg,
+          c.warning,
+          c.warningBorder,
         ),
     };
 

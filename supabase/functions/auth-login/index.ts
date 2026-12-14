@@ -1,23 +1,22 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   corsHeaders,
   createAdminClient,
-  createAnonClient,
   errorResponse,
   getClientIp,
   jsonResponse,
 } from "../_shared/edge_utils.ts";
 
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_MINUTES = 15;
-
 interface LoginPayload {
-  mode: "staff" | "pin";
-  email?: string;
-  college_code?: string;
+  login_type: "pin" | "email";
   pin?: string;
-  password?: string;
+  email?: string;
+  password: string;
 }
+
+const MAX_ATTEMPTS = 5;
+const LOCK_MINUTES = 15;
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -28,103 +27,82 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const adminClient = createAdminClient();
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
     const body = (await req.json()) as LoginPayload;
     const password = body.password ?? "";
-    if (!password || password.length < 6) {
-      return errorResponse("Password is required", 400, "INVALID_INPUT");
-    }
+    const loginType = body.login_type === "pin" ? "pin" : "email";
 
-    const adminClient = createAdminClient();
-    const anonClient = createAnonClient();
-    const ip = getClientIp(req);
-
+    let identifierKey = "";
     let resolvedEmail = "";
-    let identifier = "";
 
-    if (body.mode === "pin") {
-      const collegeCode = (body.college_code ?? "").trim().toLowerCase();
-      const pin = (body.pin ?? "").trim().toLowerCase();
-      if (!collegeCode || !pin) {
-        return errorResponse("College code and PIN are required", 400, "INVALID_INPUT");
+    if (loginType === "pin") {
+      const cleanPin = (body.pin ?? "").trim().toUpperCase();
+      if (!cleanPin || !password) {
+        return errorResponse("PIN number and password are required", 400, "INVALID_INPUT");
       }
+      identifierKey = `pin:${cleanPin}`;
 
-      const { data: college } = await adminClient
-        .from("colleges")
-        .select("id, code, deleted_at")
-        .eq("code", collegeCode)
-        .is("deleted_at", null)
+      // Look up globally unique student PIN -> resolved auth email (supports legacy + single-college emails)
+      const { data: student } = await adminClient
+        .from("students")
+        .select("id, pin_number, profiles!inner(id, email, role, school_id, status, deleted_at)")
+        .ilike("pin_number", cleanPin)
         .maybeSingle();
 
-      if (!college) {
-        return errorResponse("Invalid credentials", 401, "INVALID_CREDENTIALS");
+      const linkedProfile = (student as any)?.profiles;
+      if (linkedProfile?.email && linkedProfile.deleted_at === null) {
+        resolvedEmail = String(linkedProfile.email).trim().toLowerCase();
       }
-
-      resolvedEmail = `${pin}@${collegeCode}.catalyst.app`;
-      identifier = `pin:${collegeCode}:${pin}`;
-    } else if (body.mode === "staff") {
-      const email = (body.email ?? "").trim().toLowerCase();
-      if (!email || !email.includes("@")) {
-        return errorResponse("Valid email is required", 400, "INVALID_INPUT");
-      }
-      resolvedEmail = email;
-      identifier = `staff:${email}`;
     } else {
-      return errorResponse("Invalid login mode", 400, "INVALID_MODE");
+      const cleanEmail = (body.email ?? "").trim().toLowerCase();
+      if (!cleanEmail || !password) {
+        return errorResponse("Email and password are required", 400, "INVALID_INPUT");
+      }
+      identifierKey = `email:${cleanEmail}`;
+      resolvedEmail = cleanEmail;
     }
 
-    // Check rate-limit / lock status
+    const clientIp = getClientIp(req) ?? "unknown";
+
+    // Rate-limit / brute-force protection
     const { data: attempt } = await adminClient
       .from("auth_attempts")
       .select("id, failed_count, locked_until")
-      .eq("identifier", identifier)
-      .eq("ip_address", ip)
+      .eq("identifier_key", identifierKey)
       .maybeSingle();
 
     if (attempt?.locked_until && new Date(attempt.locked_until) > new Date()) {
       return errorResponse(
-        `Too many failed login attempts. Try again after ${new Date(attempt.locked_until).toISOString()}`,
+        `Too many failed attempts. Try again after ${LOCK_MINUTES} minutes.`,
         429,
-        "RATE_LIMITED",
+        "ACCOUNT_LOCKED",
       );
     }
 
-    const { data: signInData, error: signInErr } = await anonClient.auth.signInWithPassword({
+    if (!resolvedEmail) {
+      await recordFailure(adminClient, identifierKey, clientIp, attempt);
+      return errorResponse("Invalid PIN or password", 401, "INVALID_CREDENTIALS");
+    }
+
+    const { data: signInData, error: signInErr } = await authClient.auth.signInWithPassword({
       email: resolvedEmail,
       password,
     });
 
     if (signInErr || !signInData.session || !signInData.user) {
-      const nextCount = (attempt?.failed_count ?? 0) + 1;
-      const lockedUntil =
-        nextCount >= MAX_FAILED_ATTEMPTS
-          ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000).toISOString()
-          : null;
-
-      await adminClient.from("auth_attempts").upsert(
-        {
-          identifier,
-          ip_address: ip,
-          failed_count: nextCount,
-          locked_until: lockedUntil,
-          last_attempt_at: new Date().toISOString(),
-        },
-        { onConflict: "identifier,ip_address" },
-      );
-
-      if (lockedUntil) {
-        return errorResponse(
-          `Account temporarily locked for ${LOCK_MINUTES} minutes due to repeated failed attempts.`,
-          429,
-          "RATE_LIMITED",
-        );
-      }
+      await recordFailure(adminClient, identifierKey, clientIp, attempt);
       return errorResponse("Invalid credentials", 401, "INVALID_CREDENTIALS");
     }
 
-    // Verify profile is active & not soft-deleted
     const { data: profile } = await adminClient
       .from("profiles")
-      .select("id, role, college_id, status, deleted_at, must_change_password, consent_accepted_at")
+      .select("id, role, school_id, status, deleted_at, must_change_password, consent_accepted_at")
       .eq("id", signInData.user.id)
       .maybeSingle();
 
@@ -132,7 +110,6 @@ Deno.serve(async (req: Request) => {
       return errorResponse("Your account is suspended or inactive", 403, "ACCOUNT_INACTIVE");
     }
 
-    // Reset failed attempts and record last_login_at
     if (attempt) {
       await adminClient
         .from("auth_attempts")
@@ -150,7 +127,7 @@ Deno.serve(async (req: Request) => {
       refresh_token: signInData.session.refresh_token,
       expires_in: signInData.session.expires_in,
       role: profile.role,
-      college_id: profile.college_id,
+      school_id: profile.school_id,
       must_change_password: profile.must_change_password,
       consent_accepted: profile.consent_accepted_at !== null,
     });
@@ -158,3 +135,34 @@ Deno.serve(async (req: Request) => {
     return errorResponse(err instanceof Error ? err.message : "Internal error", 500);
   }
 });
+
+async function recordFailure(
+  adminClient: ReturnType<typeof createAdminClient>,
+  identifierKey: string,
+  clientIp: string,
+  attempt: { id: string; failed_count: number; locked_until: string | null } | null,
+) {
+  const nextCount = (attempt?.failed_count ?? 0) + 1;
+  const lockedUntil = nextCount >= MAX_ATTEMPTS
+    ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000).toISOString()
+    : null;
+
+  if (attempt) {
+    await adminClient
+      .from("auth_attempts")
+      .update({
+        failed_count: nextCount,
+        locked_until: lockedUntil,
+        ip_address: clientIp,
+        last_attempt_at: new Date().toISOString(),
+      })
+      .eq("id", attempt.id);
+  } else {
+    await adminClient.from("auth_attempts").insert({
+      identifier_key: identifierKey,
+      ip_address: clientIp,
+      failed_count: 1,
+      locked_until: lockedUntil,
+    });
+  }
+}

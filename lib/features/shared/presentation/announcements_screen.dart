@@ -38,8 +38,8 @@ class _SharedAnnouncementsScreenState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null || collegeId.isEmpty) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null || schoolId.isEmpty) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -50,7 +50,7 @@ class _SharedAnnouncementsScreenState
     try {
       final list = await ref
           .read(sharedRepositoryProvider)
-          .fetchAnnouncements(collegeId);
+          .fetchAnnouncements(schoolId);
       if (mounted) setState(() => _items = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -59,8 +59,8 @@ class _SharedAnnouncementsScreenState
   }
 
   Future<void> _openCreatePanel() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null || collegeId.isEmpty) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null || schoolId.isEmpty) return;
     final titleCtrl = TextEditingController();
     final bodyCtrl = TextEditingController();
     var priority = 'normal';
@@ -83,34 +83,30 @@ class _SharedAnnouncementsScreenState
             onChanged: (_) => setD(() {}),
           ),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Target Audience',
-                  value: scope,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(value: 'all', label: 'Entire College'),
-                    CleanDropdownOption(value: 'students', label: 'Students Only'),
-                    CleanDropdownOption(value: 'faculty', label: 'Faculty Only'),
-                  ],
-                  onChanged: (v) => setD(() => scope = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Target Audience',
+                value: scope,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(value: 'all', label: 'Entire School'),
+                  CleanDropdownOption(value: 'students', label: 'Students Only'),
+                  CleanDropdownOption(value: 'faculty', label: 'Faculty Only'),
+                ],
+                onChanged: (v) => setD(() => scope = v),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Priority Level',
-                  value: priority,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(value: 'normal', label: 'Normal'),
-                    CleanDropdownOption(value: 'urgent', label: 'Urgent'),
-                    CleanDropdownOption(value: 'low', label: 'Low'),
-                  ],
-                  onChanged: (v) => setD(() => priority = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Priority Level',
+                value: priority,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(value: 'normal', label: 'Normal'),
+                  CleanDropdownOption(value: 'urgent', label: 'Urgent'),
+                  CleanDropdownOption(value: 'low', label: 'Low'),
+                ],
+                onChanged: (v) => setD(() => priority = v),
               ),
             ],
           ),
@@ -165,6 +161,7 @@ class _SharedAnnouncementsScreenState
             const SizedBox(width: 10),
             CleanButton(
               label: 'Confirm & Publish',
+              variant: CleanButtonVariant.success,
               icon: LucideIcons.megaphone,
               isLoading: saving,
               onPressed: !valid
@@ -175,7 +172,7 @@ class _SharedAnnouncementsScreenState
                         await ref
                             .read(sharedRepositoryProvider)
                             .postAnnouncement(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               title: titleCtrl.text.trim(),
                               body: bodyCtrl.text.trim(),
                               targetScope: scope,
@@ -213,10 +210,11 @@ class _SharedAnnouncementsScreenState
   Future<void> _openDetailPanel(Map<String, dynamic> item) async {
     final priority = item['priority']?.toString() ?? 'normal';
     final scope = item['target_scope']?.toString() ?? 'all';
-    final author =
-        (item['profiles'] as Map<String, dynamic>?)?['full_name']?.toString() ??
-            'Administration';
-    final created = item['created_at']?.toString() ?? '';
+    final author = item['profiles'] is Map
+        ? (item['profiles'] as Map)['full_name']?.toString() ?? 'Administration'
+        : 'Administration';
+    final created =
+        (item['published_at'] ?? item['created_at'])?.toString() ?? '';
     final dateStr = created.contains('T') ? created.split('T').first : created;
 
     await showCleanSidePanel<void>(
@@ -286,7 +284,7 @@ class _SharedAnnouncementsScreenState
       };
 
   String _scopeLabel(String s) => switch (s.toLowerCase()) {
-        'all' => 'Entire College',
+        'all' => 'Entire School',
         'students' => 'Students',
         'faculty' => 'Faculty',
         _ => s,
@@ -313,8 +311,9 @@ class _SharedAnnouncementsScreenState
   Widget build(BuildContext context) {
     final c = context.clean;
     final role = ref.watch(bootControllerProvider).value?.parsedRole;
-    final canPost =
-        role == UserRole.collegeAdmin || role == UserRole.faculty;
+    final canPost = role == UserRole.superAdmin ||
+        role == UserRole.schoolAdmin ||
+        role == UserRole.faculty;
     final filtered = _filteredItems;
 
     final showFilters = _items.isNotEmpty ||
@@ -371,7 +370,7 @@ class _SharedAnnouncementsScreenState
                                         value: 'all_scopes',
                                         label: 'All Audiences'),
                                     CleanDropdownOption(
-                                        value: 'all', label: 'Entire College'),
+                                        value: 'all', label: 'Entire School'),
                                     CleanDropdownOption(
                                         value: 'students', label: 'Students'),
                                     CleanDropdownOption(

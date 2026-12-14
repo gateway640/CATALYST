@@ -19,17 +19,17 @@ class ExamRepository {
   ExamRepository(this._client);
 
   // --- Exams & Exam Subjects ---
-  Future<List<ExamItem>> fetchExams(String collegeId) async {
+  Future<List<ExamItem>> fetchExams(String schoolId) async {
     final res = await _client
         .from('exams')
         .select()
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('start_date', ascending: false);
     return res.map((e) => ExamItem.fromJson(e)).toList();
   }
 
   Future<ExamItem> createExam({
-    required String collegeId,
+    required String schoolId,
     required String academicYearId,
     required String termId,
     required String name,
@@ -40,7 +40,7 @@ class ExamRepository {
     final res = await _client
         .from('exams')
         .insert({
-          'college_id': collegeId,
+          'school_id': schoolId,
           'academic_year_id': academicYearId,
           'term_id': termId,
           'name': name.trim(),
@@ -64,19 +64,19 @@ class ExamRepository {
     return res.map((e) => ExamSubjectItem.fromJson(e)).toList();
   }
 
-  Future<List<Map<String, dynamic>>> fetchCollegeExamSubjects(
-      String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchSchoolExamSubjects(
+      String schoolId) async {
     final res = await _client
         .from('exam_subjects')
-        .select('*, exams(name, exam_type, is_published), subjects(name, code), sections(name)')
-        .eq('college_id', collegeId)
+        .select('*, exams(name, exam_type, is_published, status), subjects(name, code), sections(name)')
+        .eq('school_id', schoolId)
         .order('exam_date', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<ExamSubjectItem> createExamSubject({
     required String examId,
-    required String collegeId,
+    required String schoolId,
     required String subjectId,
     required String sectionId,
     required DateTime examDate,
@@ -87,7 +87,7 @@ class ExamRepository {
         .from('exam_subjects')
         .insert({
           'exam_id': examId,
-          'college_id': collegeId,
+          'school_id': schoolId,
           'subject_id': subjectId,
           'section_id': sectionId,
           'exam_date': examDate.toIso8601String().split('T').first,
@@ -111,7 +111,7 @@ class ExamRepository {
 
   Future<void> saveExamMarks({
     required String examSubjectId,
-    required String collegeId,
+    required String schoolId,
     required String enteredBy,
     required List<ExamMarkEntry> entries,
   }) async {
@@ -119,7 +119,7 @@ class ExamRepository {
       return {
         'exam_subject_id': examSubjectId,
         'student_id': e.studentId,
-        'college_id': collegeId,
+        'school_id': schoolId,
         'marks_obtained': e.marksObtained,
         'is_absent': e.isAbsent,
         'remarks': e.remarks,
@@ -153,13 +153,21 @@ class ExamRepository {
   }
 
   Future<int> publishExamResults(String examId) async {
-    final res = await _client.rpc('publish_exam', params: {
-      'p_exam_id': examId,
-    });
-    if (res is Map && res['published_results'] is int) {
+    final res = await publishExamWithStatus(examId);
+    if (res['published_results'] is int) {
       return res['published_results'] as int;
     }
     return 0;
+  }
+
+  Future<Map<String, dynamic>> publishExamWithStatus(String examId) async {
+    final res = await _client.rpc('publish_exam', params: {
+      'p_exam_id': examId,
+    });
+    if (res is Map) {
+      return Map<String, dynamic>.from(res);
+    }
+    return const <String, dynamic>{};
   }
 
   // --- Student Results ---
@@ -181,27 +189,30 @@ class ExamRepository {
   }
 
   // --- Grading Schemes ---
-  Future<List<Map<String, dynamic>>> fetchGradingSchemes(String collegeId) async {
-    final res = await _client
-        .from('grading_schemes')
-        .select()
-        .eq('college_id', collegeId)
-        .order('is_default', ascending: false);
+  Future<List<Map<String, dynamic>>> fetchGradingSchemes(String schoolId) async {
+    final query = _client.from('grading_schemes').select();
+    final res = schoolId.isEmpty
+        ? await query
+            .isFilter('school_id', null)
+            .order('is_default', ascending: false)
+        : await query
+            .or('school_id.is.null,school_id.eq.$schoolId')
+            .order('is_default', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   // --- Question Banks & Question Papers ---
-  Future<List<Map<String, dynamic>>> fetchQuestionBanks(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchQuestionBanks(String schoolId) async {
     final res = await _client
         .from('question_banks')
         .select('*, subjects(name, code)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<Map<String, dynamic>> createQuestionBank({
-    required String collegeId,
+    required String schoolId,
     required String subjectId,
     required String title,
   }) async {
@@ -210,7 +221,7 @@ class ExamRepository {
     final res = await _client
         .from('question_banks')
         .insert({
-          'college_id': collegeId,
+          'school_id': schoolId,
           'subject_id': subjectId,
           'title': title.trim(),
           'created_by': uid,
@@ -230,7 +241,7 @@ class ExamRepository {
   }
 
   Future<void> createQuestion({
-    required String collegeId,
+    required String schoolId,
     required String bankId,
     required String questionText,
     required String questionType,
@@ -242,7 +253,7 @@ class ExamRepository {
     String? explanation,
   }) async {
     await _client.from('questions').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'bank_id': bankId,
       'question_text': questionText.trim(),
       'question_type': questionType,
@@ -256,17 +267,17 @@ class ExamRepository {
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchQuestionPapers(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchQuestionPapers(String schoolId) async {
     final res = await _client
         .from('question_papers')
         .select('*, subjects(name, code)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createQuestionPaper({
-    required String collegeId,
+    required String schoolId,
     required String subjectId,
     required String title,
     required String kind,
@@ -278,7 +289,7 @@ class ExamRepository {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw const AppFailure('Not authenticated');
     await _client.from('question_papers').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'subject_id': subjectId,
       'title': title.trim(),
       'kind': kind,
@@ -292,17 +303,17 @@ class ExamRepository {
   }
 
   // --- Model Papers ---
-  Future<List<Map<String, dynamic>>> fetchModelPapers(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchModelPapers(String schoolId) async {
     final res = await _client
         .from('model_papers')
         .select('*, subjects(name, code), classes(name)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> uploadModelPaper({
-    required String collegeId,
+    required String schoolId,
     required String classId,
     required String subjectId,
     required String title,
@@ -313,14 +324,14 @@ class ExamRepository {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) throw const AppFailure('Not authenticated');
     final storagePath =
-        '$collegeId/$subjectId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+        '$schoolId/$subjectId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
     await _client.storage.from('model-papers').uploadBinary(
           storagePath,
           fileBytes,
           fileOptions: const FileOptions(contentType: 'application/pdf'),
         );
     await _client.from('model_papers').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'class_id': classId,
       'subject_id': subjectId,
       'academic_year': academicYear,
@@ -336,17 +347,17 @@ class ExamRepository {
   }
 
   // --- Quizzes & Student Attempts ---
-  Future<List<Map<String, dynamic>>> fetchQuizzes(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchQuizzes(String schoolId) async {
     final res = await _client
         .from('quizzes')
         .select('*, subjects(name, code), sections(name)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<Map<String, dynamic>> createQuiz({
-    required String collegeId,
+    required String schoolId,
     required String subjectId,
     String? sectionId,
     required String title,
@@ -359,7 +370,7 @@ class ExamRepository {
     final quiz = await _client
         .from('quizzes')
         .insert({
-          'college_id': collegeId,
+          'school_id': schoolId,
           'subject_id': subjectId,
           'section_id': ?sectionId,
           'title': title.trim(),
@@ -374,7 +385,7 @@ class ExamRepository {
       await _client.from('quiz_questions').insert([
         for (var i = 0; i < questions.length; i++)
           {
-            'college_id': collegeId,
+            'school_id': schoolId,
             'quiz_id': quiz['id'],
             'question_snapshot_json': questions[i],
             'order_index': i + 1,
@@ -395,7 +406,7 @@ class ExamRepository {
   }
 
   Future<Map<String, dynamic>> startQuizAttempt({
-    required String collegeId,
+    required String schoolId,
     required String quizId,
     required String studentId,
   }) async {
@@ -414,7 +425,7 @@ class ExamRepository {
     final res = await _client
         .from('quiz_attempts')
         .insert({
-          'college_id': collegeId,
+          'school_id': schoolId,
           'quiz_id': quizId,
           'student_id': studentId,
           'attempt_no': nextAttempt,
@@ -445,26 +456,29 @@ class ExamRepository {
   }
 
   // --- OMR Pipeline ---
-  Future<List<Map<String, dynamic>>> fetchOmrTemplates(String collegeId) async {
-    final res = await _client
-        .from('omr_templates')
-        .select()
-        .or('is_global.eq.true,college_id.eq.$collegeId')
-        .order('question_count');
+  Future<List<Map<String, dynamic>>> fetchOmrTemplates(String schoolId) async {
+    final query = _client.from('omr_templates').select();
+    final res = schoolId.isEmpty
+        ? await query
+            .or('is_global.eq.true,school_id.is.null')
+            .order('question_count')
+        : await query
+            .or('is_global.eq.true,school_id.is.null,school_id.eq.$schoolId')
+            .order('question_count');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  Future<List<Map<String, dynamic>>> fetchOmrExams(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchOmrExams(String schoolId) async {
     final res = await _client
         .from('omr_exams')
         .select('*, omr_templates(name, question_count, option_count, pin_digits), exam_subjects(exam_id, max_marks, exams(name), subjects(name, code), sections(name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<Map<String, dynamic>> createOmrExam({
-    required String collegeId,
+    required String schoolId,
     required String examSubjectId,
     required String templateId,
     required Map<String, dynamic> answerKeys,
@@ -473,7 +487,7 @@ class ExamRepository {
     final res = await _client
         .from('omr_exams')
         .upsert({
-          'college_id': collegeId,
+          'school_id': schoolId,
           'exam_subject_id': examSubjectId,
           'template_id': templateId,
           'answer_keys_json': answerKeys,
@@ -496,7 +510,7 @@ class ExamRepository {
   }
 
   Future<Map<String, dynamic>> uploadAndProcessOmrScan({
-    required String collegeId,
+    required String schoolId,
     required String omrExamId,
     required Uint8List imageBytes,
     required String fileName,
@@ -505,7 +519,7 @@ class ExamRepository {
     final cleanFileName =
         fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
     final path =
-        '$collegeId/$omrExamId/${DateTime.now().millisecondsSinceEpoch}_$cleanFileName';
+        '$schoolId/$omrExamId/${DateTime.now().millisecondsSinceEpoch}_$cleanFileName';
     await _client.storage.from('omr-scans').uploadBinary(
           path,
           imageBytes,
@@ -538,7 +552,7 @@ class ExamRepository {
       )) {
         return _processViaLocalOmrService(
           localOmrUrl: localOmrUrl,
-          collegeId: collegeId,
+          schoolId: schoolId,
           omrExamId: omrExamId,
           storagePath: path,
           imageBytes: imageBytes,
@@ -563,7 +577,7 @@ class ExamRepository {
       )) {
         return _processViaLocalOmrService(
           localOmrUrl: localOmrUrl,
-          collegeId: collegeId,
+          schoolId: schoolId,
           omrExamId: omrExamId,
           storagePath: path,
           imageBytes: imageBytes,
@@ -590,7 +604,7 @@ class ExamRepository {
 
   Future<Map<String, dynamic>> _processViaLocalOmrService({
     required String localOmrUrl,
-    required String collegeId,
+    required String schoolId,
     required String omrExamId,
     required String storagePath,
     required Uint8List imageBytes,
@@ -604,7 +618,7 @@ class ExamRepository {
 
     final caller = await _client
         .from('profiles')
-        .select('id, role, college_id, status, deleted_at')
+        .select('id, role, school_id, status, deleted_at')
         .eq('id', userId)
         .maybeSingle();
     final callerRole = caller?['role']?.toString();
@@ -614,15 +628,15 @@ class ExamRepository {
       throw const AppFailure('Account inactive or suspended.');
     }
     if (callerRole != 'faculty' &&
-        callerRole != 'college_admin' &&
+        callerRole != 'school_admin' &&
         callerRole != 'super_admin') {
-      throw const AppFailure('Only faculty or college admin can run OMR processing.');
+      throw const AppFailure('Only faculty or school admin can run OMR processing.');
     }
 
     final omrExam = await _client
         .from('omr_exams')
         .select(
-          'id, college_id, exam_subject_id, template_id, answer_keys_json, marking_scheme_json, '
+          'id, school_id, exam_subject_id, template_id, answer_keys_json, marking_scheme_json, '
           'omr_templates(question_count, option_count, pin_digits), exam_subjects(section_id)',
         )
         .eq('id', omrExamId)
@@ -631,21 +645,27 @@ class ExamRepository {
       throw const AppFailure('OMR exam configuration not found.');
     }
     if (callerRole != 'super_admin' &&
-        caller['college_id']?.toString() != omrExam['college_id']?.toString()) {
-      throw const AppFailure('Tenant isolation violation.');
+        caller['school_id']?.toString() != omrExam['school_id']?.toString()) {
+      throw const AppFailure('School isolation violation.');
     }
 
+    final instSettings = await _client
+        .from('institution_settings')
+        .select('maintenance_enabled')
+        .eq('id', 1)
+        .maybeSingle();
     final settings = await _client
-        .from('college_settings')
+        .from('schools')
         .select('omr_enabled, maintenance_enabled, status')
-        .eq('college_id', omrExam['college_id'].toString())
+        .eq('id', omrExam['school_id'].toString())
         .maybeSingle();
     if (settings?['omr_enabled'] != true) {
-      throw const AppFailure('OMR module is disabled for this college.');
+      throw const AppFailure('OMR module is disabled for this school.');
     }
-    if (settings?['maintenance_enabled'] == true ||
+    if (instSettings?['maintenance_enabled'] == true ||
+        settings?['maintenance_enabled'] == true ||
         settings?['status'] != 'active') {
-      throw const AppFailure('College is suspended or in maintenance mode.');
+      throw const AppFailure('School or college is suspended or in maintenance mode.');
     }
 
     final tpl = (omrExam['omr_templates'] as Map?) ?? const {};
@@ -708,7 +728,7 @@ class ExamRepository {
       final student = await _client
           .from('students')
           .select('id, pin_number, profiles(full_name)')
-          .eq('college_id', omrExam['college_id'].toString())
+          .eq('school_id', omrExam['school_id'].toString())
           .ilike('pin_number', detectedPin)
           .limit(1)
           .maybeSingle();
@@ -764,7 +784,7 @@ class ExamRepository {
     final scanRow = await _client
         .from('omr_scans')
         .insert({
-          'college_id': omrExam['college_id'],
+          'school_id': omrExam['school_id'],
           'omr_exam_id': omrExamId,
           'exam_subject_id': omrExam['exam_subject_id'],
           'template_id': omrExam['template_id'],
@@ -787,7 +807,7 @@ class ExamRepository {
     if (matchedStudentId != null && scanStatus != 'duplicate') {
       await _client.from('omr_results').upsert(
         {
-          'college_id': omrExam['college_id'],
+          'school_id': omrExam['school_id'],
           'scan_id': scanRow['id'],
           'omr_exam_id': omrExamId,
           'student_id': matchedStudentId,
@@ -911,11 +931,11 @@ class ExamRepository {
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchCollegeRevaluations(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchSchoolRevaluations(String schoolId) async {
     final res = await _client
         .from('revaluation_requests')
         .select('*, students(pin_number, profiles(full_name)), exam_subjects(max_marks, subjects(name, code), exams(name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }

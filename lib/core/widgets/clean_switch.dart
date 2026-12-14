@@ -9,6 +9,7 @@ class CleanSwitch extends StatelessWidget {
     required this.onChanged,
     this.width = 36,
     this.height = 20,
+    this.activeColor,
     super.key,
   });
 
@@ -16,12 +17,14 @@ class CleanSwitch extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final double width;
   final double height;
+  final Color? activeColor;
 
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
     final enabled = onChanged != null;
     final thumbSize = height - 4;
+    final onColor = activeColor ?? c.primary;
 
     return Semantics(
       toggled: value,
@@ -41,10 +44,10 @@ class CleanSwitch extends StatelessWidget {
               height: height,
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
-                color: value ? c.primary : c.surfaceMuted,
+                color: value ? onColor : c.surfaceMuted,
                 borderRadius: BorderRadius.circular(height / 2),
                 border: Border.all(
-                  color: value ? c.primary : c.borderStrong,
+                  color: value ? onColor : c.borderStrong,
                   width: 1,
                 ),
               ),

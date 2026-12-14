@@ -119,8 +119,8 @@ class _LibraryTabState extends ConsumerState<_LibraryTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -130,8 +130,8 @@ class _LibraryTabState extends ConsumerState<_LibraryTab> {
     });
     try {
       final repo = ref.read(ecosystemRepositoryProvider);
-      final b = await repo.fetchLibraryBooks(collegeId);
-      final i = await repo.fetchLibraryIssues(collegeId);
+      final b = await repo.fetchLibraryBooks(schoolId);
+      final i = await repo.fetchLibraryIssues(schoolId);
       if (mounted) {
         setState(() {
           _books = b;
@@ -145,7 +145,7 @@ class _LibraryTabState extends ConsumerState<_LibraryTab> {
     }
   }
 
-  Future<void> _addBookPanel(String collegeId) async {
+  Future<void> _addBookPanel(String schoolId) async {
     final titleCtrl = TextEditingController();
     final authCtrl = TextEditingController();
     final isbnCtrl = TextEditingController();
@@ -176,21 +176,17 @@ class _LibraryTabState extends ConsumerState<_LibraryTab> {
           const SizedBox(height: 16),
           CatalystTextField(controller: isbnCtrl, label: 'ISBN'),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: shelfCtrl,
-                  label: 'Shelf / Rack',
-                ),
+              CatalystTextField(
+                controller: shelfCtrl,
+                label: 'Shelf / Rack',
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: copiesCtrl,
-                  label: 'Total Copies',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: copiesCtrl,
+                label: 'Total Copies',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -228,7 +224,7 @@ class _LibraryTabState extends ConsumerState<_LibraryTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .addLibraryBook(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               title: titleCtrl.text.trim(),
                               author: authCtrl.text.trim(),
                               isbn: isbnCtrl.text.trim(),
@@ -449,7 +445,7 @@ class _LibraryTabState extends ConsumerState<_LibraryTab> {
       );
     }
 
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final showFilters = _books.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
     return RefreshIndicator(
@@ -470,7 +466,7 @@ class _LibraryTabState extends ConsumerState<_LibraryTab> {
                       label: 'Add Book',
                       icon: LucideIcons.bookPlus,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _addBookPanel(collegeId),
+                      onPressed: () => _addBookPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -737,8 +733,8 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -748,8 +744,8 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
     });
     try {
       final repo = ref.read(ecosystemRepositoryProvider);
-      final c = await repo.fetchCampusClubs(collegeId);
-      final e = await repo.fetchCampusEvents(collegeId);
+      final c = await repo.fetchCampusClubs(schoolId);
+      final e = await repo.fetchCampusEvents(schoolId);
       if (mounted) {
         setState(() {
           _clubs = c;
@@ -763,7 +759,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
     }
   }
 
-  Future<void> _newClubPanel(String collegeId) async {
+  Future<void> _newClubPanel(String schoolId) async {
     final nameCtrl = TextEditingController();
     final catCtrl = TextEditingController(text: 'Technical');
     final descCtrl = TextEditingController();
@@ -823,7 +819,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createCampusClub(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               name: nameCtrl.text.trim(),
                               category: catCtrl.text.trim(),
                               description: descCtrl.text.trim(),
@@ -852,7 +848,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
     descCtrl.dispose();
   }
 
-  Future<void> _newEventPanel(String collegeId) async {
+  Future<void> _newEventPanel(String schoolId) async {
     final titleCtrl = TextEditingController();
     final venueCtrl = TextEditingController(text: 'Main Auditorium');
     var eventType = 'hackathon';
@@ -951,7 +947,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createCampusEvent(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               title: titleCtrl.text.trim(),
                               eventType: eventType,
                               venue: venueCtrl.text.trim(),
@@ -981,7 +977,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
     venueCtrl.dispose();
   }
 
-  Future<void> _confirmRsvpPanel(String collegeId, Map<String, dynamic> e) async {
+  Future<void> _confirmRsvpPanel(String schoolId, Map<String, dynamic> e) async {
     var confirmed = false;
     var saving = false;
 
@@ -1029,7 +1025,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
                       await ref
                           .read(ecosystemRepositoryProvider)
                           .registerForEvent(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             eventId: e['id'].toString(),
                           );
                       if (ctx.mounted) Navigator.of(ctx).pop();
@@ -1065,7 +1061,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final uid = ref.watch(bootControllerProvider).value?.userId;
     final showFilters = _events.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
@@ -1104,7 +1100,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
                           label: 'Add Club',
                           size: CleanButtonSize.compact,
                           variant: CleanButtonVariant.outline,
-                          onPressed: () => _newClubPanel(collegeId),
+                          onPressed: () => _newClubPanel(schoolId),
                         )
                       : null,
                   child: Wrap(
@@ -1135,13 +1131,13 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
                               label: 'Add Club',
                               variant: CleanButtonVariant.outline,
                               size: CleanButtonSize.compact,
-                              onPressed: () => _newClubPanel(collegeId),
+                              onPressed: () => _newClubPanel(schoolId),
                             ),
                           CleanButton(
                             label: 'Add Event',
                             icon: LucideIcons.plus,
                             size: CleanButtonSize.compact,
-                            onPressed: () => _newEventPanel(collegeId),
+                            onPressed: () => _newEventPanel(schoolId),
                           ),
                         ],
                       )
@@ -1221,7 +1217,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
                             return CleanButton(
                               label: 'RSVP / Register',
                               size: CleanButtonSize.compact,
-                              onPressed: () => _confirmRsvpPanel(collegeId, e),
+                              onPressed: () => _confirmRsvpPanel(schoolId, e),
                             );
                           },
                         ),
@@ -1265,7 +1261,7 @@ class _ClubsEventsTabState extends ConsumerState<_ClubsEventsTab> {
                                   label: 'RSVP',
                                   size: CleanButtonSize.compact,
                                   onPressed: () =>
-                                      _confirmRsvpPanel(collegeId, e),
+                                      _confirmRsvpPanel(schoolId, e),
                                 ),
                             ],
                           ),
@@ -1312,8 +1308,8 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1327,7 +1323,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
           .fetchStudentIdForCurrentUser();
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchPlacementDrives(collegeId);
+          .fetchPlacementDrives(schoolId);
       if (mounted) setState(() => _drives = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -1336,7 +1332,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
     }
   }
 
-  Future<void> _createDrivePanel(String collegeId) async {
+  Future<void> _createDrivePanel(String schoolId) async {
     final compCtrl = TextEditingController();
     final roleCtrl = TextEditingController();
     final pkgCtrl = TextEditingController(text: '8.5 LPA');
@@ -1367,21 +1363,17 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
             onChanged: (_) => setD(() {}),
           ),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: pkgCtrl,
-                  label: 'Package (CTC / LPA)',
-                ),
+              CatalystTextField(
+                controller: pkgCtrl,
+                label: 'Package (CTC / LPA)',
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: cgpaCtrl,
-                  label: 'Minimum CGPA Cutoff',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: cgpaCtrl,
+                label: 'Minimum CGPA Cutoff',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -1436,6 +1428,8 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
             const SizedBox(width: 10),
             CleanButton(
               label: 'Publish Drive',
+              variant: CleanButtonVariant.success,
+              icon: LucideIcons.send,
               isLoading: saving,
               onPressed: !valid
                   ? null
@@ -1445,7 +1439,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createPlacementDrive(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               companyName: compCtrl.text.trim(),
                               roleTitle: roleCtrl.text.trim(),
                               packageLpa: pkgCtrl.text.trim(),
@@ -1478,7 +1472,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
   }
 
   Future<void> _confirmApplyPanel(
-      String collegeId, Map<String, dynamic> d) async {
+      String schoolId, Map<String, dynamic> d) async {
     if (_studentId == null) return;
     var confirmed = false;
     var saving = false;
@@ -1527,7 +1521,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
                       await ref
                           .read(ecosystemRepositoryProvider)
                           .applyPlacementDrive(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             driveId: d['id'].toString(),
                             studentId: _studentId!,
                           );
@@ -1578,7 +1572,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
       );
     }
 
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final showFilters = _drives.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
     return RefreshIndicator(
@@ -1599,7 +1593,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
                       label: 'Post Drive',
                       icon: LucideIcons.briefcase,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _createDrivePanel(collegeId),
+                      onPressed: () => _createDrivePanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -1709,7 +1703,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
                                 label: 'Apply Drive',
                                 size: CleanButtonSize.compact,
                                 onPressed: () =>
-                                    _confirmApplyPanel(collegeId, d),
+                                    _confirmApplyPanel(schoolId, d),
                               );
                             },
                           ),
@@ -1762,7 +1756,7 @@ class _PlacementsTabState extends ConsumerState<_PlacementsTab> {
                                     label: 'Apply Drive',
                                     size: CleanButtonSize.compact,
                                     onPressed: () =>
-                                        _confirmApplyPanel(collegeId, d),
+                                        _confirmApplyPanel(schoolId, d),
                                   ),
                               ],
                             ],
@@ -1809,8 +1803,8 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1824,7 +1818,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
           .fetchStudentIdForCurrentUser();
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchScholarships(collegeId);
+          .fetchScholarships(schoolId);
       if (mounted) setState(() => _items = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -1833,7 +1827,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
     }
   }
 
-  Future<void> _createPanel(String collegeId) async {
+  Future<void> _createPanel(String schoolId) async {
     final nameCtrl = TextEditingController();
     final amtCtrl = TextEditingController(text: '25000');
     final eligCtrl = TextEditingController();
@@ -1913,7 +1907,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createScholarship(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               name: nameCtrl.text.trim(),
                               provider: provider,
                               amount: double.tryParse(amtCtrl.text) ?? 15000,
@@ -1943,7 +1937,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
     eligCtrl.dispose();
   }
 
-  Future<void> _applyPanel(String collegeId, Map<String, dynamic> s) async {
+  Future<void> _applyPanel(String schoolId, Map<String, dynamic> s) async {
     if (_studentId == null) return;
     final stmtCtrl = TextEditingController();
     var confirmed = false;
@@ -1995,7 +1989,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .applyScholarship(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               scholarshipId: s['id'].toString(),
                               studentId: _studentId!,
                               statement: stmtCtrl.text.trim(),
@@ -2080,6 +2074,8 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
                         alignment: Alignment.centerRight,
                         child: CleanButton(
                           label: 'Approve Award',
+                          variant: CleanButtonVariant.successOutline,
+                          icon: LucideIcons.award,
                           size: CleanButtonSize.compact,
                           isLoading: isSaving,
                           onPressed: approvingId != null
@@ -2146,7 +2142,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final showFilters = _items.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
     return RefreshIndicator(
@@ -2167,7 +2163,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
                       label: 'Add Scholarship',
                       icon: LucideIcons.award,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _createPanel(collegeId),
+                      onPressed: () => _createPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -2275,7 +2271,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
                             return CleanButton(
                               label: 'Apply',
                               size: CleanButtonSize.compact,
-                              onPressed: () => _applyPanel(collegeId, s),
+                              onPressed: () => _applyPanel(schoolId, s),
                             );
                           },
                         ),
@@ -2330,7 +2326,7 @@ class _ScholarshipsTabState extends ConsumerState<_ScholarshipsTab> {
                                             label: 'Apply',
                                             size: CleanButtonSize.compact,
                                             onPressed: () =>
-                                                _applyPanel(collegeId, s),
+                                                _applyPanel(schoolId, s),
                                           ),
                                 ],
                               ),

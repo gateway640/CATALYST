@@ -6,6 +6,7 @@ import '../../../core/ui/catalyst_ui.dart';
 import '../../academic/data/academic_repository.dart';
 import '../../academic/domain/academic_models.dart';
 import '../../academic/presentation/academic_providers.dart';
+import '../../auth/presentation/auth_controller.dart';
 
 class AcademicsConfigScreen extends ConsumerStatefulWidget {
   const AcademicsConfigScreen({
@@ -163,7 +164,7 @@ class _YearsTermsTab extends ConsumerWidget {
   const _YearsTermsTab();
 
   Future<void> _openAddYearPanel(
-      BuildContext context, WidgetRef ref, String collegeId) async {
+      BuildContext context, WidgetRef ref, String schoolId) async {
     final ctrl = TextEditingController(text: '2026-27');
     var startDate = DateTime(DateTime.now().year, 7, 1);
     var endDate = DateTime(DateTime.now().year + 1, 5, 31);
@@ -266,7 +267,7 @@ class _YearsTermsTab extends ConsumerWidget {
                           await ref
                               .read(academicRepositoryProvider)
                               .createAcademicYear(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 name: ctrl.text,
                                 startDate: startDate,
                                 endDate: endDate,
@@ -294,7 +295,7 @@ class _YearsTermsTab extends ConsumerWidget {
   Future<void> _openAddTermPanel(
     BuildContext context,
     WidgetRef ref,
-    String collegeId,
+    String schoolId,
     List<AcademicYear> years,
   ) async {
     if (years.isEmpty) {
@@ -422,7 +423,7 @@ class _YearsTermsTab extends ConsumerWidget {
                         setPanel(() => saving = true);
                         try {
                           await ref.read(academicRepositoryProvider).createTerm(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 academicYearId: selectedAy,
                                 name: nameCtrl.text,
                                 termNumber: int.tryParse(numCtrl.text) ?? 1,
@@ -453,10 +454,10 @@ class _YearsTermsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final yearsAsync = ref.watch(academicYearsProvider);
     final termsAsync = ref.watch(termsProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -474,7 +475,7 @@ class _YearsTermsTab extends ConsumerWidget {
               label: 'Add Year',
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
-              onPressed: () => _openAddYearPanel(context, ref, collegeId),
+              onPressed: () => _openAddYearPanel(context, ref, schoolId),
             ),
             child: yearsAsync.when(
               loading: () => const Padding(
@@ -495,13 +496,25 @@ class _YearsTermsTab extends ConsumerWidget {
                   CatalystColumn(
                     label: 'Academic Year',
                     sortValue: (y) => y.name,
-                    cellBuilder: (_, y) => Text(
-                      y.name,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: c.textPrimary,
-                      ),
+                    cellBuilder: (_, y) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          y.name,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        if (y.schoolId == null) ...[
+                          const SizedBox(width: 8),
+                          const CleanStatusBadge(
+                            label: 'College-wide',
+                            tone: CleanStatusTone.blue,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   CatalystColumn(
@@ -517,7 +530,7 @@ class _YearsTermsTab extends ConsumerWidget {
                   CatalystColumn(
                     label: 'Actions',
                     numeric: true,
-                    cellBuilder: (_, y) => y.isCurrent
+                    cellBuilder: (_, y) => (y.isCurrent || y.schoolId == null)
                         ? const SizedBox.shrink()
                         : CleanButton(
                             label: 'Set Current',
@@ -537,7 +550,7 @@ class _YearsTermsTab extends ConsumerWidget {
                               if (!ok) return;
                               await ref
                                   .read(academicRepositoryProvider)
-                                  .setCurrentAcademicYear(collegeId, y.id);
+                                  .setCurrentAcademicYear(schoolId, y.id);
                               ref.invalidate(academicYearsProvider);
                             },
                           ),
@@ -546,12 +559,24 @@ class _YearsTermsTab extends ConsumerWidget {
                 mobileCardBuilder: (_, y) => Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        y.name,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                        ),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            y.name,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          if (y.schoolId == null)
+                            const CleanStatusBadge(
+                              label: 'College-wide',
+                              tone: CleanStatusTone.blue,
+                            ),
+                        ],
                       ),
                     ),
                     CleanStatusBadge(
@@ -560,7 +585,7 @@ class _YearsTermsTab extends ConsumerWidget {
                           ? CleanStatusTone.success
                           : CleanStatusTone.neutral,
                     ),
-                    if (!y.isCurrent) ...[
+                    if (!y.isCurrent && y.schoolId != null) ...[
                       const SizedBox(width: 8),
                       CleanButton(
                         label: 'Activate',
@@ -578,7 +603,7 @@ class _YearsTermsTab extends ConsumerWidget {
                           if (!ok) return;
                           await ref
                               .read(academicRepositoryProvider)
-                              .setCurrentAcademicYear(collegeId, y.id);
+                              .setCurrentAcademicYear(schoolId, y.id);
                           ref.invalidate(academicYearsProvider);
                         },
                       ),
@@ -599,7 +624,7 @@ class _YearsTermsTab extends ConsumerWidget {
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
               onPressed: () => _openAddTermPanel(
-                  context, ref, collegeId, yearsAsync.value ?? []),
+                  context, ref, schoolId, yearsAsync.value ?? []),
             ),
             child: termsAsync.when(
               loading: () => const Padding(
@@ -644,17 +669,29 @@ class _YearsTermsTab extends ConsumerWidget {
                   CatalystColumn(
                     label: 'Status',
                     sortValue: (t) => t.isCurrent ? 'active' : 'inactive',
-                    cellBuilder: (_, t) => CleanStatusBadge(
-                      label: t.isCurrent ? 'Active' : 'Inactive',
-                      tone: t.isCurrent
-                          ? CleanStatusTone.blue
-                          : CleanStatusTone.neutral,
+                    cellBuilder: (_, t) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CleanStatusBadge(
+                          label: t.isCurrent ? 'Active' : 'Inactive',
+                          tone: t.isCurrent
+                              ? CleanStatusTone.blue
+                              : CleanStatusTone.neutral,
+                        ),
+                        if (t.schoolId == null) ...[
+                          const SizedBox(width: 6),
+                          const CleanStatusBadge(
+                            label: 'College-wide',
+                            tone: CleanStatusTone.blue,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   CatalystColumn(
                     label: 'Actions',
                     numeric: true,
-                    cellBuilder: (_, t) => t.isCurrent
+                    cellBuilder: (_, t) => (t.isCurrent || t.schoolId == null)
                         ? const SizedBox.shrink()
                         : CleanButton(
                             label: 'Set Active',
@@ -674,7 +711,7 @@ class _YearsTermsTab extends ConsumerWidget {
                               if (!ok) return;
                               await ref
                                   .read(academicRepositoryProvider)
-                                  .setCurrentTerm(collegeId, t.id);
+                                  .setCurrentTerm(schoolId, t.id);
                               ref.invalidate(termsProvider);
                             },
                           ),
@@ -697,7 +734,7 @@ class _YearsTermsTab extends ConsumerWidget {
                           ? CleanStatusTone.blue
                           : CleanStatusTone.neutral,
                     ),
-                    if (!t.isCurrent) ...[
+                    if (!t.isCurrent && t.schoolId != null) ...[
                       const SizedBox(width: 8),
                       CleanButton(
                         label: 'Activate',
@@ -715,7 +752,7 @@ class _YearsTermsTab extends ConsumerWidget {
                           if (!ok) return;
                           await ref
                               .read(academicRepositoryProvider)
-                              .setCurrentTerm(collegeId, t.id);
+                              .setCurrentTerm(schoolId, t.id);
                           ref.invalidate(termsProvider);
                         },
                       ),
@@ -735,7 +772,7 @@ class _DeptsProgramsTab extends ConsumerWidget {
   const _DeptsProgramsTab();
 
   Future<void> _openAddDeptPanel(
-      BuildContext context, WidgetRef ref, String collegeId) async {
+      BuildContext context, WidgetRef ref, String schoolId) async {
     final nameCtrl = TextEditingController();
     final codeCtrl = TextEditingController();
     var confirmed = false;
@@ -798,7 +835,7 @@ class _DeptsProgramsTab extends ConsumerWidget {
                           await ref
                               .read(academicRepositoryProvider)
                               .createDepartment(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 name: nameCtrl.text,
                                 code: codeCtrl.text,
                               );
@@ -826,7 +863,7 @@ class _DeptsProgramsTab extends ConsumerWidget {
   Future<void> _openAddProgramPanel(
     BuildContext context,
     WidgetRef ref,
-    String collegeId,
+    String schoolId,
     List<Department> depts,
   ) async {
     if (depts.isEmpty) {
@@ -907,7 +944,7 @@ class _DeptsProgramsTab extends ConsumerWidget {
                           await ref
                               .read(academicRepositoryProvider)
                               .createProgram(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 departmentId: deptId,
                                 name: nameCtrl.text,
                                 code: codeCtrl.text,
@@ -1032,11 +1069,11 @@ class _DeptsProgramsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final deptsAsync = ref.watch(departmentsProvider);
     final progsAsync = ref.watch(programsProvider);
     final faculty = ref.watch(facultyListProvider).value ?? [];
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -1054,7 +1091,7 @@ class _DeptsProgramsTab extends ConsumerWidget {
               label: 'Add Dept',
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
-              onPressed: () => _openAddDeptPanel(context, ref, collegeId),
+              onPressed: () => _openAddDeptPanel(context, ref, schoolId),
             ),
             child: deptsAsync.when(
               loading: () => const Padding(
@@ -1173,7 +1210,7 @@ class _DeptsProgramsTab extends ConsumerWidget {
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
               onPressed: () => _openAddProgramPanel(
-                  context, ref, collegeId, deptsAsync.value ?? []),
+                  context, ref, schoolId, deptsAsync.value ?? []),
             ),
             child: progsAsync.when(
               loading: () => const Padding(
@@ -1266,7 +1303,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
   Future<void> _openAddClassPanel(
     BuildContext context,
     WidgetRef ref,
-    String collegeId,
+    String schoolId,
     List<Program> progs,
     List<AcademicYear> years,
   ) async {
@@ -1362,7 +1399,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
                         setPanel(() => saving = true);
                         try {
                           await ref.read(academicRepositoryProvider).createClass(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 programId: progId,
                                 academicYearId: ayId,
                                 name: nameCtrl.text,
@@ -1392,7 +1429,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
   Future<void> _openAddSectionPanel(
     BuildContext context,
     WidgetRef ref,
-    String collegeId,
+    String schoolId,
     List<AcademicClass> classes,
   ) async {
     if (classes.isEmpty) {
@@ -1476,7 +1513,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
                           await ref
                               .read(academicRepositoryProvider)
                               .createSection(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 classId: classId,
                                 name: nameCtrl.text,
                                 capacity: int.tryParse(capCtrl.text) ?? 60,
@@ -1503,7 +1540,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
   }
 
   Future<void> _openAddRoomPanel(
-      BuildContext context, WidgetRef ref, String collegeId) async {
+      BuildContext context, WidgetRef ref, String schoolId) async {
     final nameCtrl = TextEditingController();
     final bldgCtrl = TextEditingController();
     var confirmed = false;
@@ -1561,7 +1598,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
                         setPanel(() => saving = true);
                         try {
                           await ref.read(academicRepositoryProvider).createRoom(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 name: nameCtrl.text,
                                 building: bldgCtrl.text,
                               );
@@ -1686,14 +1723,14 @@ class _ClassesRoomsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final years = ref.watch(academicYearsProvider).value ?? [];
     final progs = ref.watch(programsProvider).value ?? [];
     final classesAsync = ref.watch(classesProvider);
     final sectionsAsync = ref.watch(sectionsProvider);
     final roomsAsync = ref.watch(roomsProvider);
     final faculty = ref.watch(facultyListProvider).value ?? [];
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -1713,7 +1750,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
               onPressed: () =>
-                  _openAddClassPanel(context, ref, collegeId, progs, years),
+                  _openAddClassPanel(context, ref, schoolId, progs, years),
             ),
             child: CatalystDataTable<AcademicClass>(
               items: classesAsync.value ?? [],
@@ -1768,7 +1805,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
               onPressed: () => _openAddSectionPanel(
-                  context, ref, collegeId, classesAsync.value ?? []),
+                  context, ref, schoolId, classesAsync.value ?? []),
             ),
             child: CatalystDataTable<Section>(
               items: sectionsAsync.value ?? [],
@@ -1877,7 +1914,7 @@ class _ClassesRoomsTab extends ConsumerWidget {
               variant: CleanButtonVariant.outline,
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
-              onPressed: () => _openAddRoomPanel(context, ref, collegeId),
+              onPressed: () => _openAddRoomPanel(context, ref, schoolId),
             ),
             child: (roomsAsync.value ?? []).isEmpty
                 ? Text(
@@ -1920,13 +1957,13 @@ class _CurriculumTabState extends ConsumerState<_CurriculumTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final rows = await ref
           .read(academicRepositoryProvider)
-          .fetchProgramSubjects(collegeId);
+          .fetchProgramSubjects(schoolId);
       if (mounted) setState(() => _items = rows);
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -1934,7 +1971,7 @@ class _CurriculumTabState extends ConsumerState<_CurriculumTab> {
   }
 
   Future<void> _openAttachPanel(
-    String collegeId,
+    String schoolId,
     List<Program> progs,
     List<Subject> subs,
   ) async {
@@ -1981,22 +2018,19 @@ class _CurriculumTabState extends ConsumerState<_CurriculumTab> {
               onChanged: (v) => setPanel(() => subId = v),
             ),
             const SizedBox(height: 12),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 460,
+              spacing: 10,
               children: [
-                Expanded(
-                  child: CatalystTextField(
-                    controller: yrCtrl,
-                    label: 'Study Year',
-                    keyboardType: TextInputType.number,
-                  ),
+                CatalystTextField(
+                  controller: yrCtrl,
+                  label: 'Study Year',
+                  keyboardType: TextInputType.number,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                    controller: termCtrl,
-                    label: 'Term / Sem No.',
-                    keyboardType: TextInputType.number,
-                  ),
+                CatalystTextField(
+                  controller: termCtrl,
+                  label: 'Term / Sem No.',
+                  keyboardType: TextInputType.number,
                 ),
               ],
             ),
@@ -2069,7 +2103,7 @@ class _CurriculumTabState extends ConsumerState<_CurriculumTab> {
                           await ref
                               .read(academicRepositoryProvider)
                               .createProgramSubject(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 programId: progId,
                                 subjectId: subId,
                                 studyYear: int.tryParse(yrCtrl.text) ?? 1,
@@ -2100,10 +2134,10 @@ class _CurriculumTabState extends ConsumerState<_CurriculumTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final progs = ref.watch(programsProvider).value ?? [];
     final subs = ref.watch(subjectsProvider).value ?? [];
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -2120,7 +2154,7 @@ class _CurriculumTabState extends ConsumerState<_CurriculumTab> {
               size: CleanButtonSize.compact,
               onPressed: (progs.isEmpty || subs.isEmpty)
                   ? null
-                  : () => _openAttachPanel(collegeId, progs, subs),
+                  : () => _openAttachPanel(schoolId, progs, subs),
             ),
             child: _loading
                 ? const Padding(
@@ -2251,7 +2285,7 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
   Future<void> _openCreateSubjectPanel(
     BuildContext context,
     WidgetRef ref,
-    String collegeId,
+    String schoolId,
     List<Department> depts,
   ) async {
     if (depts.isEmpty) {
@@ -2289,19 +2323,16 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
           const SizedBox(height: 12),
           CatalystTextField(controller: nameCtrl, label: 'Subject Name'),
           const SizedBox(height: 12),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
+            spacing: 10,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                    controller: codeCtrl, label: 'Subject Code'),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: CatalystTextField(
-                  controller: credCtrl,
-                  label: 'Credits',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                  controller: codeCtrl, label: 'Subject Code'),
+              CatalystTextField(
+                controller: credCtrl,
+                label: 'Credits',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -2361,7 +2392,7 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
                           await ref
                               .read(academicRepositoryProvider)
                               .createSubject(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 departmentId: deptId,
                                 name: nameCtrl.text,
                                 code: codeCtrl.text,
@@ -2392,8 +2423,8 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
 
   Future<void> _openSyllabusPanel(
       BuildContext context, WidgetRef ref, Subject subject) async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     final repo = ref.read(academicRepositoryProvider);
     final units = await repo.fetchSyllabusUnits(subject.id);
     if (!context.mounted) return;
@@ -2460,21 +2491,18 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 440,
+              spacing: 10,
+              flexes: const [1, 3],
               children: [
-                SizedBox(
-                  width: 84,
-                  child: CatalystTextField(
-                    controller: unitNoCtrl,
-                    label: 'Unit #',
-                    keyboardType: TextInputType.number,
-                  ),
+                CatalystTextField(
+                  controller: unitNoCtrl,
+                  label: 'Unit #',
+                  keyboardType: TextInputType.number,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                      controller: titleCtrl, label: 'Unit Title'),
-                ),
+                CatalystTextField(
+                    controller: titleCtrl, label: 'Unit Title'),
               ],
             ),
             const SizedBox(height: 10),
@@ -2526,7 +2554,7 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
                         setPanel(() => saving = true);
                         try {
                           await repo.createSyllabusUnit(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             subjectId: subject.id,
                             unitNumber: int.tryParse(unitNoCtrl.text) ?? 1,
                             title: titleCtrl.text,
@@ -2565,10 +2593,10 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final depts = ref.watch(departmentsProvider).value ?? [];
     final subjectsAsync = ref.watch(subjectsProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(subjectsProvider),
@@ -2584,7 +2612,7 @@ class _SubjectsSyllabusTab extends ConsumerWidget {
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
               onPressed: () =>
-                  _openCreateSubjectPanel(context, ref, collegeId, depts),
+                  _openCreateSubjectPanel(context, ref, schoolId, depts),
             ),
             child: subjectsAsync.when(
               loading: () => const Padding(
@@ -2688,7 +2716,7 @@ class _TeachingAssignmentsTab extends ConsumerWidget {
   Future<void> _openAssignFacultyPanel(
     BuildContext context,
     WidgetRef ref,
-    String collegeId,
+    String schoolId,
     List<FacultyMember> faculty,
     List<Subject> subjects,
     List<Section> sections,
@@ -2813,7 +2841,7 @@ class _TeachingAssignmentsTab extends ConsumerWidget {
                           await ref
                               .read(academicRepositoryProvider)
                               .createTeachingAssignment(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 facultyId: facId,
                                 subjectId: subId,
                                 sectionId: secId,
@@ -2841,13 +2869,13 @@ class _TeachingAssignmentsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final faculty = ref.watch(facultyListProvider).value ?? [];
     final subjects = ref.watch(subjectsProvider).value ?? [];
     final sections = ref.watch(sectionsProvider).value ?? [];
     final terms = ref.watch(termsProvider).value ?? [];
     final assignmentsAsync = ref.watch(teachingAssignmentsProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(teachingAssignmentsProvider),
@@ -2863,7 +2891,7 @@ class _TeachingAssignmentsTab extends ConsumerWidget {
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
               onPressed: () => _openAssignFacultyPanel(
-                  context, ref, collegeId, faculty, subjects, sections, terms),
+                  context, ref, schoolId, faculty, subjects, sections, terms),
             ),
             child: assignmentsAsync.when(
               loading: () => const Padding(
@@ -2984,13 +3012,13 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(academicRepositoryProvider);
-      final h = await repo.fetchHolidays(collegeId);
-      final ev = await repo.fetchCalendarEvents(collegeId);
+      final h = await repo.fetchHolidays(schoolId);
+      final ev = await repo.fetchCalendarEvents(schoolId);
       if (mounted) {
         setState(() {
           _holidays = h;
@@ -3001,7 +3029,7 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
     if (mounted) setState(() => _loading = false);
   }
 
-  Future<void> _openAddHolidayPanel(String collegeId) async {
+  Future<void> _openAddHolidayPanel(String schoolId) async {
     final titleCtrl = TextEditingController();
     var picked = DateTime.now().add(const Duration(days: 7));
     var confirmed = false;
@@ -3076,7 +3104,7 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
                           await ref
                               .read(academicRepositoryProvider)
                               .createHoliday(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 date: picked,
                                 title: titleCtrl.text,
                               );
@@ -3100,7 +3128,7 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
     titleCtrl.dispose();
   }
 
-  Future<void> _openAddEventPanel(String collegeId, List<Term> terms) async {
+  Future<void> _openAddEventPanel(String schoolId, List<Term> terms) async {
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     var evType = 'event';
@@ -3199,7 +3227,7 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
                           await ref
                               .read(academicRepositoryProvider)
                               .createCalendarEvent(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 termId: terms.isNotEmpty ? terms.first.id : null,
                                 title: titleCtrl.text,
                                 description: descCtrl.text,
@@ -3231,9 +3259,9 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final terms = ref.watch(termsProvider).value ?? [];
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -3248,7 +3276,7 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
               label: 'Add Event',
               icon: LucideIcons.calendarPlus,
               size: CleanButtonSize.compact,
-              onPressed: () => _openAddEventPanel(collegeId, terms),
+              onPressed: () => _openAddEventPanel(schoolId, terms),
             ),
             child: _loading
                 ? const Padding(
@@ -3365,38 +3393,51 @@ class _HolidaysCalendarTabState extends ConsumerState<_HolidaysCalendarTab> {
           const SizedBox(height: 16),
           CleanCard(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            title: 'Institutional Holidays',
-            subtitle: 'Non-working days observed across all departments',
-            trailing: CleanButton(
-              label: 'Add Holiday',
-              variant: CleanButtonVariant.outline,
-              icon: LucideIcons.plus,
-              size: CleanButtonSize.compact,
-              onPressed: () => _openAddHolidayPanel(collegeId),
-            ),
-            child: _loading
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: ShadSkeleton(height: 120),
-                  )
-                : CatalystDataTable<Map<String, dynamic>>(
-                    items: _holidays,
-                    embedded: true,
-                    pageSize: 6,
-                    emptyTitle: 'No holidays scheduled',
-                    emptyMessage: 'Add public or college holidays here.',
-                    columns: [
-                      CatalystColumn(
-                        label: 'Holiday',
-                        cellBuilder: (_, h) => Text(
-                          h['title'].toString(),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                            color: c.textPrimary,
+              title: 'Academic Holidays & Observances',
+              subtitle:
+                  'College-wide holidays and school non-working days (policy overrides: ${(ref.watch(bootControllerProvider).value?.allowSchoolPolicyOverrides ?? false) ? 'Enabled' : 'Super Admin Only'})',
+              trailing: CleanButton(
+                label: 'Add Holiday',
+                variant: CleanButtonVariant.outline,
+                icon: LucideIcons.plus,
+                size: CleanButtonSize.compact,
+                onPressed: () => _openAddHolidayPanel(schoolId),
+              ),
+              child: _loading
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: ShadSkeleton(height: 120),
+                    )
+                  : CatalystDataTable<Map<String, dynamic>>(
+                      items: _holidays,
+                      embedded: true,
+                      pageSize: 6,
+                      emptyTitle: 'No holidays scheduled',
+                      emptyMessage: 'Add public, college, or school holidays here.',
+                      columns: [
+                        CatalystColumn(
+                          label: 'Holiday',
+                          cellBuilder: (_, h) => Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                h['title'].toString(),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              if (h['school_id'] == null) ...[
+                                const SizedBox(width: 8),
+                                const CleanStatusBadge(
+                                  label: 'College-wide',
+                                  tone: CleanStatusTone.blue,
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                      ),
                       CatalystColumn(
                         label: 'Date',
                         numeric: true,

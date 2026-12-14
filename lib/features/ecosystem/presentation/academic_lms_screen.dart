@@ -123,8 +123,8 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -134,7 +134,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
     });
     try {
       final repo = ref.read(ecosystemRepositoryProvider);
-      final list = await repo.fetchAssignments(collegeId);
+      final list = await repo.fetchAssignments(schoolId);
       final mySubs = <String, Map<String, dynamic>>{};
       if (!widget.isStaff) {
         final stuId = await ref
@@ -160,7 +160,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
     }
   }
 
-  Future<void> _createAssignmentPanel(String collegeId) async {
+  Future<void> _createAssignmentPanel(String schoolId) async {
     final subjects = ref.read(subjectsProvider).value ?? [];
     final sections = ref.read(sectionsProvider).value ?? [];
     final classMap = {
@@ -234,50 +234,46 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
             hint: 'Submission rules, format, and rubric notes...',
           ),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 480,
+            flexes: const [1, 2],
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              SizedBox(
-                width: 130,
-                child: CatalystTextField(
-                  controller: marksCtrl,
-                  label: 'Max Marks',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: marksCtrl,
+                label: 'Max Marks',
+                keyboardType: TextInputType.number,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Submission Deadline',
-                      style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
-                            color: ctx.clean.textPrimary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                    ),
-                    const SizedBox(height: 6),
-                    CleanButton(
-                      label: fmtDue(dueAt),
-                      icon: LucideIcons.calendarClock,
-                      variant: CleanButtonVariant.outline,
-                      fullWidth: true,
-                      onPressed: () async {
-                        final picked = await showCleanDateTimePanel(
-                          context: ctx,
-                          initialDateTime: dueAt,
-                          title: 'Select Due Date & Time',
-                          subtitle: 'Choose the deadline for student submissions',
-                          includeTime: true,
-                          allowPastDates: false,
-                          applyLabel: 'Set Deadline',
-                        );
-                        if (picked != null) setD(() => dueAt = picked);
-                      },
-                    ),
-                  ],
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Submission Deadline',
+                    style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                          color: ctx.clean.textPrimary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                  const SizedBox(height: 6),
+                  CleanButton(
+                    label: fmtDue(dueAt),
+                    icon: LucideIcons.calendarClock,
+                    variant: CleanButtonVariant.outline,
+                    fullWidth: true,
+                    onPressed: () async {
+                      final picked = await showCleanDateTimePanel(
+                        context: ctx,
+                        initialDateTime: dueAt,
+                        title: 'Select Due Date & Time',
+                        subtitle: 'Choose the deadline for student submissions',
+                        includeTime: true,
+                        allowPastDates: false,
+                        applyLabel: 'Set Deadline',
+                      );
+                      if (picked != null) setD(() => dueAt = picked);
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -321,6 +317,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
             const SizedBox(width: 10),
             CleanButton(
               label: 'Confirm & Publish',
+              variant: CleanButtonVariant.success,
               icon: LucideIcons.check,
               isLoading: saving,
               onPressed: !valid
@@ -334,7 +331,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createAssignment(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               subjectId: subId,
                               sectionId: secId,
                               facultyId: facId,
@@ -374,7 +371,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
   }
 
   Future<void> _studentSubmitPanel(
-      String collegeId, Map<String, dynamic> a) async {
+      String schoolId, Map<String, dynamic> a) async {
     final textCtrl = TextEditingController();
     PlatformFile? picked;
     var confirmed = false;
@@ -471,7 +468,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
                       await ref
                           .read(ecosystemRepositoryProvider)
                           .submitAssignment(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             assignmentId: a['id'].toString(),
                             submissionText: textCtrl.text.trim(),
                             fileBytes: bytes,
@@ -702,7 +699,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final filtered = _filtered;
 
     final showFilters =
@@ -727,7 +724,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
                       label: 'New Assignment',
                       icon: LucideIcons.plus,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _createAssignmentPanel(collegeId),
+                      onPressed: () => _createAssignmentPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -842,7 +839,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
                                         : 'Resubmit',
                                     size: CleanButtonSize.compact,
                                     onPressed: () =>
-                                        _studentSubmitPanel(collegeId, a),
+                                        _studentSubmitPanel(schoolId, a),
                                   );
                           },
                         ),
@@ -896,7 +893,7 @@ class _AssignmentsTabState extends ConsumerState<_AssignmentsTab> {
                                               : 'Resubmit',
                                           size: CleanButtonSize.compact,
                                           onPressed: () =>
-                                              _studentSubmitPanel(collegeId, a),
+                                              _studentSubmitPanel(schoolId, a),
                                         ),
                                 ],
                               ),
@@ -944,8 +941,8 @@ class _StudyMaterialsTabState extends ConsumerState<_StudyMaterialsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -956,7 +953,7 @@ class _StudyMaterialsTabState extends ConsumerState<_StudyMaterialsTab> {
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchStudyMaterials(collegeId);
+          .fetchStudyMaterials(schoolId);
       if (mounted) setState(() => _items = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -965,7 +962,7 @@ class _StudyMaterialsTabState extends ConsumerState<_StudyMaterialsTab> {
     }
   }
 
-  Future<void> _uploadMaterialPanel(String collegeId) async {
+  Future<void> _uploadMaterialPanel(String schoolId) async {
     final subjects = ref.read(subjectsProvider).value ?? [];
     if (subjects.isEmpty) {
       CatalystToast.show(context, 'Configure subjects first.',
@@ -1023,23 +1020,19 @@ class _StudyMaterialsTabState extends ConsumerState<_StudyMaterialsTab> {
             onChanged: (_) => setD(() {}),
           ),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
+            flexes: const [1, 2],
             children: [
-              SizedBox(
-                width: 110,
-                child: CatalystTextField(
-                  controller: unitCtrl,
-                  label: 'Unit No',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: unitCtrl,
+                label: 'Unit No',
+                keyboardType: TextInputType.number,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: urlCtrl,
-                  label: 'External URL (optional)',
-                  hint: 'https://...',
-                ),
+              CatalystTextField(
+                controller: urlCtrl,
+                label: 'External URL (optional)',
+                hint: 'https://...',
               ),
             ],
           ),
@@ -1112,7 +1105,7 @@ class _StudyMaterialsTabState extends ConsumerState<_StudyMaterialsTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createStudyMaterial(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               subjectId: subId,
                               title: titleCtrl.text.trim(),
                               materialType: type,
@@ -1184,7 +1177,7 @@ class _StudyMaterialsTabState extends ConsumerState<_StudyMaterialsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final filtered = _filtered;
 
     final showFilters = _items.isNotEmpty ||
@@ -1209,7 +1202,7 @@ class _StudyMaterialsTabState extends ConsumerState<_StudyMaterialsTab> {
                       label: 'Upload Resource',
                       icon: LucideIcons.upload,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _uploadMaterialPanel(collegeId),
+                      onPressed: () => _uploadMaterialPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -1402,8 +1395,8 @@ class _SyllabusProgressTabState extends ConsumerState<_SyllabusProgressTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1414,7 +1407,7 @@ class _SyllabusProgressTabState extends ConsumerState<_SyllabusProgressTab> {
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchSyllabusProgress(collegeId);
+          .fetchSyllabusProgress(schoolId);
       if (mounted) setState(() => _rows = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -1423,7 +1416,7 @@ class _SyllabusProgressTabState extends ConsumerState<_SyllabusProgressTab> {
     }
   }
 
-  Future<void> _updatePanel(String collegeId) async {
+  Future<void> _updatePanel(String schoolId) async {
     final assigns = ref.read(teachingAssignmentsProvider).value ?? [];
     if (assigns.isEmpty) {
       CatalystToast.show(context, 'Create a teaching assignment first.',
@@ -1500,31 +1493,27 @@ class _SyllabusProgressTabState extends ConsumerState<_SyllabusProgressTab> {
               onChanged: (v) => setD(() => unitId = v),
             ),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
+            flexes: const [2, 1],
             children: [
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Coverage Status',
-                  value: status,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(
-                        value: 'not_started', label: 'Not Started'),
-                    CleanDropdownOption(
-                        value: 'in_progress', label: 'In Progress'),
-                    CleanDropdownOption(value: 'completed', label: 'Completed'),
-                  ],
-                  onChanged: (v) => setD(() => status = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Coverage Status',
+                value: status,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(
+                      value: 'not_started', label: 'Not Started'),
+                  CleanDropdownOption(
+                      value: 'in_progress', label: 'In Progress'),
+                  CleanDropdownOption(value: 'completed', label: 'Completed'),
+                ],
+                onChanged: (v) => setD(() => status = v),
               ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 130,
-                child: CatalystTextField(
-                  controller: hrsCtrl,
-                  label: 'Completed Hrs',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: hrsCtrl,
+                label: 'Completed Hrs',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -1584,7 +1573,7 @@ class _SyllabusProgressTabState extends ConsumerState<_SyllabusProgressTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .upsertSyllabusProgress(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               teachingAssignmentId: assign['id'].toString(),
                               syllabusUnitId: unitId!,
                               status: status,
@@ -1645,7 +1634,7 @@ class _SyllabusProgressTabState extends ConsumerState<_SyllabusProgressTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final filtered = _filtered;
 
     final showFilters = _rows.isNotEmpty ||
@@ -1670,7 +1659,7 @@ class _SyllabusProgressTabState extends ConsumerState<_SyllabusProgressTab> {
                       label: 'Update Coverage',
                       icon: LucideIcons.listChecks,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _updatePanel(collegeId),
+                      onPressed: () => _updatePanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -1891,8 +1880,8 @@ class _CourseRegistrationTabState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1910,7 +1899,7 @@ class _CourseRegistrationTabState
       _studentId = stuId;
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchCourseRegistrations(collegeId, studentId: stuId);
+          .fetchCourseRegistrations(schoolId, studentId: stuId);
       if (mounted) setState(() => _regs = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -1919,7 +1908,7 @@ class _CourseRegistrationTabState
     }
   }
 
-  Future<void> _registerPanel(String collegeId) async {
+  Future<void> _registerPanel(String schoolId) async {
     if (_studentId == null) return;
     final terms = ref.read(termsProvider).value ?? [];
     final subjects = ref.read(subjectsProvider).value ?? [];
@@ -2030,7 +2019,7 @@ class _CourseRegistrationTabState
                       await ref
                           .read(ecosystemRepositoryProvider)
                           .registerStudentCourse(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             studentId: _studentId!,
                             termId: termId,
                             subjectId: subId,
@@ -2130,6 +2119,8 @@ class _CourseRegistrationTabState
           const SizedBox(width: 10),
           CleanButton(
             label: 'Confirm Approval',
+            variant: CleanButtonVariant.success,
+            icon: LucideIcons.check,
             isLoading: saving,
             onPressed: (!confirmed || saving)
                 ? null
@@ -2181,7 +2172,7 @@ class _CourseRegistrationTabState
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final filtered = _filtered;
 
     final showFilters = _regs.isNotEmpty || _searchCtrl.text.isNotEmpty;
@@ -2204,7 +2195,7 @@ class _CourseRegistrationTabState
                       label: 'Register Course',
                       icon: LucideIcons.plus,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _registerPanel(collegeId),
+                      onPressed: () => _registerPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -2295,6 +2286,8 @@ class _CourseRegistrationTabState
                                 r['status'] == 'registered') {
                               return CleanButton(
                                 label: 'Approve',
+                                variant: CleanButtonVariant.successOutline,
+                                icon: LucideIcons.check,
                                 size: CleanButtonSize.compact,
                                 onPressed: () => _confirmApprovePanel(r),
                               );
@@ -2341,6 +2334,8 @@ class _CourseRegistrationTabState
                                   alignment: Alignment.centerRight,
                                   child: CleanButton(
                                     label: 'Approve',
+                                    variant: CleanButtonVariant.successOutline,
+                                    icon: LucideIcons.check,
                                     size: CleanButtonSize.compact,
                                     onPressed: () => _confirmApprovePanel(r),
                                   ),
@@ -2390,8 +2385,8 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -2401,7 +2396,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
     });
     try {
       final list =
-          await ref.read(ecosystemRepositoryProvider).fetchMentorGroups(collegeId);
+          await ref.read(ecosystemRepositoryProvider).fetchMentorGroups(schoolId);
       if (mounted) setState(() => _groups = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -2410,7 +2405,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
     }
   }
 
-  Future<void> _assignMentorPanel(String collegeId) async {
+  Future<void> _assignMentorPanel(String schoolId) async {
     final faculty = ref.read(facultyListProvider).value ?? [];
     final students = ref.read(studentsListProvider).value ?? [];
     if (faculty.isEmpty || students.isEmpty) {
@@ -2506,7 +2501,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
                       await ref
                           .read(ecosystemRepositoryProvider)
                           .assignMentor(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             facultyId: facId,
                             studentId: stuId,
                           );
@@ -2537,7 +2532,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
   }
 
   Future<void> _logMeetingPanel(
-      String collegeId, Map<String, dynamic> grp) async {
+      String schoolId, Map<String, dynamic> grp) async {
     final summaryCtrl = TextEditingController();
     final actionCtrl = TextEditingController();
     var confirmed = false;
@@ -2616,7 +2611,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .logMentorMeeting(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               mentorGroupId: grp['id'].toString(),
                               summary: summaryCtrl.text.trim(),
                               actionItems: actionCtrl.text.trim(),
@@ -2726,7 +2721,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final filtered = _filtered;
 
     final showFilters = _groups.isNotEmpty || _searchCtrl.text.isNotEmpty;
@@ -2749,7 +2744,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
                       label: 'Assign Mentor',
                       icon: LucideIcons.userCheck,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _assignMentorPanel(collegeId),
+                      onPressed: () => _assignMentorPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -2783,7 +2778,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
                       embedded: true,
                       emptyTitle: 'No Mentor Mappings Yet',
                       emptyMessage:
-                          'College Admin assigns faculty mentors to student batches.',
+                          'School Admin assigns faculty mentors to student batches.',
                       columns: [
                         CatalystColumn<Map<String, dynamic>>(
                           label: 'Faculty Mentor',
@@ -2843,7 +2838,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
                                   label: 'Log Meeting',
                                   size: CleanButtonSize.compact,
                                   onPressed: () =>
-                                      _logMeetingPanel(collegeId, g),
+                                      _logMeetingPanel(schoolId, g),
                                 ),
                             ],
                           ),
@@ -2890,7 +2885,7 @@ class _MentorMenteeTabState extends ConsumerState<_MentorMenteeTab> {
                                           label: 'Log Meeting',
                                           size: CleanButtonSize.compact,
                                           onPressed: () =>
-                                              _logMeetingPanel(collegeId, g),
+                                              _logMeetingPanel(schoolId, g),
                                         ),
                                     ],
                                   ),

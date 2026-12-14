@@ -21,21 +21,21 @@ Deno.serve(async (req: Request) => {
     const { caller, error: authErr } = await authenticateCaller(req, adminClient);
     if (authErr || !caller) return authErr!;
 
-    if (caller.role !== "super_admin" && caller.role !== "college_admin") {
-      return errorResponse("Only College Admin or Super Admin can export institutional data", 403, "FORBIDDEN");
+    if (caller.role !== "super_admin" && caller.role !== "school_admin") {
+      return errorResponse("Only School Admin or Super Admin can export school data", 403, "FORBIDDEN");
     }
 
     const body = await req.json().catch(() => ({}));
-    const collegeId = String(body.college_id || caller.college_id || "").trim();
-    if (!collegeId) {
-      return errorResponse("college_id is required", 400);
+    const schoolId = String(body.school_id || caller.school_id || "").trim();
+    if (!schoolId) {
+      return errorResponse("school_id is required", 400);
     }
-    if (caller.role === "college_admin" && caller.college_id !== collegeId) {
-      return errorResponse("Cannot export another college's data", 403, "FORBIDDEN");
+    if (caller.role === "school_admin" && caller.school_id !== schoolId) {
+      return errorResponse("Cannot export another school's data", 403, "FORBIDDEN");
     }
 
     const [
-      { data: college },
+      { data: school },
       { data: departments },
       { data: programs },
       { data: subjects },
@@ -43,29 +43,29 @@ Deno.serve(async (req: Request) => {
       { data: students },
       { data: exams },
     ] = await Promise.all([
-      adminClient.from("colleges").select("*").eq("id", collegeId).single(),
-      adminClient.from("departments").select("*").eq("college_id", collegeId),
-      adminClient.from("programs").select("*").eq("college_id", collegeId),
-      adminClient.from("subjects").select("*").eq("college_id", collegeId),
-      adminClient.from("faculty").select("*, profiles(full_name, email, phone)").eq("college_id", collegeId),
-      adminClient.from("students").select("*, profiles(full_name, email, phone)").eq("college_id", collegeId),
-      adminClient.from("exams").select("*").eq("college_id", collegeId),
+      adminClient.from("schools").select("*").eq("id", schoolId).single(),
+      adminClient.from("departments").select("*").eq("school_id", schoolId),
+      adminClient.from("programs").select("*").eq("school_id", schoolId),
+      adminClient.from("subjects").select("*").eq("school_id", schoolId),
+      adminClient.from("faculty").select("*, profiles(full_name, email, phone)").eq("school_id", schoolId),
+      adminClient.from("students").select("*, profiles(full_name, email, phone)").eq("school_id", schoolId),
+      adminClient.from("exams").select("*").eq("school_id", schoolId),
     ]);
 
     await adminClient.from("audit_logs").insert({
       actor_id: caller.id,
       actor_role: caller.role,
-      college_id: collegeId,
-      action: "EXPORT_COLLEGE_DATA",
-      entity: "colleges",
-      entity_id: collegeId,
+      school_id: schoolId,
+      action: "EXPORT_SCHOOL_DATA",
+      entity: "schools",
+      entity_id: schoolId,
       ip_address: getClientIp(req),
       user_agent: req.headers.get("user-agent"),
     });
 
     return jsonResponse({
       exported_at: new Date().toISOString(),
-      college,
+      school,
       counts: {
         departments: departments?.length ?? 0,
         programs: programs?.length ?? 0,

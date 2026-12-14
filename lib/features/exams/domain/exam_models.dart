@@ -7,7 +7,7 @@ part 'exam_models.g.dart';
 abstract class ExamItem with _$ExamItem {
   const factory ExamItem({
     required String id,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     @JsonKey(name: 'academic_year_id') required String academicYearId,
     @JsonKey(name: 'term_id') required String termId,
     required String name,
@@ -15,6 +15,7 @@ abstract class ExamItem with _$ExamItem {
     @JsonKey(name: 'start_date') required DateTime startDate,
     @JsonKey(name: 'end_date') required DateTime endDate,
     @JsonKey(name: 'is_published') @Default(false) bool isPublished,
+    @Default('scheduled') String status,
   }) = _ExamItem;
 
   factory ExamItem.fromJson(Map<String, dynamic> json) =>

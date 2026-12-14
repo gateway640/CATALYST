@@ -9,7 +9,7 @@ import {
 } from "../_shared/edge_utils.ts";
 
 interface ImpersonatePayload {
-  college_id: string;
+  school_id: string;
   action: "start" | "stop";
   reason?: string;
 }
@@ -28,46 +28,48 @@ Deno.serve(async (req: Request) => {
     if (authErr || !caller) return authErr!;
 
     if (caller.role !== "super_admin") {
-      return errorResponse("Only Super Admin can impersonate a college", 403, "FORBIDDEN");
+      return errorResponse("Only Super Admin can impersonate a school", 403, "FORBIDDEN");
     }
 
     const body = (await req.json()) as ImpersonatePayload;
-    const collegeId = (body.college_id ?? "").trim();
-    if (!collegeId || (body.action !== "start" && body.action !== "stop")) {
-      return errorResponse("college_id and action (start|stop) are required", 400);
+    const schoolId = (body.school_id ?? "").trim();
+    if (!schoolId || (body.action !== "start" && body.action !== "stop")) {
+      return errorResponse("school_id and action (start|stop) are required", 400);
     }
 
-    const { data: college } = await adminClient
-      .from("colleges")
-      .select("id, name, code, contact_email, contact_phone, pin_length, attendance_threshold_pct")
-      .eq("id", collegeId)
+    const { data: school } = await adminClient
+      .from("schools")
+      .select("*")
+      .eq("id", schoolId)
       .is("deleted_at", null)
       .maybeSingle();
 
-    if (!college) {
-      return errorResponse("College not found", 404);
+    if (!school) {
+      return errorResponse("School not found", 404);
     }
-
-    const { data: settings } = await adminClient
-      .from("college_settings")
-      .select("*")
-      .eq("college_id", collegeId)
-      .maybeSingle();
 
     const { data: admins } = await adminClient
       .from("profiles")
       .select("id, full_name, email, status, last_login_at")
-      .eq("college_id", collegeId)
-      .eq("role", "college_admin")
+      .eq("school_id", schoolId)
+      .eq("role", "school_admin")
       .is("deleted_at", null);
+
+    await adminClient.from("impersonation_sessions").insert({
+      super_admin_id: caller.id,
+      school_id: schoolId,
+      target_profile_id: admins?.[0]?.id ?? null,
+      reason: body.reason?.trim() || "Chairperson inspection",
+      ...(body.action === "stop" ? { ended_at: new Date().toISOString() } : {}),
+    });
 
     await adminClient.from("audit_logs").insert({
       actor_id: caller.id,
       actor_role: caller.role,
-      college_id: collegeId,
+      school_id: schoolId,
       action: body.action === "start" ? "IMPERSONATE_START" : "IMPERSONATE_STOP",
-      entity: "colleges",
-      entity_id: collegeId,
+      entity: "schools",
+      entity_id: schoolId,
       after_json: {
         mode: "read_only",
         reason: body.reason?.trim() || "Support inspection",
@@ -78,8 +80,7 @@ Deno.serve(async (req: Request) => {
 
     return jsonResponse({
       read_only: true,
-      college,
-      college_settings: settings,
+      school,
       admins: admins ?? [],
     });
   } catch (err) {

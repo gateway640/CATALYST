@@ -3,7 +3,16 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-enum ShadButtonVariant { primary, secondary, outline, ghost, destructive }
+enum ShadButtonVariant {
+  primary,
+  secondary,
+  outline,
+  ghost,
+  destructive,
+  destructiveOutline,
+  success,
+  successOutline,
+}
 
 enum ShadButtonSize { compact, standard, large }
 
@@ -47,22 +56,37 @@ class ShadButton extends StatelessWidget {
       ShadButtonVariant.secondary => (
           c.secondary,
           c.secondaryForeground,
-          Colors.transparent,
+          c.infoBorder,
         ),
       ShadButtonVariant.outline => (
-          Colors.transparent,
+          c.surfaceWhite,
           c.foreground,
-          c.border,
+          c.borderStrong,
         ),
       ShadButtonVariant.ghost => (
           Colors.transparent,
-          c.foreground,
+          c.accentBlue,
           Colors.transparent,
         ),
       ShadButtonVariant.destructive => (
           c.destructive,
           c.destructiveForeground,
           Colors.transparent,
+        ),
+      ShadButtonVariant.destructiveOutline => (
+          c.destructiveBg,
+          c.destructive,
+          c.destructiveBorder,
+        ),
+      ShadButtonVariant.success => (
+          c.success,
+          Colors.white,
+          Colors.transparent,
+        ),
+      ShadButtonVariant.successOutline => (
+          c.successBg,
+          c.success,
+          c.successBorder,
         ),
     };
 

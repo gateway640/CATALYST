@@ -14,17 +14,17 @@ class OperationsRepository {
   OperationsRepository(this._client);
 
   // --- Fees ---
-  Future<List<FeeStructureItem>> fetchFeeStructures(String collegeId) async {
+  Future<List<FeeStructureItem>> fetchFeeStructures(String schoolId) async {
     final res = await _client
         .from('fee_structures')
         .select()
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('due_date', ascending: false);
     return res.map((e) => FeeStructureItem.fromJson(e)).toList();
   }
 
   Future<FeeStructureItem> createFeeStructure({
-    required String collegeId,
+    required String schoolId,
     required String academicYearId,
     required String programId,
     required String name,
@@ -34,7 +34,7 @@ class OperationsRepository {
     final res = await _client
         .from('fee_structures')
         .insert({
-          'college_id': collegeId,
+          'school_id': schoolId,
           'academic_year_id': academicYearId,
           'program_id': programId,
           'name': name.trim(),
@@ -46,8 +46,8 @@ class OperationsRepository {
     return FeeStructureItem.fromJson(res);
   }
 
-  Future<int> allocateFeeToCollegeStudents({
-    required String collegeId,
+  Future<int> allocateFeeToSchoolStudents({
+    required String schoolId,
     required String feeStructureId,
     required double amount,
     required List<String> studentIds,
@@ -58,19 +58,19 @@ class OperationsRepository {
         {
           'fee_structure_id': feeStructureId,
           'student_id': sid,
-          'college_id': collegeId,
+          'school_id': schoolId,
           'assigned_amount': amount,
         }
     ], onConflict: 'fee_structure_id,student_id');
     return studentIds.length;
   }
 
-  Future<List<FeeAllocationItem>> fetchCollegeFeeAllocations(
-      String collegeId) async {
+  Future<List<FeeAllocationItem>> fetchSchoolFeeAllocations(
+      String schoolId) async {
     final res = await _client
         .from('fee_allocations')
         .select('*, fee_structures(name, total_amount), students(pin_number, profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => FeeAllocationItem.fromJson(e)).toList();
   }
@@ -137,47 +137,48 @@ class OperationsRepository {
   }
 
   // --- Announcements ---
-  Future<List<AnnouncementItem>> fetchAnnouncements(String collegeId) async {
-    if (collegeId.isEmpty) return [];
+  Future<List<AnnouncementItem>> fetchAnnouncements(String schoolId) async {
+    if (schoolId.isEmpty) return [];
     final res = await _client
         .from('announcements')
         .select()
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('published_at', ascending: false);
     return res.map((e) => AnnouncementItem.fromJson(e)).toList();
   }
 
   // --- Certificates ---
   Future<List<Map<String, dynamic>>> fetchCertificateTemplates(
-      String collegeId) async {
-    final res = await _client
-        .from('certificate_templates')
-        .select()
-        .eq('college_id', collegeId)
-        .order('name');
+      String schoolId) async {
+    final query = _client.from('certificate_templates').select();
+    final res = schoolId.isEmpty
+        ? await query.isFilter('school_id', null).order('name')
+        : await query
+            .or('school_id.is.null,school_id.eq.$schoolId')
+            .order('name');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createCertificateTemplate({
-    required String collegeId,
+    required String? schoolId,
     required String name,
     required String templateType,
     required String templateHtml,
   }) async {
     await _client.from('certificate_templates').insert({
-      'college_id': collegeId,
+      'school_id': (schoolId == null || schoolId.isEmpty) ? null : schoolId,
       'name': name.trim(),
       'template_type': templateType,
       'template_html': templateHtml,
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchCollegeCertificates(
-      String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchSchoolCertificates(
+      String schoolId) async {
     final res = await _client
         .from('issued_certificates')
         .select('*, certificate_templates(name, template_type), students(pin_number, profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }

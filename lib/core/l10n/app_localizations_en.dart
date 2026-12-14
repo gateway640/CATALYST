@@ -24,7 +24,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailLabel => 'Email address';
 
   @override
-  String get collegeCodeLabel => 'College code';
+  String get schoolCodeLabel => 'School code';
 
   @override
   String get pinLabel => 'Student PIN';
@@ -77,7 +77,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dashboardNav => 'Dashboard';
 
   @override
-  String get collegesNav => 'Colleges';
+  String get schoolsNav => 'Schools';
 
   @override
   String get maintenanceNav => 'Maintenance';

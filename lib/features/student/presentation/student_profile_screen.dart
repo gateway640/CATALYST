@@ -65,8 +65,8 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
 
   Future<void> _uploadDocDialog() async {
     final stu = _student;
-    final collegeId = ref.read(collegeIdProvider);
-    if (stu == null || collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (stu == null || schoolId == null) return;
 
     final c = context.clean;
     final titleCtrl = TextEditingController();
@@ -155,7 +155,7 @@ class _StudentProfileScreenState extends ConsumerState<StudentProfileScreen> {
     try {
       final bytes = await picked.readAsBytes();
       await ref.read(academicRepositoryProvider).uploadStudentDocument(
-            collegeId: collegeId,
+            schoolId: schoolId,
             studentId: stu.id,
             title: titleCtrl.text.trim(),
             documentType: docType,

@@ -143,8 +143,8 @@ class _FacultyTimetableSectionsTabState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -155,7 +155,7 @@ class _FacultyTimetableSectionsTabState
     try {
       final repo = ref.read(attendanceRepositoryProvider);
       final facId = await repo.fetchFacultyIdForCurrentUser();
-      final all = await repo.fetchTimetables(collegeId);
+      final all = await repo.fetchTimetables(schoolId);
       final filtered = facId == null
           ? all
           : all.where((e) => e['faculty_id'] == facId).toList();
@@ -346,7 +346,7 @@ class _FacultyTimetableSectionsTabState
                       embedded: true,
                       emptyTitle: 'No Assigned Timetable Slots',
                       emptyMessage:
-                          'Contact your College Admin to publish your timetable.',
+                          'Contact your School Admin to publish your timetable.',
                       columns: [
                         CatalystColumn<Map<String, dynamic>>(
                           label: 'Day & Slot',
@@ -448,8 +448,8 @@ class _QuestionBankPapersTabState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -459,8 +459,8 @@ class _QuestionBankPapersTabState
     });
     try {
       final repo = ref.read(examRepositoryProvider);
-      final b = await repo.fetchQuestionBanks(collegeId);
-      final p = await repo.fetchQuestionPapers(collegeId);
+      final b = await repo.fetchQuestionBanks(schoolId);
+      final p = await repo.fetchQuestionPapers(schoolId);
       if (mounted) {
         setState(() {
           _banks = b;
@@ -475,8 +475,8 @@ class _QuestionBankPapersTabState
   }
 
   Future<void> _openBankQuestionsPanel(Map<String, dynamic> bank) async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     final repo = ref.read(examRepositoryProvider);
     var questions = await repo.fetchQuestions(bank['id'].toString());
     if (!mounted) return;
@@ -531,55 +531,47 @@ class _QuestionBankPapersTabState
             onChanged: (_) => setD(() {}),
           ),
           const SizedBox(height: 12),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
+            flexes: const [2, 1],
             children: [
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Question Type',
-                  value: qType,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(value: 'mcq', label: 'MCQ'),
-                    CleanDropdownOption(value: 'short', label: 'Short Answer'),
-                    CleanDropdownOption(value: 'long', label: 'Essay'),
-                  ],
-                  onChanged: (v) => setD(() => qType = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Question Type',
+                value: qType,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(value: 'mcq', label: 'MCQ'),
+                  CleanDropdownOption(value: 'short', label: 'Short Answer'),
+                  CleanDropdownOption(value: 'long', label: 'Essay'),
+                ],
+                onChanged: (v) => setD(() => qType = v),
               ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 110,
-                child: CatalystTextField(
-                  controller: marksCtrl,
-                  label: 'Marks',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: marksCtrl,
+                label: 'Marks',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
           if (qType == 'mcq') ...[
             const SizedBox(height: 12),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 420,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                    child: CatalystTextField(
-                        controller: optACtrl, label: 'Option A')),
-                const SizedBox(width: 8),
-                Expanded(
-                    child: CatalystTextField(
-                        controller: optBCtrl, label: 'Option B')),
+                CatalystTextField(controller: optACtrl, label: 'Option A'),
+                CatalystTextField(controller: optBCtrl, label: 'Option B'),
               ],
             ),
             const SizedBox(height: 8),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 420,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                    child: CatalystTextField(
-                        controller: optCCtrl, label: 'Option C')),
-                const SizedBox(width: 8),
-                Expanded(
-                    child: CatalystTextField(
-                        controller: optDCtrl, label: 'Option D')),
+                CatalystTextField(controller: optCCtrl, label: 'Option C'),
+                CatalystTextField(controller: optDCtrl, label: 'Option D'),
               ],
             ),
             const SizedBox(height: 12),
@@ -635,7 +627,7 @@ class _QuestionBankPapersTabState
                           : <String>[];
                       try {
                         await repo.createQuestion(
-                          collegeId: collegeId,
+                          schoolId: schoolId,
                           bankId: bank['id'].toString(),
                           questionText: qCtrl.text.trim(),
                           questionType: qType,
@@ -688,7 +680,7 @@ class _QuestionBankPapersTabState
     optDCtrl.dispose();
   }
 
-  Future<void> _createBankPanel(String collegeId) async {
+  Future<void> _createBankPanel(String schoolId) async {
     final subjects = ref.read(subjectsProvider).value ?? [];
     if (subjects.isEmpty) return;
     var subId = subjects.first.id;
@@ -751,7 +743,7 @@ class _QuestionBankPapersTabState
                         await ref
                             .read(examRepositoryProvider)
                             .createQuestionBank(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               subjectId: subId,
                               title: tCtrl.text.trim(),
                             );
@@ -777,7 +769,7 @@ class _QuestionBankPapersTabState
     tCtrl.dispose();
   }
 
-  Future<void> _createNormalPaperPanel(String collegeId) async {
+  Future<void> _createNormalPaperPanel(String schoolId) async {
     final subjects = ref.read(subjectsProvider).value ?? [];
     if (subjects.isEmpty) {
       CatalystToast.show(context, 'Configure subjects first.',
@@ -826,22 +818,18 @@ class _QuestionBankPapersTabState
           const SizedBox(height: 14),
           CatalystTextField(controller: titleCtrl, label: 'Paper Title'),
           const SizedBox(height: 14),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: durCtrl,
-                  label: 'Duration (min)',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: durCtrl,
+                label: 'Duration (min)',
+                keyboardType: TextInputType.number,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: marksCtrl,
-                  label: 'Total Marks',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: marksCtrl,
+                label: 'Total Marks',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -963,7 +951,7 @@ class _QuestionBankPapersTabState
                       }
 
                       await repo.createQuestionPaper(
-                        collegeId: collegeId,
+                        schoolId: schoolId,
                         subjectId: subId,
                         title: titleCtrl.text.trim(),
                         kind: 'normal',
@@ -1028,12 +1016,12 @@ class _QuestionBankPapersTabState
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final subjects = ref.watch(subjectsProvider).value ?? [];
     final collegeName =
-        ref.watch(collegeProfileProvider).value?['name']?.toString() ??
+        ref.watch(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     final q = _searchCtrl.text.trim().toLowerCase();
     final filteredPapers = q.isEmpty
@@ -1064,7 +1052,7 @@ class _QuestionBankPapersTabState
               size: CleanButtonSize.compact,
               icon: LucideIcons.plus,
               onPressed:
-                  subjects.isEmpty ? null : () => _createBankPanel(collegeId),
+                  subjects.isEmpty ? null : () => _createBankPanel(schoolId),
             ),
             child: _loading
                 ? const Padding(
@@ -1136,7 +1124,7 @@ class _QuestionBankPapersTabState
                 label: 'Build Question Paper',
                 size: CleanButtonSize.compact,
                 icon: LucideIcons.filePlus,
-                onPressed: () => _createNormalPaperPanel(collegeId),
+                onPressed: () => _createNormalPaperPanel(schoolId),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1266,8 +1254,8 @@ class _ModelPapersTabState extends ConsumerState<_ModelPapersTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1277,7 +1265,7 @@ class _ModelPapersTabState extends ConsumerState<_ModelPapersTab> {
     });
     try {
       final rows =
-          await ref.read(examRepositoryProvider).fetchModelPapers(collegeId);
+          await ref.read(examRepositoryProvider).fetchModelPapers(schoolId);
       if (mounted) setState(() => _papers = rows);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -1286,7 +1274,7 @@ class _ModelPapersTabState extends ConsumerState<_ModelPapersTab> {
     }
   }
 
-  Future<void> _uploadPdfPanel(String collegeId) async {
+  Future<void> _uploadPdfPanel(String schoolId) async {
     final classes = ref.read(classesProvider).value ?? [];
     final subjects = ref.read(subjectsProvider).value ?? [];
     if (classes.isEmpty || subjects.isEmpty) {
@@ -1377,7 +1365,7 @@ class _ModelPapersTabState extends ConsumerState<_ModelPapersTab> {
                       setD(() => saving = true);
                       try {
                         await ref.read(examRepositoryProvider).uploadModelPaper(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               classId: classId,
                               subjectId: subId,
                               title: titleCtrl.text.trim(),
@@ -1434,8 +1422,8 @@ class _ModelPapersTabState extends ConsumerState<_ModelPapersTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    final schoolId = ref.watch(schoolIdProvider);
+    if (schoolId == null) return const SizedBox.shrink();
     final showFilters =
         _papers.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
@@ -1454,7 +1442,7 @@ class _ModelPapersTabState extends ConsumerState<_ModelPapersTab> {
               label: 'Upload PDF Paper',
               icon: LucideIcons.upload,
               size: CleanButtonSize.compact,
-              onPressed: () => _uploadPdfPanel(collegeId),
+              onPressed: () => _uploadPdfPanel(schoolId),
             ),
             child: _loading
                 ? const Padding(
@@ -1588,8 +1576,8 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1599,7 +1587,7 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
     });
     try {
       final rows =
-          await ref.read(examRepositoryProvider).fetchQuizzes(collegeId);
+          await ref.read(examRepositoryProvider).fetchQuizzes(schoolId);
       if (mounted) setState(() => _quizzes = rows);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -1608,7 +1596,7 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
     }
   }
 
-  Future<void> _createQuizPanel(String collegeId) async {
+  Future<void> _createQuizPanel(String schoolId) async {
     final subjects = ref.read(subjectsProvider).value ?? [];
     final sections = ref.read(sectionsProvider).value ?? [];
     if (subjects.isEmpty) {
@@ -1618,7 +1606,7 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
     }
 
     final repo = ref.read(examRepositoryProvider);
-    final banks = await repo.fetchQuestionBanks(collegeId);
+    final banks = await repo.fetchQuestionBanks(schoolId);
 
     if (!mounted) return;
     var subId = subjects.first.id;
@@ -1736,27 +1724,23 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
           const SizedBox(height: 12),
           CatalystTextField(controller: stemCtrl, label: 'Question Stem'),
           const SizedBox(height: 10),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 420,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                  child: CatalystTextField(
-                      controller: optACtrl, label: 'Option A')),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: CatalystTextField(
-                      controller: optBCtrl, label: 'Option B')),
+              CatalystTextField(controller: optACtrl, label: 'Option A'),
+              CatalystTextField(controller: optBCtrl, label: 'Option B'),
             ],
           ),
           const SizedBox(height: 8),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 420,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                  child: CatalystTextField(
-                      controller: optCCtrl, label: 'Option C')),
-              const SizedBox(width: 8),
-              Expanded(
-                  child: CatalystTextField(
-                      controller: optDCtrl, label: 'Option D')),
+              CatalystTextField(controller: optCCtrl, label: 'Option C'),
+              CatalystTextField(controller: optDCtrl, label: 'Option D'),
             ],
           ),
           const SizedBox(height: 10),
@@ -1832,6 +1816,8 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
             const SizedBox(width: 10),
             CleanButton(
               label: 'Publish Quiz (${draftQuestions.length}Q)',
+              variant: CleanButtonVariant.success,
+              icon: LucideIcons.send,
               isLoading: saving,
               onPressed: !valid
                   ? null
@@ -1839,7 +1825,7 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
                       setD(() => saving = true);
                       try {
                         await repo.createQuiz(
-                          collegeId: collegeId,
+                          schoolId: schoolId,
                           subjectId: subId,
                           sectionId: secVal.isEmpty ? null : secVal,
                           title: titleCtrl.text.trim(),
@@ -1961,8 +1947,8 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    final schoolId = ref.watch(schoolIdProvider);
+    if (schoolId == null) return const SizedBox.shrink();
     final showFilters =
         _quizzes.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
@@ -1981,7 +1967,7 @@ class _FacultyQuizzesTabState extends ConsumerState<_FacultyQuizzesTab> {
               label: 'New Quiz',
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
-              onPressed: () => _createQuizPanel(collegeId),
+              onPressed: () => _createQuizPanel(schoolId),
             ),
             child: _loading
                 ? const Padding(

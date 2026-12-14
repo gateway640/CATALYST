@@ -80,7 +80,7 @@ void main() {
         route: '/a',
       ),
       CatalystNavDestination(
-        label: 'Colleges',
+        label: 'Schools',
         icon: LucideIcons.building2,
         route: '/b',
       ),
@@ -510,7 +510,7 @@ void main() {
                   size: CleanButtonSize.compact,
                   onPressed: () => showCleanSidePanel<void>(
                     context: context,
-                    title: 'Edit College',
+                    title: 'Edit School',
                     subtitle: 'Side panel drawer',
                     builder: (_) => const Text('Side Panel Content'),
                   ),
@@ -531,7 +531,7 @@ void main() {
 
     await tester.tap(find.text('Open Right Panel'));
     await tester.pumpAndSettle();
-    expect(find.text('Edit College'), findsOneWidget);
+    expect(find.text('Edit School'), findsOneWidget);
     expect(find.text('Side Panel Content'), findsOneWidget);
 
     await tester.tap(find.byIcon(LucideIcons.x));
@@ -719,4 +719,195 @@ void main() {
       expect(find.text('GGURPU'), findsOneWidget);
     }
   });
+
+  testWidgets('CatalystAdaptiveShell shows More sheet on mobile when destinations > 4', (tester) async {
+    final destinations = [
+      for (var i = 0; i < 6; i++)
+        CatalystNavDestination(
+          label: 'Item $i',
+          icon: LucideIcons.circle,
+          route: '/r$i',
+          group: 'Core',
+          primaryMobile: i < 4,
+        ),
+    ];
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(size: Size(360, 800)),
+        child: MaterialApp(
+          theme: buildCatalystTheme(Brightness.light),
+          home: CatalystAdaptiveShell(
+            title: 'Home',
+            destinations: destinations,
+            selectedIndex: 0,
+            onSelectIndex: (_) {},
+            userName: 'User',
+            userRoleLabel: 'student',
+            body: const Center(child: Text('Mobile Body')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('More'), findsOneWidget);
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('All Portal Modules'), findsOneWidget);
+    expect(find.text('Item 5'), findsOneWidget);
+  });
+
+  testWidgets('CleanResponsiveRow stacks below breakpoint and lays out row above', (tester) async {
+    Widget buildFor(double w) => MaterialApp(
+          theme: buildCatalystTheme(Brightness.light),
+          home: Scaffold(
+            body: SizedBox(
+              width: w,
+              child: const CleanResponsiveRow(
+                breakpoint: 500,
+                children: [
+                  Text('Field One'),
+                  Text('Field Two'),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(buildFor(360));
+    await tester.pumpAndSettle();
+    final y1Phone = tester.getTopLeft(find.text('Field One')).dy;
+    final y2Phone = tester.getTopLeft(find.text('Field Two')).dy;
+    expect(y2Phone, greaterThan(y1Phone));
+
+    await tester.pumpWidget(buildFor(900));
+    await tester.pumpAndSettle();
+    final y1Tab = tester.getTopLeft(find.text('Field One')).dy;
+    final y2Tab = tester.getTopLeft(find.text('Field Two')).dy;
+    expect(y1Tab, equals(y2Tab));
+  });
+
+  testWidgets('showCleanSidePanel uses bottom sheet on phone and dialog on desktop', (tester) async {
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    Future<void> openPanelAt(Size sz, Key btnKey) async {
+      tester.view.physicalSize = sz;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildCatalystTheme(Brightness.light),
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => CleanButton(
+                key: btnKey,
+                label: 'Open Panel',
+                onPressed: () => showCleanSidePanel<void>(
+                  context: ctx,
+                  title: 'Quick Action',
+                  builder: (_) => const Text('Panel Content'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(btnKey));
+      await tester.pumpAndSettle();
+    }
+
+    await openPanelAt(const Size(360, 780), const ValueKey('btn_phone'));
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Panel Content'), findsOneWidget);
+
+    await tester.tap(find.byIcon(LucideIcons.x));
+    await tester.pumpAndSettle();
+
+    await openPanelAt(const Size(1280, 800), const ValueKey('btn_desktop'));
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Panel Content'), findsOneWidget);
+  });
+
+  testWidgets('AppColors & semantic CleanButton / KpiMetricCard colors render',
+      (tester) async {
+    expect(AppColors.light.primary, const Color(0xFF2563EB));
+    expect(AppColors.light.success, const Color(0xFF059669));
+    expect(AppColors.light.destructive, const Color(0xFFDC2626));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            padding: EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CleanCard(
+                  accentColor: Color(0xFF2563EB),
+                  leadingIcon: LucideIcons.landmark,
+                  title: 'Colored Header Card',
+                  subtitle: 'With Royal Blue top accent strip',
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      CleanButton(
+                        label: 'Primary Blue',
+                        onPressed: _noop,
+                      ),
+                      CleanButton(
+                        label: 'Secondary Ice',
+                        variant: CleanButtonVariant.secondary,
+                        onPressed: _noop,
+                      ),
+                      CleanButton(
+                        label: 'Approve',
+                        variant: CleanButtonVariant.success,
+                        onPressed: _noop,
+                      ),
+                      CleanButton(
+                        label: 'Publish',
+                        variant: CleanButtonVariant.successOutline,
+                        onPressed: _noop,
+                      ),
+                      CleanButton(
+                        label: 'Reject',
+                        variant: CleanButtonVariant.destructiveOutline,
+                        onPressed: _noop,
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 12),
+                KpiMetricCard(
+                  icon: LucideIcons.award,
+                  accentColor: Color(0xFF059669),
+                  value: '94%',
+                  label: 'Pass Rate',
+                  trendText: '+4.2%',
+                  trendPositive: true,
+                  comparisonText: 'vs last semester',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Colored Header Card'), findsOneWidget);
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Reject'), findsOneWidget);
+    expect(find.text('Pass Rate'), findsOneWidget);
+  });
 }
+
+void _noop() {}

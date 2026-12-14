@@ -7,7 +7,7 @@ part 'operations_models.g.dart';
 abstract class FeeStructureItem with _$FeeStructureItem {
   const factory FeeStructureItem({
     required String id,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     @JsonKey(name: 'academic_year_id') required String academicYearId,
     @JsonKey(name: 'program_id') required String programId,
     required String name,
@@ -58,7 +58,7 @@ abstract class FeePaymentItem with _$FeePaymentItem {
 abstract class AnnouncementItem with _$AnnouncementItem {
   const factory AnnouncementItem({
     required String id,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     required String title,
     required String body,
     @JsonKey(name: 'target_scope') @Default('all') String targetScope,

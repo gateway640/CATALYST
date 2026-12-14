@@ -196,13 +196,13 @@ class _AdminExamsValidationTabState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(examRepositoryProvider);
-      final exams = await repo.fetchExams(collegeId);
-      final subs = await repo.fetchCollegeExamSubjects(collegeId);
+      final exams = await repo.fetchExams(schoolId);
+      final subs = await repo.fetchSchoolExamSubjects(schoolId);
       if (mounted) {
         setState(() {
           _exams = exams;
@@ -214,9 +214,9 @@ class _AdminExamsValidationTabState
     }
   }
 
-  Future<void> _openGradingSchemes(String collegeId) async {
+  Future<void> _openGradingSchemes(String schoolId) async {
     final schemes =
-        await ref.read(examRepositoryProvider).fetchGradingSchemes(collegeId);
+        await ref.read(examRepositoryProvider).fetchGradingSchemes(schoolId);
     if (!mounted) return;
     final nameCtrl = TextEditingController(
       text: schemes.isNotEmpty
@@ -300,7 +300,7 @@ class _AdminExamsValidationTabState
                           await ref
                               .read(academicRepositoryProvider)
                               .upsertGradingScheme(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             id: schemes.isNotEmpty
                                 ? schemes.first['id'].toString()
                                 : null,
@@ -341,7 +341,7 @@ class _AdminExamsValidationTabState
     nameCtrl.dispose();
   }
 
-  Future<void> _createExam(String collegeId) async {
+  Future<void> _createExam(String schoolId) async {
     final years = ref.read(academicYearsProvider).value ?? [];
     final terms = ref.read(termsProvider).value ?? [];
     if (years.isEmpty || terms.isEmpty) {
@@ -491,7 +491,7 @@ class _AdminExamsValidationTabState
                         setPanel(() => saving = true);
                         try {
                           await ref.read(examRepositoryProvider).createExam(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 academicYearId: ayId,
                                 termId: termId,
                                 name: nameCtrl.text,
@@ -519,7 +519,7 @@ class _AdminExamsValidationTabState
     nameCtrl.dispose();
   }
 
-  Future<void> _addSubjectToExam(String collegeId, ExamItem exam) async {
+  Future<void> _addSubjectToExam(String schoolId, ExamItem exam) async {
     final subjects = ref.read(subjectsProvider).value ?? [];
     final sections = ref.read(sectionsProvider).value ?? [];
     if (subjects.isEmpty || sections.isEmpty) return;
@@ -583,22 +583,19 @@ class _AdminExamsValidationTabState
             },
           ),
           const SizedBox(height: 12),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
+            spacing: 10,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: maxCtrl,
-                  label: 'Max Marks',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: maxCtrl,
+                label: 'Max Marks',
+                keyboardType: TextInputType.number,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: CatalystTextField(
-                  controller: passCtrl,
-                  label: 'Pass Marks',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: passCtrl,
+                label: 'Pass Marks',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -644,7 +641,7 @@ class _AdminExamsValidationTabState
                               .read(examRepositoryProvider)
                               .createExamSubject(
                                 examId: exam.id,
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 subjectId: subId,
                                 sectionId: secId,
                                 examDate: examDate,
@@ -787,7 +784,8 @@ class _AdminExamsValidationTabState
                 const SizedBox(width: 8),
                 CleanButton(
                   label: 'Return',
-                  variant: CleanButtonVariant.outline,
+                  variant: CleanButtonVariant.destructiveOutline,
+                  icon: LucideIcons.rotateCcw,
                   size: CleanButtonSize.compact,
                   onPressed: (confirmed && !saving)
                       ? () async {
@@ -817,6 +815,8 @@ class _AdminExamsValidationTabState
                 const SizedBox(width: 8),
                 CleanButton(
                   label: 'Approve & Validate',
+                  variant: CleanButtonVariant.success,
+                  icon: LucideIcons.check,
                   size: CleanButtonSize.compact,
                   isLoading: saving,
                   onPressed: confirmed
@@ -858,21 +858,30 @@ class _AdminExamsValidationTabState
       title: 'Publish Examination Results',
       subtitle: '${exam.name} (${exam.examType})',
       summary:
-          'Publishing locks all validated marks, computes totals, SGPA, grades & class ranks, and notifies every enrolled student.',
+          'Publishing locks all validated marks, computes totals, SGPA, grades & class ranks, and notifies every enrolled student (or routes for Super Admin final sign-off if configured).',
       checkboxText:
           'Confirm publishing official results for ${exam.name}.',
       buttonLabel: 'Confirm & Publish',
     );
     if (!ok) return;
     try {
-      final count =
-          await ref.read(examRepositoryProvider).publishExamResults(exam.id);
+      final res =
+          await ref.read(examRepositoryProvider).publishExamWithStatus(exam.id);
       if (mounted) {
-        CatalystToast.show(
-          context,
-          'Exam published ($count student results computed).',
-          tone: CatalystToastTone.success,
-        );
+        if (res['awaiting_super_admin'] == true) {
+          CatalystToast.show(
+            context,
+            'Submitted to Chairperson / Super Admin for final result sign-off.',
+            tone: CatalystToastTone.info,
+          );
+        } else {
+          final count = (res['published_results'] as num?)?.toInt() ?? 0;
+          CatalystToast.show(
+            context,
+            'Exam published ($count student results computed).',
+            tone: CatalystToastTone.success,
+          );
+        }
       }
       _load();
     } catch (e) {
@@ -886,8 +895,8 @@ class _AdminExamsValidationTabState
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    final schoolId = ref.watch(schoolIdProvider);
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -907,13 +916,13 @@ class _AdminExamsValidationTabState
                   variant: CleanButtonVariant.outline,
                   size: CleanButtonSize.compact,
                   icon: LucideIcons.slidersHorizontal,
-                  onPressed: () => _openGradingSchemes(collegeId),
+                  onPressed: () => _openGradingSchemes(schoolId),
                 ),
                 CleanButton(
                   label: 'New Exam',
                   size: CleanButtonSize.compact,
                   icon: LucideIcons.plus,
-                  onPressed: () => _createExam(collegeId),
+                  onPressed: () => _createExam(schoolId),
                 ),
               ],
             ),
@@ -955,12 +964,21 @@ class _AdminExamsValidationTabState
                       ),
                       CatalystColumn(
                         label: 'Status',
-                        cellBuilder: (_, exam) => CleanStatusBadge(
-                          label: exam.isPublished ? 'Published' : 'Draft',
-                          tone: exam.isPublished
-                              ? CleanStatusTone.success
-                              : CleanStatusTone.warning,
-                        ),
+                        cellBuilder: (_, exam) {
+                          final pendingSa = exam.status == 'pending_super_admin';
+                          return CleanStatusBadge(
+                            label: exam.isPublished
+                                ? 'Published'
+                                : pendingSa
+                                    ? 'Pending Chairperson'
+                                    : 'Draft',
+                            tone: exam.isPublished
+                                ? CleanStatusTone.success
+                                : pendingSa
+                                    ? CleanStatusTone.blue
+                                    : CleanStatusTone.warning,
+                          );
+                        },
                       ),
                       CatalystColumn(
                         label: 'Actions',
@@ -973,12 +991,15 @@ class _AdminExamsValidationTabState
                               variant: CleanButtonVariant.outline,
                               size: CleanButtonSize.compact,
                               onPressed: () =>
-                                  _addSubjectToExam(collegeId, exam),
+                                  _addSubjectToExam(schoolId, exam),
                             ),
-                            if (!exam.isPublished) ...[
+                            if (!exam.isPublished &&
+                                exam.status != 'pending_super_admin') ...[
                               const SizedBox(width: 6),
                               CleanButton(
                                 label: 'Publish Results',
+                                variant: CleanButtonVariant.successOutline,
+                                icon: LucideIcons.circleCheckBig,
                                 size: CleanButtonSize.compact,
                                 onPressed: () => _confirmPublishExam(exam),
                               ),
@@ -1001,10 +1022,16 @@ class _AdminExamsValidationTabState
                               ),
                             ),
                             CleanStatusBadge(
-                              label: exam.isPublished ? 'Published' : 'Draft',
+                              label: exam.isPublished
+                                  ? 'Published'
+                                  : exam.status == 'pending_super_admin'
+                                      ? 'Pending Chairperson'
+                                      : 'Draft',
                               tone: exam.isPublished
                                   ? CleanStatusTone.success
-                                  : CleanStatusTone.warning,
+                                  : exam.status == 'pending_super_admin'
+                                      ? CleanStatusTone.blue
+                                      : CleanStatusTone.warning,
                             ),
                           ],
                         ),
@@ -1017,11 +1044,14 @@ class _AdminExamsValidationTabState
                               variant: CleanButtonVariant.outline,
                               size: CleanButtonSize.compact,
                               onPressed: () =>
-                                  _addSubjectToExam(collegeId, exam),
+                                  _addSubjectToExam(schoolId, exam),
                             ),
-                            if (!exam.isPublished)
+                            if (!exam.isPublished &&
+                                exam.status != 'pending_super_admin')
                               CleanButton(
                                 label: 'Publish Results',
+                                variant: CleanButtonVariant.successOutline,
+                                icon: LucideIcons.circleCheckBig,
                                 size: CleanButtonSize.compact,
                                 onPressed: () => _confirmPublishExam(exam),
                               ),
@@ -1161,11 +1191,11 @@ class _AdminResultsCardsTabState extends ConsumerState<_AdminResultsCardsTab> {
   }
 
   Future<void> _loadMeta() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     final examRepo = ref.read(examRepositoryProvider);
-    final exams = await examRepo.fetchExams(collegeId);
-    final revals = await examRepo.fetchCollegeRevaluations(collegeId);
+    final exams = await examRepo.fetchExams(schoolId);
+    final revals = await examRepo.fetchSchoolRevaluations(schoolId);
     if (mounted) {
       setState(() {
         _exams = exams.where((e) => e.isPublished).toList();
@@ -1315,8 +1345,8 @@ class _AdminResultsCardsTabState extends ConsumerState<_AdminResultsCardsTab> {
   Widget build(BuildContext context) {
     final c = context.clean;
     final students = ref.watch(studentsListProvider).value ?? [];
-    final collegeName =
-        ref.watch(collegeProfileProvider).value?['name']?.toString() ??
+    final schoolName =
+        ref.watch(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst Institution';
     final selectedStudent =
         students.where((s) => s.id == _selectedStudentId).firstOrNull;
@@ -1560,8 +1590,8 @@ class _AdminResultsCardsTabState extends ConsumerState<_AdminResultsCardsTab> {
                               onPressed: () async {
                                 final examSubs = await ref
                                     .read(examRepositoryProvider)
-                                    .fetchCollegeExamSubjects(
-                                        selectedStudent.collegeId);
+                                    .fetchSchoolExamSubjects(
+                                        selectedStudent.schoolId);
                                 final schedule = examSubs
                                     .map((e) => {
                                           'subject':
@@ -1573,7 +1603,7 @@ class _AdminResultsCardsTabState extends ConsumerState<_AdminResultsCardsTab> {
                                     .toList();
                                 final bytes =
                                     await CatalystPdfService.buildHallTicketPdf(
-                                  collegeName: collegeName,
+                                  collegeName: schoolName,
                                   examName: 'Current Term Examinations',
                                   studentName: selectedStudent
                                           .profiles?['full_name']
@@ -1660,7 +1690,7 @@ class _AdminResultsCardsTabState extends ConsumerState<_AdminResultsCardsTab> {
                                                 r['id'].toString());
                                         final bytes = await CatalystPdfService
                                             .buildReportCardPdf(
-                                          collegeName: collegeName,
+                                          collegeName: schoolName,
                                           examName:
                                               r['exams']?['name']?.toString() ??
                                                   'Exam',
@@ -1726,13 +1756,13 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(operationsRepositoryProvider);
-      final s = await repo.fetchFeeStructures(collegeId);
-      final a = await repo.fetchCollegeFeeAllocations(collegeId);
+      final s = await repo.fetchFeeStructures(schoolId);
+      final a = await repo.fetchSchoolFeeAllocations(schoolId);
       if (mounted) {
         setState(() {
           _structures = s;
@@ -1744,7 +1774,7 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
     }
   }
 
-  Future<void> _createFeeStructure(String collegeId) async {
+  Future<void> _createFeeStructure(String schoolId) async {
     final years = ref.read(academicYearsProvider).value ?? [];
     final progs = ref.read(programsProvider).value ?? [];
     if (years.isEmpty || progs.isEmpty) {
@@ -1858,7 +1888,7 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
                           await ref
                               .read(operationsRepositoryProvider)
                               .createFeeStructure(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 academicYearId: ayId,
                                 programId: progId,
                                 name: nameCtrl.text,
@@ -1958,6 +1988,8 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
               const SizedBox(width: 8),
               CleanButton(
                 label: 'Confirm Payment',
+                variant: CleanButtonVariant.success,
+                icon: LucideIcons.circleCheckBig,
                 size: CleanButtonSize.compact,
                 isLoading: saving,
                 onPressed: confirmed
@@ -2085,8 +2117,8 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
     final payments = await ref
         .read(operationsRepositoryProvider)
         .fetchPaymentsForAllocation(a.id);
-    final collegeName =
-        ref.read(collegeProfileProvider).value?['name']?.toString() ??
+    final schoolName =
+        ref.read(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
     if (!mounted) return;
 
@@ -2149,7 +2181,7 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
                       onPressed: () async {
                         final bytes =
                             await CatalystPdfService.buildFeeReceiptPdf(
-                          collegeName: collegeName,
+                          collegeName: schoolName,
                           receiptNumber: p.receiptNumber,
                           paymentDate: p.paymentDate
                               .toIso8601String()
@@ -2198,9 +2230,9 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final students = ref.watch(studentsListProvider).value ?? [];
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -2215,7 +2247,7 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
               label: 'New Fee Structure',
               icon: LucideIcons.plus,
               size: CleanButtonSize.compact,
-              onPressed: () => _createFeeStructure(collegeId),
+              onPressed: () => _createFeeStructure(schoolId),
             ),
             child: _loading
                 ? const Padding(
@@ -2286,8 +2318,8 @@ class _AdminFeesTabState extends ConsumerState<_AdminFeesTab> {
                                   if (!ok) return;
                                   final count = await ref
                                       .read(operationsRepositoryProvider)
-                                      .allocateFeeToCollegeStudents(
-                                        collegeId: collegeId,
+                                      .allocateFeeToSchoolStudents(
+                                        schoolId: schoolId,
                                         feeStructureId: fs.id,
                                         amount: fs.totalAmount,
                                         studentIds:
@@ -2459,13 +2491,13 @@ class _AdminCertificatesTabState extends ConsumerState<_AdminCertificatesTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(operationsRepositoryProvider);
-      final t = await repo.fetchCertificateTemplates(collegeId);
-      final c = await repo.fetchCollegeCertificates(collegeId);
+      final t = await repo.fetchCertificateTemplates(schoolId);
+      final c = await repo.fetchSchoolCertificates(schoolId);
       if (mounted) {
         setState(() {
           _templates = t;
@@ -2477,7 +2509,7 @@ class _AdminCertificatesTabState extends ConsumerState<_AdminCertificatesTab> {
     }
   }
 
-  Future<void> _openAddTemplatePanel(String collegeId) async {
+  Future<void> _openAddTemplatePanel(String schoolId) async {
     final nameCtrl = TextEditingController(text: 'Bonafide Certificate');
     var type = 'bonafide';
     var confirmed = false;
@@ -2547,7 +2579,7 @@ class _AdminCertificatesTabState extends ConsumerState<_AdminCertificatesTab> {
                           await ref
                               .read(operationsRepositoryProvider)
                               .createCertificateTemplate(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 name: nameCtrl.text,
                                 templateType: type,
                                 templateHtml:
@@ -2643,6 +2675,8 @@ class _AdminCertificatesTabState extends ConsumerState<_AdminCertificatesTab> {
               const SizedBox(width: 8),
               CleanButton(
                 label: 'Confirm & Issue',
+                variant: CleanButtonVariant.success,
+                icon: LucideIcons.award,
                 size: CleanButtonSize.compact,
                 isLoading: saving,
                 onPressed: confirmed
@@ -2680,12 +2714,12 @@ class _AdminCertificatesTabState extends ConsumerState<_AdminCertificatesTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
-    final collegeName =
-        ref.watch(collegeProfileProvider).value?['name']?.toString() ??
+    final schoolId = ref.watch(schoolIdProvider);
+    final schoolName =
+        ref.watch(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
     final students = ref.watch(studentsListProvider).value ?? [];
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -2705,10 +2739,11 @@ class _AdminCertificatesTabState extends ConsumerState<_AdminCertificatesTab> {
                   variant: CleanButtonVariant.outline,
                   size: CleanButtonSize.compact,
                   icon: LucideIcons.plus,
-                  onPressed: () => _openAddTemplatePanel(collegeId),
+                  onPressed: () => _openAddTemplatePanel(schoolId),
                 ),
                 CleanButton(
                   label: 'Issue Certificate',
+                  variant: CleanButtonVariant.success,
                   size: CleanButtonSize.compact,
                   icon: LucideIcons.award,
                   onPressed: (_templates.isEmpty || students.isEmpty)
@@ -2800,7 +2835,7 @@ class _AdminCertificatesTabState extends ConsumerState<_AdminCertificatesTab> {
                                 onPressed: () async {
                                   final bytes = await CatalystPdfService
                                       .buildCertificatePdf(
-                                    collegeName: collegeName,
+                                    collegeName: schoolName,
                                     certificateTitle: tplName,
                                     studentName: stuName,
                                     pinNumber: pin,
@@ -2824,7 +2859,9 @@ class _AdminCertificatesTabState extends ConsumerState<_AdminCertificatesTab> {
                                 const SizedBox(width: 6),
                                 CleanButton(
                                   label: 'Revoke',
-                                  variant: CleanButtonVariant.destructive,
+                                  variant:
+                                      CleanButtonVariant.destructiveOutline,
+                                  icon: LucideIcons.ban,
                                   size: CleanButtonSize.compact,
                                   onPressed: () async {
                                     final ok = await _confirmExamOpsAction(

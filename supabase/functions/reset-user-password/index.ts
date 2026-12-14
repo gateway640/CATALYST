@@ -39,7 +39,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: targetProfile } = await adminClient
       .from("profiles")
-      .select("id, role, college_id, deleted_at")
+      .select("id, role, school_id, deleted_at")
       .eq("id", targetUserId)
       .maybeSingle();
 
@@ -49,8 +49,8 @@ Deno.serve(async (req: Request) => {
 
     const allowed =
       caller.role === "super_admin" ||
-      (caller.role === "college_admin" &&
-        caller.college_id === targetProfile.college_id &&
+      (caller.role === "school_admin" &&
+        caller.school_id === targetProfile.school_id &&
         (targetProfile.role === "faculty" || targetProfile.role === "student"));
 
     if (!allowed) {
@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
     await adminClient.from("audit_logs").insert({
       actor_id: caller.id,
       actor_role: caller.role,
-      college_id: targetProfile.college_id,
+      school_id: targetProfile.school_id,
       action: "RESET_PASSWORD",
       entity: "profiles",
       entity_id: targetUserId,

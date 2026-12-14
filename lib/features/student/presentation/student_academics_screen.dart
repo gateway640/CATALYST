@@ -94,7 +94,7 @@ class _StudentAttendanceTimetableScreenState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
+    final schoolId = ref.read(schoolIdProvider);
     setState(() => _loading = true);
     try {
       final attRepo = ref.read(attendanceRepositoryProvider);
@@ -103,8 +103,8 @@ class _StudentAttendanceTimetableScreenState
         _subscribeRealtime(stuId);
         final s = await attRepo.fetchStudentAttendanceSummary(stuId);
         final r = await attRepo.fetchStudentRecentAttendanceRecords(stuId);
-        final tt = collegeId != null
-            ? await attRepo.fetchTimetables(collegeId)
+        final tt = schoolId != null
+            ? await attRepo.fetchTimetables(schoolId)
             : <Map<String, dynamic>>[];
         if (mounted) {
           setState(() {
@@ -638,7 +638,7 @@ class _StudentExamsQuizzesScreenState
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
+    final schoolId = ref.read(schoolIdProvider);
     setState(() => _loading = true);
     try {
       final attRepo = ref.read(attendanceRepositoryProvider);
@@ -649,13 +649,13 @@ class _StudentExamsQuizzesScreenState
       if (stuId != null) {
         _results = await examRepo.fetchStudentResults(stuId);
       }
-      if (collegeId != null) {
+      if (schoolId != null) {
         final stuList = ref.read(studentsListProvider).value ?? [];
         _pinNumber =
             stuList.where((s) => s.id == stuId).firstOrNull?.pinNumber ?? '';
-        _examSchedule = await examRepo.fetchCollegeExamSubjects(collegeId);
-        _modelPapers = await examRepo.fetchModelPapers(collegeId);
-        _quizzes = await examRepo.fetchQuizzes(collegeId);
+        _examSchedule = await examRepo.fetchSchoolExamSubjects(schoolId);
+        _modelPapers = await examRepo.fetchModelPapers(schoolId);
+        _quizzes = await examRepo.fetchQuizzes(schoolId);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -663,8 +663,8 @@ class _StudentExamsQuizzesScreenState
   }
 
   Future<void> _attemptQuiz(Map<String, dynamic> quiz) async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null || _studentId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null || _studentId == null) return;
     final repo = ref.read(examRepositoryProvider);
     final questions = await repo.fetchQuizQuestions(quiz['id'].toString());
     if (questions.isEmpty) {
@@ -675,7 +675,7 @@ class _StudentExamsQuizzesScreenState
       return;
     }
     final attempt = await repo.startQuizAttempt(
-      collegeId: collegeId,
+      schoolId: schoolId,
       quizId: quiz['id'].toString(),
       studentId: _studentId!,
     );
@@ -950,7 +950,7 @@ class _StudentExamsQuizzesScreenState
     final c = context.clean;
     final boot = ref.watch(bootControllerProvider).value;
     final collegeName =
-        ref.watch(collegeProfileProvider).value?['name']?.toString() ??
+        ref.watch(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
 
     Widget loadingSkeleton() => Padding(
@@ -1013,7 +1013,7 @@ class _StudentExamsQuizzesScreenState
                                     icon: LucideIcons.award,
                                     title: 'No published exam results',
                                     message:
-                                        'Exam scores appear automatically once published by College Admin.',
+                                        'Exam scores appear automatically once published by School Admin.',
                                   )
                                 : Column(
                                     crossAxisAlignment:

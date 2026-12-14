@@ -18,17 +18,17 @@ class SuperAdminMaintenanceScreen extends ConsumerStatefulWidget {
 class _SuperAdminMaintenanceScreenState
     extends ConsumerState<SuperAdminMaintenanceScreen> {
   final _messageCtrl = TextEditingController();
-  final _collegeSearchCtrl = TextEditingController();
+  final _schoolSearchCtrl = TextEditingController();
   bool _initialized = false;
   bool _globalEnabled = false;
   DateTime? _endsAt;
   bool _saving = false;
-  String _collegeQuery = '';
+  String _schoolQuery = '';
 
   @override
   void dispose() {
     _messageCtrl.dispose();
-    _collegeSearchCtrl.dispose();
+    _schoolSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -44,7 +44,7 @@ class _SuperAdminMaintenanceScreenState
     }
   }
 
-  Future<void> _confirmAndSaveGlobal(PlatformSettingsModel current) async {
+  Future<void> _confirmAndSaveGlobal(InstitutionSettingsModel current) async {
     final msg = _messageCtrl.text.trim().isEmpty
         ? current.maintenanceMessage
         : _messageCtrl.text.trim();
@@ -53,9 +53,9 @@ class _SuperAdminMaintenanceScreenState
     final proceed = await showCleanStatefulSidePanel<bool>(
       context: context,
       title: _globalEnabled
-          ? 'Confirm Global Maintenance Lockout'
-          : 'Confirm Restoring Platform Access',
-      subtitle: 'Global Postgres RLS enforcement',
+          ? 'Confirm Whole-College Maintenance'
+          : 'Confirm Restoring College Access',
+      subtitle: 'Institution-wide Postgres RLS enforcement',
       width: 440,
       builder: (panelCtx, _) {
         final c = panelCtx.clean;
@@ -73,8 +73,8 @@ class _SuperAdminMaintenanceScreenState
             children: [
               Text(
                 _globalEnabled
-                    ? 'ALL TENANTS WILL BE BLOCKED'
-                    : 'PLATFORM WILL BE OPERATIONAL',
+                    ? 'ALL SCHOOLS WILL BE BLOCKED'
+                    : 'INSTITUTION PORTAL WILL BE OPERATIONAL',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -83,10 +83,7 @@ class _SuperAdminMaintenanceScreenState
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                msg,
-                style: TextStyle(fontSize: 13, color: c.textPrimary),
-              ),
+              Text(msg, style: TextStyle(fontSize: 13, color: c.textPrimary)),
               if (_endsAt != null) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -113,8 +110,8 @@ class _SuperAdminMaintenanceScreenState
             controlAffinity: ListTileControlAffinity.leading,
             title: Text(
               _globalEnabled
-                  ? 'I confirm enabling global maintenance across every campus (Super Admin stays active).'
-                  : 'I confirm disabling global maintenance and restoring campus access.',
+                  ? 'Confirm blocking all School Admins, Faculty & Students (Chairperson remains active).'
+                  : 'Confirm disabling whole-college maintenance and restoring access.',
               style: TextStyle(
                 fontSize: 12.5,
                 color: panelCtx.clean.textPrimary,
@@ -135,7 +132,7 @@ class _SuperAdminMaintenanceScreenState
               const SizedBox(width: 8),
               CleanButton(
                 label:
-                    _globalEnabled ? 'Enable Global Lockout' : 'Apply Changes',
+                    _globalEnabled ? 'Enable Whole-College Lockout' : 'Apply Changes',
                 variant: _globalEnabled
                     ? CleanButtonVariant.destructive
                     : CleanButtonVariant.primary,
@@ -153,19 +150,18 @@ class _SuperAdminMaintenanceScreenState
     if (proceed != true) return;
     setState(() => _saving = true);
     try {
-      await ref.read(superAdminRepositoryProvider).updatePlatformSettings(
-            maintenanceEnabled: _globalEnabled,
-            maintenanceMessage: msg,
-            maintenanceEndsAt: _endsAt,
-            minAppVersion: current.minAppVersion,
-            platformAnnouncement: current.platformAnnouncement,
+      await ref.read(superAdminRepositoryProvider).setMaintenance(
+            scope: 'college',
+            enabled: _globalEnabled,
+            message: msg,
+            endsAt: _endsAt,
           );
-      ref.invalidate(platformSettingsProvider);
+      ref.invalidate(institutionSettingsProvider);
       await ref.read(bootControllerProvider.notifier).refresh();
       if (mounted) {
         CatalystToast.show(
           context,
-          'Global maintenance settings saved.',
+          'Whole-college maintenance updated.',
           tone: CatalystToastTone.success,
         );
       }
@@ -178,27 +174,23 @@ class _SuperAdminMaintenanceScreenState
     }
   }
 
-  Future<void> _confirmCollegeSwitch(CollegeModel college, bool nextVal) async {
-    final current =
-        college.settings ?? CollegeSettingsModel(collegeId: college.id);
+  Future<void> _confirmSchoolSwitch(SchoolModel school, bool nextVal) async {
     final msgCtrl = TextEditingController(
-      text: current.maintenanceMessage?.trim().isNotEmpty == true
-          ? current.maintenanceMessage
-          : 'Institution portal maintenance in progress.',
+      text: school.maintenanceMessage?.trim().isNotEmpty == true
+          ? school.maintenanceMessage
+          : 'This school portal is temporarily under scheduled maintenance.',
     );
     var confirmed = false;
     var saving = false;
 
     await showCleanStatefulSidePanel<void>(
       context: context,
-      title: nextVal
-          ? 'Enable Maintenance Mode'
-          : 'Restore Live Campus Portal',
-      subtitle: '${college.name} (${college.code.toUpperCase()})',
+      title: nextVal ? 'Enable School Maintenance' : 'Restore Live School Portal',
+      subtitle: '${school.name} (${school.code.toUpperCase()})',
       width: 440,
       builder: (panelCtx, _) => nextVal
           ? CatalystTextField(
-              label: 'Maintenance notice for this college',
+              label: 'Maintenance notice for ${school.name}',
               controller: msgCtrl,
               minLines: 4,
               maxLines: 5,
@@ -211,7 +203,7 @@ class _SuperAdminMaintenanceScreenState
                 border: Border.all(color: panelCtx.clean.successBorder),
               ),
               child: Text(
-                'Disabling per-college maintenance restores portal access for all admins, faculty, and students at ${college.name}.',
+                'Disabling school maintenance restores portal access for all School Admins, Faculty, and Students of ${school.name}.',
                 style: TextStyle(
                   fontSize: 13,
                   color: panelCtx.clean.textPrimary,
@@ -229,8 +221,8 @@ class _SuperAdminMaintenanceScreenState
             controlAffinity: ListTileControlAffinity.leading,
             title: Text(
               nextVal
-                  ? 'Confirm isolating ${college.name} and blocking Admin, Faculty, and Student access.'
-                  : 'Confirm bringing ${college.name} back online for all users.',
+                  ? 'Confirm isolating ${school.name} without affecting other schools.'
+                  : 'Confirm bringing ${school.name} back online.',
               style: TextStyle(
                 fontSize: 12.5,
                 color: panelCtx.clean.textPrimary,
@@ -263,24 +255,22 @@ class _SuperAdminMaintenanceScreenState
                         try {
                           await ref
                               .read(superAdminRepositoryProvider)
-                              .updateCollegeSettings(
-                                current.copyWith(
-                                  maintenanceEnabled: nextVal,
-                                  maintenanceMessage: nextVal
-                                      ? msgCtrl.text.trim()
-                                      : current.maintenanceMessage,
-                                ),
+                              .setMaintenance(
+                                scope: 'school',
+                                schoolId: school.id,
+                                enabled: nextVal,
+                                message: nextVal
+                                    ? msgCtrl.text.trim()
+                                    : school.maintenanceMessage,
                               );
-                          ref.invalidate(collegesListProvider(false));
-                          if (panelCtx.mounted) {
-                            Navigator.of(panelCtx).pop();
-                          }
+                          ref.invalidate(schoolsListProvider(false));
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
                           if (mounted) {
                             CatalystToast.show(
                               context,
                               nextVal
-                                  ? '${college.name} placed in maintenance.'
-                                  : '${college.name} restored live.',
+                                  ? '${school.name} placed in maintenance.'
+                                  : '${school.name} restored live.',
                               tone: CatalystToastTone.success,
                             );
                           }
@@ -302,19 +292,16 @@ class _SuperAdminMaintenanceScreenState
     msgCtrl.dispose();
   }
 
-  String _cap(String s) =>
-      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
-
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final settingsAsync = ref.watch(platformSettingsProvider);
-    final collegesAsync = ref.watch(collegesListProvider(false));
+    final settingsAsync = ref.watch(institutionSettingsProvider);
+    final schoolsAsync = ref.watch(schoolsListProvider(false));
 
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(platformSettingsProvider);
-        ref.invalidate(collegesListProvider(false));
+        ref.invalidate(institutionSettingsProvider);
+        ref.invalidate(schoolsListProvider(false));
       },
       child: ListView(
         padding: const EdgeInsets.all(20),
@@ -323,20 +310,20 @@ class _SuperAdminMaintenanceScreenState
             loading: () => const ShadSkeleton(height: 200),
             error: (e, _) => CatalystErrorState(
               message: e.toString(),
-              onRetry: () => ref.invalidate(platformSettingsProvider),
+              onRetry: () => ref.invalidate(institutionSettingsProvider),
             ),
-            data: (ps) {
+            data: (ins) {
               if (!_initialized) {
                 _initialized = true;
-                _globalEnabled = ps.maintenanceEnabled;
-                _messageCtrl.text = ps.maintenanceMessage;
-                _endsAt = ps.maintenanceEndsAt;
+                _globalEnabled = ins.maintenanceEnabled;
+                _messageCtrl.text = ins.maintenanceMessage;
+                _endsAt = ins.maintenanceEndsAt;
               }
               return CleanCard(
                 padding: const EdgeInsets.all(16),
-                title: 'Global Maintenance Mode',
+                title: 'Whole-College Maintenance Mode',
                 subtitle:
-                    'Blocks all College Admins, Faculty & Students via Postgres RLS while Super Admin stays active',
+                    'Blocks all School Admins, Faculty & Students via Postgres RLS while Chairperson stays active',
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -392,10 +379,10 @@ class _SuperAdminMaintenanceScreenState
                           ],
                         ),
                         CleanButton(
-                          label: 'Save Global Maintenance',
+                          label: 'Save Whole-College Maintenance',
                           size: CleanButtonSize.compact,
                           isLoading: _saving,
-                          onPressed: () => _confirmAndSaveGlobal(ps),
+                          onPressed: () => _confirmAndSaveGlobal(ins),
                         ),
                       ],
                     ),
@@ -407,9 +394,9 @@ class _SuperAdminMaintenanceScreenState
           const SizedBox(height: 16),
           CleanCard(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            title: 'Per-College Maintenance Overrides',
+            title: 'Per-School Maintenance Controls',
             subtitle:
-                'Isolate individual campuses without disrupting other tenants',
+                'Place a single school into maintenance without disrupting other schools in the college',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -418,17 +405,17 @@ class _SuperAdminMaintenanceScreenState
                     final isCompact = constraints.maxWidth < 600;
                     final searchField = CleanSearchInput(
                       height: 36,
-                      controller: _collegeSearchCtrl,
-                      hint: 'Search colleges by name or code...',
-                      onChanged: (v) => setState(
-                          () => _collegeQuery = v.trim().toLowerCase()),
+                      controller: _schoolSearchCtrl,
+                      hint: 'Search schools by name or code...',
+                      onChanged: (v) =>
+                          setState(() => _schoolQuery = v.trim().toLowerCase()),
                     );
                     final refreshBtn = CleanButton(
                       label: 'Refresh',
                       icon: LucideIcons.refreshCw,
                       variant: CleanButtonVariant.outline,
                       size: CleanButtonSize.compact,
-                      onPressed: () => ref.invalidate(collegesListProvider(false)),
+                      onPressed: () => ref.invalidate(schoolsListProvider(false)),
                     );
 
                     if (isCompact) {
@@ -454,39 +441,39 @@ class _SuperAdminMaintenanceScreenState
                   },
                 ),
                 const SizedBox(height: 12),
-                collegesAsync.when(
+                schoolsAsync.when(
                   loading: () => const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: ShadSkeleton(height: 180),
                   ),
                   error: (e, _) => CatalystErrorState(
                     message: e.toString(),
-                    onRetry: () => ref.invalidate(collegesListProvider(false)),
+                    onRetry: () => ref.invalidate(schoolsListProvider(false)),
                   ),
-                  data: (colleges) {
-                    final filtered = colleges.where((col) {
-                      if (_collegeQuery.isEmpty) return true;
-                      return col.name.toLowerCase().contains(_collegeQuery) ||
-                          col.code.toLowerCase().contains(_collegeQuery);
+                  data: (schools) {
+                    final filtered = schools.where((sch) {
+                      if (_schoolQuery.isEmpty) return true;
+                      return sch.name.toLowerCase().contains(_schoolQuery) ||
+                          sch.code.toLowerCase().contains(_schoolQuery);
                     }).toList();
 
-                    return CatalystDataTable<CollegeModel>(
+                    return CatalystDataTable<SchoolModel>(
                       items: filtered,
                       embedded: true,
                       pageSize: 8,
-                      emptyTitle: 'No colleges found',
+                      emptyTitle: 'No schools found',
                       emptyMessage:
-                          'Try clearing the search query or create a college first.',
+                          'Try clearing the search query or create a school first.',
                       columns: [
                         CatalystColumn(
-                          label: 'College',
-                          sortValue: (col) => col.name,
-                          cellBuilder: (_, col) => Row(
+                          label: 'School',
+                          sortValue: (sch) => sch.name,
+                          cellBuilder: (_, sch) => Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Flexible(
                                 child: Text(
-                                  col.name,
+                                  sch.name,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 13.5,
@@ -498,15 +485,13 @@ class _SuperAdminMaintenanceScreenState
                               const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: c.surfaceMuted,
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
-                                  col.code.toUpperCase(),
+                                  sch.code.toUpperCase(),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -518,79 +503,69 @@ class _SuperAdminMaintenanceScreenState
                           ),
                         ),
                         CatalystColumn(
-                          label: 'Plan Status',
-                          sortValue: (col) => col.settings?.status ?? 'active',
-                          cellBuilder: (_, col) {
-                            final st = col.settings?.status ?? 'active';
-                            return CleanStatusBadge(
-                              label: _cap(st),
-                              tone: st == 'active'
-                                  ? CleanStatusTone.success
-                                  : CleanStatusTone.warning,
-                            );
-                          },
+                          label: 'School Status',
+                          sortValue: (sch) => sch.status,
+                          cellBuilder: (_, sch) => CleanStatusBadge(
+                            label: sch.status == 'active'
+                                ? 'Active'
+                                : 'Suspended',
+                            tone: sch.status == 'active'
+                                ? CleanStatusTone.success
+                                : CleanStatusTone.danger,
+                          ),
                         ),
                         CatalystColumn(
                           label: 'Maintenance',
-                          sortValue: (col) =>
-                              (col.settings?.maintenanceEnabled ?? false)
-                                  ? 1
-                                  : 0,
-                          cellBuilder: (_, col) {
-                            final on =
-                                col.settings?.maintenanceEnabled ?? false;
-                            return CleanStatusBadge(
-                              label: on ? 'Maintenance On' : 'Live',
-                              tone: on
-                                  ? CleanStatusTone.warning
-                                  : CleanStatusTone.success,
-                            );
-                          },
+                          sortValue: (sch) => sch.maintenanceEnabled ? 1 : 0,
+                          cellBuilder: (_, sch) => CleanStatusBadge(
+                            label: sch.maintenanceEnabled
+                                ? 'Maintenance On'
+                                : 'Live',
+                            tone: sch.maintenanceEnabled
+                                ? CleanStatusTone.warning
+                                : CleanStatusTone.success,
+                          ),
                         ),
                         CatalystColumn(
                           label: 'Portal Switch',
                           numeric: true,
-                          cellBuilder: (_, col) => CleanSwitch(
-                            value: col.settings?.maintenanceEnabled ?? false,
-                            onChanged: (val) => _confirmCollegeSwitch(col, val),
+                          cellBuilder: (_, sch) => CleanSwitch(
+                            value: sch.maintenanceEnabled,
+                            onChanged: (val) => _confirmSchoolSwitch(sch, val),
                           ),
                         ),
                       ],
-                      mobileCardBuilder: (_, col) {
-                        final on = col.settings?.maintenanceEnabled ?? false;
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    col.name,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: c.textPrimary,
-                                    ),
+                      mobileCardBuilder: (_, sch) => Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  sch.name,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary,
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    col.code.toUpperCase(),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: c.textMuted,
-                                    ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  sch.code.toUpperCase(),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: c.textMuted,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                            CleanSwitch(
-                              value: on,
-                              onChanged: (val) =>
-                                  _confirmCollegeSwitch(col, val),
-                            ),
-                          ],
-                        );
-                      },
+                          ),
+                          CleanSwitch(
+                            value: sch.maintenanceEnabled,
+                            onChanged: (val) => _confirmSchoolSwitch(sch, val),
+                          ),
+                        ],
+                      ),
                     );
                   },
                 ),

@@ -121,7 +121,7 @@ class _StudentFeesScreenState extends ConsumerState<StudentFeesScreen> {
         .fetchPaymentsForAllocation(a.id);
     final student =
         await ref.read(academicRepositoryProvider).fetchCurrentStudentRecord();
-    final college = ref.read(collegeProfileProvider).value;
+    final college = ref.read(schoolProfileProvider).value;
     final boot = ref.read(bootControllerProvider).value;
     if (!mounted) return;
     final c = context.clean;
@@ -238,7 +238,11 @@ class _StudentFeesScreenState extends ConsumerState<StudentFeesScreen> {
                                             children: [
                                               _ReceiptKV(
                                                 label: 'Institution',
-                                                value: data['college_name']
+                                                value: data['institution_name']
+                                                        ?.toString() ??
+                                                    data['school_name']
+                                                        ?.toString() ??
+                                                    data['college_name']
                                                         ?.toString() ??
                                                     college?['name']
                                                         ?.toString() ??
@@ -673,7 +677,7 @@ class _StudentCertificatesScreenState
       );
     }
     final collegeName =
-        ref.watch(collegeProfileProvider).value?['name']?.toString() ??
+        ref.watch(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
 
     return RefreshIndicator(
@@ -704,7 +708,7 @@ class _StudentCertificatesScreenState
                             icon: LucideIcons.award,
                             title: 'No certificates issued yet',
                             message:
-                                'Certificates issued by College Admin appear here with QR verification.',
+                                'Certificates issued by School Admin appear here with QR verification.',
                           )
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,

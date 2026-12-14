@@ -4,149 +4,112 @@ import {
   corsHeaders,
   createAdminClient,
   errorResponse,
+  getClientIp,
   jsonResponse,
 } from "../_shared/edge_utils.ts";
 
 interface ImportRow {
   full_name: string;
   email?: string;
+  phone?: string;
   pin_number?: string;
   employee_id?: string;
   department_code?: string;
   designation?: string;
-  phone?: string;
   parent_name?: string;
   parent_phone?: string;
 }
 
-interface ImportUserPayload {
-  college_id?: string;
-  target_type: "students" | "faculty";
-  dry_run?: boolean;
+interface BulkImportPayload {
+  target_type: "student" | "faculty";
+  school_id?: string;
   section_id?: string;
   academic_year_id?: string;
+  file_name?: string;
   rows: ImportRow[];
 }
 
 function generateTempPassword(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-  const bytes = new Uint8Array(10);
+  const bytes = new Uint8Array(9);
   crypto.getRandomValues(bytes);
-  let out = "Cat!";
-  for (const b of bytes) out += chars[b % chars.length];
-  return out;
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 10);
+  return `Cat@${token}`;
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-  if (req.method !== "POST") {
-    return errorResponse("Method not allowed", 405);
-  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return errorResponse("Method not allowed", 405);
 
   try {
     const adminClient = createAdminClient();
     const { caller, error: authErr } = await authenticateCaller(req, adminClient);
     if (authErr || !caller) return authErr!;
 
-    if (caller.role !== "super_admin" && caller.role !== "college_admin") {
-      return errorResponse("Admin privileges required", 403, "FORBIDDEN");
+    if (caller.role !== "super_admin" && caller.role !== "school_admin") {
+      return errorResponse("Only School Admin or Super Admin can run bulk import", 403, "FORBIDDEN");
     }
 
-    const body = (await req.json()) as ImportUserPayload;
-    const collegeId = (body.college_id || caller.college_id || "").trim();
-    if (!collegeId || !Array.isArray(body.rows)) {
-      return errorResponse("college_id and rows[] are required", 400, "INVALID_INPUT");
+    const body = (await req.json()) as BulkImportPayload;
+    const schoolId = (body.school_id ?? caller.school_id ?? "").trim();
+    if (!schoolId) return errorResponse("school_id is required", 400, "INVALID_INPUT");
+    if (caller.role === "school_admin" && caller.school_id !== schoolId) {
+      return errorResponse("Cannot import into another school", 403, "FORBIDDEN");
     }
-    if (caller.role === "college_admin" && caller.college_id !== collegeId) {
-      return errorResponse("Cannot import into another college", 403, "FORBIDDEN");
+    if (!Array.isArray(body.rows) || body.rows.length === 0) {
+      return errorResponse("rows array must be non-empty", 400, "INVALID_INPUT");
     }
-
-    const { data: college } = await adminClient
-      .from("colleges")
-      .select("id, code")
-      .eq("id", collegeId)
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (!college) {
-      return errorResponse("College not found", 404, "NOT_FOUND");
+    if (body.rows.length > 500) {
+      return errorResponse("Max 500 rows per import batch", 400, "BATCH_TOO_LARGE");
     }
 
-    const { data: cs } = await adminClient
-      .from("college_settings")
-      .select("status, maintenance_enabled, max_students, max_faculty")
-      .eq("college_id", collegeId)
-      .single();
-    if (caller.role !== "super_admin" && (cs?.maintenance_enabled || cs?.status !== "active")) {
-      return errorResponse("College is suspended or in maintenance mode", 403, "MAINTENANCE_BLOCKED");
+    const [{ data: school }, { data: inst }] = await Promise.all([
+      adminClient
+        .from("schools")
+        .select("id, code, status, maintenance_enabled, deleted_at, max_students, max_faculty")
+        .eq("id", schoolId)
+        .maybeSingle(),
+      adminClient.from("institution").select("short_code").eq("id", 1).maybeSingle(),
+    ]);
+
+    if (!school || school.deleted_at !== null || school.status !== "active") {
+      return errorResponse("School not found or inactive", 404, "SCHOOL_INACTIVE");
+    }
+    if (caller.role !== "super_admin" && school.maintenance_enabled) {
+      return errorResponse("School is in maintenance mode", 403, "MAINTENANCE_BLOCKED");
     }
 
+    const instDomain = (inst?.short_code ?? "catalyst").toLowerCase().replace(/[^a-z0-9]/g, "");
     const { data: depts } = await adminClient
       .from("departments")
       .select("id, code")
-      .eq("college_id", collegeId);
-    const deptMap = new Map<string, string>();
-    depts?.forEach((d) => deptMap.set(d.code.toUpperCase(), d.id));
+      .eq("school_id", schoolId);
+    const deptMap = new Map<string, string>(
+      (depts ?? []).map((d: any) => [String(d.code).toUpperCase(), d.id]),
+    );
 
-    const errors: Array<{ row: number; identifier?: string; reason: string }> = [];
-    const previewValid: Array<Record<string, unknown>> = [];
-    const seenIds = new Set<string>();
-
-    // Pre-validate rows
+    const errors: Array<{ row: number; identifier: string; reason: string }> = [];
     for (let i = 0; i < body.rows.length; i++) {
       const r = body.rows[i];
-      if (body.target_type === "students") {
-        const pin = (r.pin_number ?? "").trim().toUpperCase();
-        const name = (r.full_name ?? "").trim();
-        if (!pin || !name) {
-          errors.push({ row: i + 1, identifier: pin || name, reason: "Missing pin_number or full_name" });
-          continue;
-        }
-        if (seenIds.has(pin)) {
-          errors.push({ row: i + 1, identifier: pin, reason: "Duplicate PIN inside CSV batch" });
-          continue;
-        }
-        seenIds.add(pin);
-        previewValid.push({ row: i + 1, pin_number: pin, full_name: name });
-      } else {
-        const emp = (r.employee_id ?? "").trim().toUpperCase();
-        const name = (r.full_name ?? "").trim();
-        const email = (r.email ?? "").trim().toLowerCase();
-        if (!emp || !name || !email.includes("@")) {
-          errors.push({ row: i + 1, identifier: emp || email, reason: "Missing employee_id, full_name, or valid email" });
-          continue;
-        }
-        if (seenIds.has(emp)) {
-          errors.push({ row: i + 1, identifier: emp, reason: "Duplicate employee_id inside CSV batch" });
-          continue;
-        }
-        seenIds.add(emp);
-        previewValid.push({ row: i + 1, employee_id: emp, full_name: name, email });
+      if (!r.full_name?.trim()) {
+        errors.push({ row: i + 1, identifier: r.pin_number || r.email || `Row ${i + 1}`, reason: "Missing full_name" });
+      } else if (body.target_type === "student" && !r.pin_number?.trim()) {
+        errors.push({ row: i + 1, identifier: r.full_name, reason: "Missing pin_number" });
+      } else if (body.target_type === "faculty" && (!r.employee_id?.trim() || !r.email?.includes("@"))) {
+        errors.push({ row: i + 1, identifier: r.full_name, reason: "Missing employee_id or valid email" });
       }
-    }
-
-    if (body.dry_run) {
-      return jsonResponse({
-        dry_run: true,
-        total: body.rows.length,
-        valid_count: previewValid.length,
-        errors: errors.length,
-        error_details: errors,
-        preview: previewValid.slice(0, 50),
-      });
     }
 
     const { data: importJob, error: jobErr } = await adminClient
       .from("import_jobs")
       .insert({
-        college_id: collegeId,
-        created_by: caller.id,
+        school_id: schoolId,
         target_type: body.target_type,
-        status: "processing",
+        file_name: body.file_name ?? "bulk_import.csv",
         total_rows: body.rows.length,
+        status: "processing",
+        created_by: caller.id,
       })
-      .select()
+      .select("id")
       .single();
 
     if (jobErr || !importJob) {
@@ -168,13 +131,13 @@ Deno.serve(async (req: Request) => {
           const email = row.email!.trim().toLowerCase();
           let deptId = row.department_code ? deptMap.get(row.department_code.trim().toUpperCase()) : undefined;
           if (!deptId && depts && depts.length > 0) deptId = depts[0].id;
-          if (!deptId) throw new Error("Create at least one department first");
+          if (!deptId) throw new Error("Create at least one department in this school first");
 
           const { data: authData, error: authCreateErr } = await adminClient.auth.admin.createUser({
             email,
             password: tempPassword,
             email_confirm: true,
-            app_metadata: { role: "faculty", college_id: collegeId },
+            app_metadata: { role: "faculty", school_id: schoolId },
             user_metadata: { full_name: row.full_name.trim() },
           });
           if (authCreateErr || !authData.user) throw new Error(authCreateErr?.message ?? "Auth user creation failed");
@@ -182,7 +145,7 @@ Deno.serve(async (req: Request) => {
 
           const { error: profErr } = await adminClient.from("profiles").insert({
             id: createdUid,
-            college_id: collegeId,
+            school_id: schoolId,
             role: "faculty",
             full_name: row.full_name.trim(),
             email,
@@ -196,7 +159,7 @@ Deno.serve(async (req: Request) => {
             .from("faculty")
             .insert({
               profile_id: createdUid,
-              college_id: collegeId,
+              school_id: schoolId,
               department_id: deptId,
               employee_id: empId,
               designation: row.designation?.trim() || "Assistant Professor",
@@ -207,20 +170,20 @@ Deno.serve(async (req: Request) => {
 
           await adminClient.from("faculty_permissions").insert({
             faculty_id: facRow.id,
-            college_id: collegeId,
+            school_id: schoolId,
           });
 
           createdCredentials.push({ identifier: email, full_name: row.full_name.trim(), temporary_password: tempPassword });
           successCount++;
         } else {
           const cleanPin = row.pin_number!.trim().toUpperCase();
-          const syntheticEmail = `${cleanPin.toLowerCase()}@${college.code.toLowerCase()}.catalyst.app`;
+          const syntheticEmail = `${cleanPin.toLowerCase()}@student.${instDomain}.catalyst.local`;
 
           const { data: authData, error: authCreateErr } = await adminClient.auth.admin.createUser({
             email: syntheticEmail,
             password: tempPassword,
             email_confirm: true,
-            app_metadata: { role: "student", college_id: collegeId },
+            app_metadata: { role: "student", school_id: schoolId },
             user_metadata: { full_name: row.full_name.trim(), pin_number: cleanPin },
           });
           if (authCreateErr || !authData.user) throw new Error(authCreateErr?.message ?? "Auth user creation failed");
@@ -228,7 +191,7 @@ Deno.serve(async (req: Request) => {
 
           const { error: profErr } = await adminClient.from("profiles").insert({
             id: createdUid,
-            college_id: collegeId,
+            school_id: schoolId,
             role: "student",
             full_name: row.full_name.trim(),
             email: syntheticEmail,
@@ -242,7 +205,7 @@ Deno.serve(async (req: Request) => {
             .from("students")
             .insert({
               profile_id: createdUid,
-              college_id: collegeId,
+              school_id: schoolId,
               pin_number: cleanPin,
               parent_name: row.parent_name?.trim() || null,
               parent_phone: row.parent_phone?.trim() || null,
@@ -256,7 +219,7 @@ Deno.serve(async (req: Request) => {
               student_id: stuRow.id,
               section_id: body.section_id,
               academic_year_id: body.academic_year_id,
-              college_id: collegeId,
+              school_id: schoolId,
               status: "active",
             });
           }
@@ -289,6 +252,18 @@ Deno.serve(async (req: Request) => {
         updated_at: new Date().toISOString(),
       })
       .eq("id", importJob.id);
+
+    await adminClient.from("audit_logs").insert({
+      actor_id: caller.id,
+      actor_role: caller.role,
+      school_id: schoolId,
+      action: "BULK_IMPORT",
+      entity: body.target_type === "faculty" ? "faculty" : "students",
+      entity_id: importJob.id,
+      after_json: { total: body.rows.length, success: successCount, errors: errorCount },
+      ip_address: getClientIp(req),
+      user_agent: req.headers.get("user-agent"),
+    });
 
     return jsonResponse({
       job_id: importJob.id,

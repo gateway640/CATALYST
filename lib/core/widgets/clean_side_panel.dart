@@ -25,8 +25,9 @@ Future<T?> showCleanSidePanel<T>({
   );
 }
 
-/// Opens a stateful right-anchored FinScope slide-over sheet where both the
-/// scrollable body and sticky bottom footer share the same [StateSetter].
+/// Opens a stateful right-anchored FinScope slide-over sheet (on tablet/desktop/web)
+/// or a native rounded draggable-feel bottom sheet on `< 600px` mobile devices,
+/// where both scrollable body and sticky bottom footer share the same [StateSetter].
 Future<T?> showCleanStatefulSidePanel<T>({
   required BuildContext context,
   required String title,
@@ -38,6 +39,132 @@ Future<T?> showCleanStatefulSidePanel<T>({
   double width = 460,
   bool barrierDismissible = true,
 }) {
+  final isPhone = MediaQuery.sizeOf(context).width < 600;
+  if (isPhone) {
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: barrierDismissible,
+      enableDrag: barrierDismissible,
+      backgroundColor: context.clean.surfaceWhite,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) {
+        final c = sheetCtx.clean;
+        final bottomInset = MediaQuery.viewInsetsOf(sheetCtx).bottom;
+        final maxH = MediaQuery.sizeOf(sheetCtx).height * 0.92;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: StatefulBuilder(
+              builder: (panelCtx, setPanel) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: c.borderStrong,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.25,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              if (subtitle != null && subtitle.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  subtitle,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Material(
+                          color: c.surfaceWhite,
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusSm),
+                          child: InkWell(
+                            onTap: () => Navigator.of(panelCtx).pop(),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusSm),
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                    AppTheme.radiusSm),
+                                border: Border.all(color: c.borderLight),
+                              ),
+                              child: Icon(
+                                LucideIcons.x,
+                                size: 15,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 1, color: c.borderLight),
+                  Flexible(
+                    fit: FlexFit.loose,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                      child: builder(panelCtx, setPanel),
+                    ),
+                  ),
+                  if (footerBuilder != null) ...[
+                    Divider(height: 1, color: c.borderLight),
+                    Container(
+                      color: c.canvasBackground,
+                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+                      child: SafeArea(
+                        top: false,
+                        child: footerBuilder(panelCtx, setPanel),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: barrierDismissible,

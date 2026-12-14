@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Pure white #FFFFFF container with 12px radius, 1px #E2E8F0 border, zero drop shadow.
+/// Pure white #FFFFFF container with 12px radius, 1px #E2E8F0 border, subtle semantic color accents.
 class CleanCard extends StatelessWidget {
   const CleanCard({
     required this.child,
@@ -14,6 +14,8 @@ class CleanCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.onTap,
     this.accentBorderColor,
+    this.accentColor,
+    this.leadingIcon,
     super.key,
   });
 
@@ -24,11 +26,14 @@ class CleanCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final Color? accentBorderColor;
+  final Color? accentColor;
+  final IconData? leadingIcon;
 
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
     final hasHeader = title != null || subtitle != null || trailing != null;
+    final headerTint = accentColor ?? c.primary;
 
     final inner = Padding(
       padding: padding,
@@ -39,29 +44,52 @@ class CleanCard extends StatelessWidget {
           if (hasHeader) ...[
             LayoutBuilder(
               builder: (_, box) {
-                final titleColumn = Column(
+                final titleColumn = Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (title != null)
-                      Text(
-                        title!,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.2,
-                          color: c.textPrimary,
+                    if (leadingIcon != null) ...[
+                      Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: headerTint.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: headerTint.withValues(alpha: 0.25),
+                          ),
                         ),
+                        child: Icon(leadingIcon, size: 17, color: headerTint),
                       ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle!,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: c.textMuted,
-                        ),
-                      ),
+                      const SizedBox(width: 10),
                     ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (title != null)
+                            Text(
+                              title!,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.2,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle!,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ],
                 );
                 if (trailing != null && box.maxWidth < 560) {
@@ -94,34 +122,41 @@ class CleanCard extends StatelessWidget {
     );
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: c.surfaceWhite,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         border: Border.all(
-          color: accentBorderColor ?? c.borderLight,
+          color: accentBorderColor ??
+              (accentColor != null
+                  ? accentColor!.withValues(alpha: 0.35)
+                  : c.borderLight),
           width: 1,
         ),
       ),
-      child: onTap == null
-          ? inner
-          : Material(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (accentColor != null)
+            Container(height: 3, color: accentColor),
+          if (onTap == null)
+            inner
+          else
+            Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(AppTheme.radiusLg),
               child: InkWell(
                 onTap: onTap,
-                borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                 child: inner,
               ),
             ),
+        ],
+      ),
     );
   }
 }
 
-/// FinScope KPI Metric Tile:
-/// 1) 28x28 soft icon container (#F1F5F9, 6px radius)
-/// 2) Bold tabular hero value (24–26px w700)
-/// 3) Label underneath (13px #475569)
-/// 4) Bottom trend indicator (+12.5% green / -2.5% red / neutral status + muted caption)
+/// FinScope KPI Metric Tile with pastel tinted icon container & crisp numeric tabular display.
 class KpiMetricCard extends StatelessWidget {
   const KpiMetricCard({
     required this.icon,
@@ -130,6 +165,7 @@ class KpiMetricCard extends StatelessWidget {
     this.trendText,
     this.trendPositive,
     this.comparisonText,
+    this.accentColor,
     this.onTap,
     super.key,
   });
@@ -140,6 +176,7 @@ class KpiMetricCard extends StatelessWidget {
   final String? trendText;
   final bool? trendPositive;
   final String? comparisonText;
+  final Color? accentColor;
   final VoidCallback? onTap;
 
   @override
@@ -149,10 +186,12 @@ class KpiMetricCard extends StatelessWidget {
         ? c.success
         : trendPositive == false
             ? c.destructive
-            : c.textSecondary;
+            : c.accentBlue;
+    final tileColor = accentColor ?? trendColor;
 
     return CleanCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      accentBorderColor: tileColor.withValues(alpha: 0.24),
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,17 +199,29 @@ class KpiMetricCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                size: 18,
-                color: c.textPrimary.withValues(alpha: 0.72),
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tileColor.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: tileColor.withValues(alpha: 0.22),
+                  ),
+                ),
+                child: Icon(
+                  icon,
+                  size: 16,
+                  color: tileColor,
+                ),
               ),
               const Spacer(),
               if (onTap != null)
                 Icon(
                   LucideIcons.arrowUpRight,
                   size: 14,
-                  color: c.textMuted.withValues(alpha: 0.75),
+                  color: tileColor.withValues(alpha: 0.75),
                 ),
             ],
           ),

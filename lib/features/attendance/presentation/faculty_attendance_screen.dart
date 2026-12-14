@@ -154,13 +154,13 @@ class _TakeAttendanceTabState extends ConsumerState<_TakeAttendanceTab> {
 
   Future<void> _loadRoster() async {
     if (_selectedSectionId == null || _selectedSectionId!.isEmpty) return;
-    final collegeId = ref.read(collegeIdProvider);
+    final schoolId = ref.read(schoolIdProvider);
     setState(() => _loadingRoster = true);
     try {
       final repo = ref.read(attendanceRepositoryProvider);
       final items = await repo.fetchStudentsForSection(_selectedSectionId!);
-      final leaveIds = collegeId != null
-          ? await repo.fetchApprovedLeaveStudentIds(collegeId, _selectedDate)
+      final leaveIds = schoolId != null
+          ? await repo.fetchApprovedLeaveStudentIds(schoolId, _selectedDate)
           : <String>{};
 
       final merged = items
@@ -196,8 +196,8 @@ class _TakeAttendanceTabState extends ConsumerState<_TakeAttendanceTab> {
   }
 
   Future<void> _confirmSubmitPanel() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null ||
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null ||
         _selectedSectionId == null ||
         _selectedSectionId!.isEmpty ||
         _selectedSubjectId == null ||
@@ -205,14 +205,30 @@ class _TakeAttendanceTabState extends ConsumerState<_TakeAttendanceTab> {
         _roster.isEmpty) {
       return;
     }
-    if (_facultyId == null) {
+    var effectiveFacultyId = _facultyId;
+    if (effectiveFacultyId == null) {
+      final assignments = ref.read(teachingAssignmentsProvider).value ?? [];
+      for (final a in assignments) {
+        if (a['section_id']?.toString() == _selectedSectionId &&
+            a['subject_id']?.toString() == _selectedSubjectId) {
+          effectiveFacultyId = a['faculty_id']?.toString();
+          break;
+        }
+      }
+      if (effectiveFacultyId == null) {
+        final facs = ref.read(facultyListProvider).value ?? [];
+        if (facs.isNotEmpty) effectiveFacultyId = facs.first.id;
+      }
+    }
+    if (effectiveFacultyId == null) {
       CatalystToast.show(
         context,
-        'Your account is not mapped to a Faculty profile in this college.',
+        'Add or assign a faculty member in this school before recording attendance.',
         tone: CatalystToastTone.danger,
       );
       return;
     }
+    final resolvedFacultyId = effectiveFacultyId;
 
     final presentCount = _roster.where((e) => e.status == 'present').length;
     final absentCount = _roster.where((e) => e.status == 'absent').length;
@@ -306,6 +322,7 @@ class _TakeAttendanceTabState extends ConsumerState<_TakeAttendanceTab> {
           const SizedBox(width: 10),
           CleanButton(
             label: 'Confirm & Submit',
+            variant: CleanButtonVariant.success,
             icon: LucideIcons.checkCheck,
             isLoading: saving,
             onPressed: (!confirmed || saving)
@@ -317,10 +334,10 @@ class _TakeAttendanceTabState extends ConsumerState<_TakeAttendanceTab> {
                       final syncedNow = await ref
                           .read(attendanceRepositoryProvider)
                           .submitAttendance(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             sectionId: _selectedSectionId!,
                             subjectId: _selectedSubjectId!,
-                            facultyId: _facultyId!,
+                            facultyId: resolvedFacultyId,
                             sessionDate: _selectedDate,
                             items: _roster,
                             topicCovered: _topicController.text.trim().isEmpty
@@ -566,12 +583,14 @@ class _TakeAttendanceTabState extends ConsumerState<_TakeAttendanceTab> {
                 children: [
                   CleanButton(
                     label: 'Mark All Present',
-                    variant: CleanButtonVariant.outline,
+                    variant: CleanButtonVariant.successOutline,
+                    icon: LucideIcons.checkCheck,
                     size: CleanButtonSize.compact,
                     onPressed: () => _markAll('present'),
                   ),
                   CleanButton(
                     label: 'Submit Attendance',
+                    variant: CleanButtonVariant.success,
                     icon: LucideIcons.checkCheck,
                     size: CleanButtonSize.compact,
                     isLoading: _submitting,
@@ -817,8 +836,8 @@ class _AttendanceHistoryTabState extends ConsumerState<_AttendanceHistoryTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -829,7 +848,7 @@ class _AttendanceHistoryTabState extends ConsumerState<_AttendanceHistoryTab> {
     try {
       final rows = await ref
           .read(attendanceRepositoryProvider)
-          .fetchCollegeAttendanceSessions(collegeId);
+          .fetchSchoolAttendanceSessions(schoolId);
       if (mounted) setState(() => _sessions = rows);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -892,7 +911,7 @@ class _AttendanceHistoryTabState extends ConsumerState<_AttendanceHistoryTab> {
               contentPadding: EdgeInsets.zero,
               activeColor: ctx.clean.primary,
               title: Text(
-                'Confirm sending this audited correction request to College Admin.',
+                'Confirm sending this audited correction request to School Admin.',
                 style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
                       color: ctx.clean.textPrimary,
                       fontWeight: FontWeight.w500,
@@ -933,7 +952,7 @@ class _AttendanceHistoryTabState extends ConsumerState<_AttendanceHistoryTab> {
                         if (mounted) {
                           CatalystToast.show(
                             context,
-                            'Correction request sent to College Admin.',
+                            'Correction request sent to School Admin.',
                             tone: CatalystToastTone.success,
                           );
                         }

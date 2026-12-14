@@ -130,11 +130,11 @@ abstract class AppLocalizations {
   /// **'Email address'**
   String get emailLabel;
 
-  /// No description provided for @collegeCodeLabel.
+  /// No description provided for @schoolCodeLabel.
   ///
   /// In en, this message translates to:
-  /// **'College code'**
-  String get collegeCodeLabel;
+  /// **'School code'**
+  String get schoolCodeLabel;
 
   /// No description provided for @pinLabel.
   ///
@@ -232,11 +232,11 @@ abstract class AppLocalizations {
   /// **'Dashboard'**
   String get dashboardNav;
 
-  /// No description provided for @collegesNav.
+  /// No description provided for @schoolsNav.
   ///
   /// In en, this message translates to:
-  /// **'Colleges'**
-  String get collegesNav;
+  /// **'Schools'**
+  String get schoolsNav;
 
   /// No description provided for @maintenanceNav.
   ///

@@ -1,21 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
-function errorResponse(message: string, status = 400, code = "ERROR") {
-  return jsonResponse({ error: message, code }, status);
-}
+import {
+  authenticateCaller,
+  corsHeaders,
+  createAdminClient,
+  errorResponse,
+  jsonResponse,
+} from "../_shared/edge_utils.ts";
 
 interface OmrProcessPayload {
   omr_exam_id: string;
@@ -32,33 +22,12 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+    const adminClient = createAdminClient();
+    const { caller, error: authErr } = await authenticateCaller(req, adminClient);
+    if (authErr || !caller) return authErr!;
 
-    const authHeader = req.headers.get("Authorization") ?? "";
-    const token = authHeader.replace("Bearer ", "").trim();
-    if (!token) {
-      return errorResponse("Missing authorization header", 401, "UNAUTHORIZED");
-    }
-
-    const { data: userData } = await adminClient.auth.getUser(token);
-    if (!userData.user) {
-      return errorResponse("Invalid session token", 401, "UNAUTHORIZED");
-    }
-
-    const { data: caller } = await adminClient
-      .from("profiles")
-      .select("id, role, college_id, status, deleted_at")
-      .eq("id", userData.user.id)
-      .maybeSingle();
-
-    if (!caller || caller.deleted_at || caller.status === "suspended") {
-      return errorResponse("Account inactive or suspended", 403, "ACCOUNT_INACTIVE");
-    }
-
-    if (caller.role !== "faculty" && caller.role !== "college_admin" && caller.role !== "super_admin") {
-      return errorResponse("Only faculty or college admin can run OMR processing", 403, "FORBIDDEN");
+    if (caller.role !== "faculty" && caller.role !== "school_admin" && caller.role !== "super_admin") {
+      return errorResponse("Only faculty or school admin can run OMR processing", 403, "FORBIDDEN");
     }
 
     const body = (await req.json()) as OmrProcessPayload;
@@ -69,7 +38,7 @@ Deno.serve(async (req: Request) => {
     const { data: omrExam, error: examErr } = await adminClient
       .from("omr_exams")
       .select(`
-        id, college_id, exam_subject_id, template_id, answer_keys_json, marking_scheme_json,
+        id, school_id, exam_subject_id, template_id, answer_keys_json, marking_scheme_json,
         omr_templates(question_count, option_count, pin_digits),
         exam_subjects(section_id)
       `)
@@ -80,21 +49,44 @@ Deno.serve(async (req: Request) => {
       return errorResponse("OMR exam configuration not found", 404, "OMR_EXAM_NOT_FOUND");
     }
 
-    if (caller.role !== "super_admin" && caller.college_id !== omrExam.college_id) {
-      return errorResponse("Tenant isolation violation", 403, "FORBIDDEN");
+    const [{ data: instSettings }, { data: school }] = await Promise.all([
+      adminClient.from("institution_settings").select("maintenance_enabled").eq("id", 1).maybeSingle(),
+      adminClient
+        .from("schools")
+        .select("omr_enabled, maintenance_enabled, status, deleted_at")
+        .eq("id", omrExam.school_id)
+        .single(),
+    ]);
+
+    if (caller.role !== "super_admin") {
+      if (instSettings?.maintenance_enabled || !school || school.deleted_at !== null || school.status !== "active" || school.maintenance_enabled) {
+        return errorResponse("Institution or school is in maintenance mode", 403, "MAINTENANCE_BLOCKED");
+      }
+      if (caller.school_id !== omrExam.school_id) {
+        // Check visiting cross-school teaching assignment if faculty
+        let visitingAllowed = false;
+        const sectionId = (omrExam as any).exam_subjects?.section_id;
+        if (caller.role === "faculty" && sectionId) {
+          const { data: fac } = await adminClient.from("faculty").select("id").eq("profile_id", caller.id).maybeSingle();
+          if (fac) {
+            const { data: ta } = await adminClient
+              .from("teaching_assignments")
+              .select("id")
+              .eq("faculty_id", fac.id)
+              .eq("section_id", sectionId)
+              .limit(1)
+              .maybeSingle();
+            visitingAllowed = Boolean(ta);
+          }
+        }
+        if (!visitingAllowed) {
+          return errorResponse("School isolation violation", 403, "FORBIDDEN");
+        }
+      }
     }
 
-    const { data: settings } = await adminClient
-      .from("college_settings")
-      .select("omr_enabled, maintenance_enabled, status")
-      .eq("college_id", omrExam.college_id)
-      .single();
-
-    if (!settings?.omr_enabled) {
-      return errorResponse("OMR module is disabled for this college", 403, "OMR_DISABLED");
-    }
-    if (settings.maintenance_enabled || settings.status !== "active") {
-      return errorResponse("College is suspended or in maintenance mode", 403, "MAINTENANCE_BLOCKED");
+    if (!school?.omr_enabled) {
+      return errorResponse("OMR module is disabled for this school", 403, "OMR_DISABLED");
     }
 
     const omrServiceUrl = Deno.env.get("OMR_SERVICE_URL");
@@ -106,8 +98,8 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (!body.storage_path.startsWith(`${omrExam.college_id}/`)) {
-      return errorResponse("Invalid storage path prefix for college", 403, "INVALID_PATH");
+    if (!body.storage_path.startsWith(`${omrExam.school_id}/`)) {
+      return errorResponse("Invalid storage path prefix for school", 403, "INVALID_PATH");
     }
 
     const { data: signed, error: signErr } = await adminClient.storage
@@ -154,10 +146,10 @@ Deno.serve(async (req: Request) => {
     if (cv.status === "unreadable") {
       scanStatus = "error";
     } else if (detectedPin && !detectedPin.includes("?")) {
+      // College-wide unique PIN lookup; flag if outside exam's home school
       const { data: student } = await adminClient
         .from("students")
-        .select("id, pin_number, profiles(full_name)")
-        .eq("college_id", omrExam.college_id)
+        .select("id, school_id, pin_number, profiles(full_name)")
         .ilike("pin_number", detectedPin)
         .maybeSingle();
 
@@ -166,8 +158,13 @@ Deno.serve(async (req: Request) => {
         matchedStudentInfo = {
           id: student.id,
           pin_number: student.pin_number,
+          school_id: student.school_id,
           full_name: (student as any).profiles?.full_name ?? "Student",
         };
+
+        if (student.school_id !== omrExam.school_id) {
+          flags.push("OTHER_SCHOOL_STUDENT");
+        }
 
         if (expectedSectionId) {
           const { data: inSection } = await adminClient
@@ -206,10 +203,11 @@ Deno.serve(async (req: Request) => {
       scanStatus = "not_found";
     }
 
+    // Score & responses are ALWAYS calculated and stored even when student is not_found
     const { data: scanRow, error: scanInsErr } = await adminClient
       .from("omr_scans")
       .insert({
-        college_id: omrExam.college_id,
+        school_id: omrExam.school_id,
         omr_exam_id: omrExam.id,
         exam_subject_id: omrExam.exam_subject_id,
         template_id: omrExam.template_id,
@@ -236,7 +234,7 @@ Deno.serve(async (req: Request) => {
     if (matchedStudentId && scanStatus !== "duplicate") {
       await adminClient.from("omr_results").upsert(
         {
-          college_id: omrExam.college_id,
+          school_id: omrExam.school_id,
           scan_id: scanRow.id,
           omr_exam_id: omrExam.id,
           student_id: matchedStudentId,

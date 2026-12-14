@@ -9,7 +9,7 @@ part of 'attendance_models.dart';
 _AttendanceSession _$AttendanceSessionFromJson(Map<String, dynamic> json) =>
     _AttendanceSession(
       id: json['id'] as String,
-      collegeId: json['college_id'] as String,
+      schoolId: json['school_id'] as String,
       sectionId: json['section_id'] as String,
       subjectId: json['subject_id'] as String,
       facultyId: json['faculty_id'] as String,
@@ -23,7 +23,7 @@ _AttendanceSession _$AttendanceSessionFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$AttendanceSessionToJson(_AttendanceSession instance) =>
     <String, dynamic>{
       'id': instance.id,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'section_id': instance.sectionId,
       'subject_id': instance.subjectId,
       'faculty_id': instance.facultyId,
@@ -39,7 +39,7 @@ _AttendanceRecord _$AttendanceRecordFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       sessionId: json['session_id'] as String,
       studentId: json['student_id'] as String,
-      collegeId: json['college_id'] as String,
+      schoolId: json['school_id'] as String,
       status: json['status'] as String,
       remarks: json['remarks'] as String?,
       markedBy: json['marked_by'] as String,
@@ -50,7 +50,7 @@ Map<String, dynamic> _$AttendanceRecordToJson(_AttendanceRecord instance) =>
       'id': instance.id,
       'session_id': instance.sessionId,
       'student_id': instance.studentId,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'status': instance.status,
       'remarks': instance.remarks,
       'marked_by': instance.markedBy,

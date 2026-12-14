@@ -21,6 +21,7 @@ class CatalystNavDestination {
     this.groupIcon,
     this.accentColor,
     this.badgeCount,
+    this.primaryMobile = false,
   });
 
   final String label;
@@ -31,6 +32,7 @@ class CatalystNavDestination {
   final IconData? groupIcon;
   final Color? accentColor;
   final int? badgeCount;
+  final bool primaryMobile;
 }
 
 /// FinScope / Clean SaaS Adaptive Workspace Shell:
@@ -54,7 +56,7 @@ class CatalystAdaptiveShell extends StatefulWidget {
     this.onToggleTheme,
     this.isDark = false,
     this.isOffline = false,
-    this.impersonatingCollegeName,
+    this.impersonatingSchoolName,
     this.onExitImpersonation,
     this.headerActions = const [],
     this.unreadNotificationCount = 0,
@@ -65,18 +67,25 @@ class CatalystAdaptiveShell extends StatefulWidget {
     super.key,
   });
 
-  /// Formats sidebar header brand dynamically from the active college profile,
-  /// e.g. `GGU | Catalyst` when a college is selected or `'Catalyst'` at platform scope.
-  static String formatBrandTitle(Map<String, dynamic>? collegeProfile) {
-    if (collegeProfile == null || collegeProfile.isEmpty) return 'Catalyst';
-    final name = collegeProfile['name']?.toString().trim() ?? '';
-    final code = collegeProfile['code']?.toString().trim() ?? '';
+  /// Formats sidebar header brand dynamically from institution or active school,
+  /// e.g. `GGU | Catalyst` at platform scope or `SCSE | Catalyst` for a school.
+  static String formatBrandTitle(Map<String, dynamic>? profileOrInstitution) {
+    if (profileOrInstitution == null || profileOrInstitution.isEmpty) {
+      return 'Catalyst';
+    }
+    final name = profileOrInstitution['name']?.toString().trim() ?? '';
+    final shortCode = profileOrInstitution['short_code']?.toString().trim() ?? '';
+    final code = profileOrInstitution['code']?.toString().trim() ?? '';
     var shortLabel = '';
-    if (name.isNotEmpty) {
+    if (shortCode.isNotEmpty) {
+      shortLabel = shortCode.toUpperCase();
+    } else if (name.isNotEmpty && name.length <= 10 && !name.contains(' ')) {
+      shortLabel = name;
+    } else if (code.isNotEmpty) {
+      shortLabel = code.toUpperCase();
+    } else if (name.isNotEmpty) {
       if (name.length <= 10) {
         shortLabel = name;
-      } else if (code.isNotEmpty) {
-        shortLabel = code.toUpperCase();
       } else {
         final initials = name
             .split(RegExp(r'\s+'))
@@ -91,8 +100,6 @@ class CatalystAdaptiveShell extends StatefulWidget {
             ? initials
             : name.split(RegExp(r'\s+')).first;
       }
-    } else if (code.isNotEmpty) {
-      shortLabel = code.toUpperCase();
     }
     if (shortLabel.isEmpty) return 'Catalyst';
     return '$shortLabel | Catalyst';
@@ -112,7 +119,7 @@ class CatalystAdaptiveShell extends StatefulWidget {
   final VoidCallback? onToggleTheme;
   final bool isDark;
   final bool isOffline;
-  final String? impersonatingCollegeName;
+  final String? impersonatingSchoolName;
   final VoidCallback? onExitImpersonation;
   final List<Widget> headerActions;
   final int unreadNotificationCount;
@@ -317,9 +324,9 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
             text: suffix,
             style: TextStyle(
               fontSize: 15.5,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
-              color: c.textSecondary,
+              color: c.accentBlue,
             ),
           ),
         ],
@@ -402,6 +409,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
       final hasSelectedChild = indices.contains(widget.selectedIndex);
       final firstDest = widget.destinations[indices.first];
       final parentIcon = firstDest.groupIcon ?? firstDest.icon;
+      final groupAccent = firstDest.accentColor ?? c.accentBlue;
       final groupBadges = indices.fold<int>(
         0,
         (sum, idx) => sum + (widget.destinations[idx].badgeCount ?? 0),
@@ -412,7 +420,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           child: Material(
             color: hasSelectedChild
-                ? c.surfaceMuted
+                ? c.secondary
                 : (isExpanded
                     ? c.surfaceMuted.withValues(alpha: 0.65)
                     : Colors.transparent),
@@ -429,17 +437,35 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
               }),
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               child: Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  border: hasSelectedChild
+                      ? Border.all(color: c.infoBorder, width: 1)
+                      : null,
+                ),
                 child: Row(
                   children: [
-                    Icon(
-                      parentIcon,
-                      size: 17,
-                      color:
-                          hasSelectedChild ? c.textPrimary : c.textSecondary,
+                    Container(
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: hasSelectedChild
+                            ? c.primary
+                            : groupAccent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Icon(
+                        parentIcon,
+                        size: 14,
+                        color: hasSelectedChild
+                            ? c.primaryForeground
+                            : groupAccent,
+                      ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Text(
                         groupName,
@@ -451,7 +477,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
                               ? FontWeight.w600
                               : FontWeight.w500,
                           color: hasSelectedChild
-                              ? c.textPrimary
+                              ? c.secondaryForeground
                               : c.textSecondary,
                         ),
                       ),
@@ -482,7 +508,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
                           ? LucideIcons.chevronUp
                           : LucideIcons.chevronDown,
                       size: 14,
-                      color: hasSelectedChild ? c.textPrimary : c.textMuted,
+                      color: hasSelectedChild ? c.primary : c.textMuted,
                     ),
                   ],
                 ),
@@ -506,7 +532,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Material(
-                color: Colors.transparent,
+                color: selected ? c.secondary : Colors.transparent,
                 borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 child: InkWell(
                   onTap: () {
@@ -515,7 +541,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
                   },
                   borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   child: SizedBox(
-                    height: 32,
+                    height: 33,
                     child: Row(
                       children: [
                         SizedBox(
@@ -758,7 +784,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
     final mainColumn = Column(
       children: [
         if (widget.isOffline) const CatalystOfflineBanner(),
-        if (widget.impersonatingCollegeName != null)
+        if (widget.impersonatingSchoolName != null)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -772,7 +798,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Viewing as College Admin (Read-only): ${widget.impersonatingCollegeName}',
+                    'Viewing as School Admin (Read-only): ${widget.impersonatingSchoolName}',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
@@ -852,7 +878,9 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: CleanButton(
-                        label: '${widget.pendingSyncCount} pending',
+                        label: barWidth < 440
+                            ? '${widget.pendingSyncCount}'
+                            : '${widget.pendingSyncCount} pending',
                         variant: CleanButtonVariant.outline,
                         size: CleanButtonSize.compact,
                         icon: LucideIcons.refreshCw,
@@ -893,7 +921,7 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
                     ),
                     const SizedBox(width: 8),
                   ],
-                  if (widget.onOpenSettings != null) ...[
+                  if (widget.onOpenSettings != null && barWidth >= 420) ...[
                     _TopBarIconButton(
                       tooltip: 'Settings',
                       icon: LucideIcons.settings,
@@ -953,10 +981,14 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
     );
 
     final Widget scaffold;
+    final primaryIndices = _resolvePrimaryIndices(4);
     if (isPhone) {
-      final phonePrimary = widget.destinations.take(4).toList();
-      final phoneSel =
-          widget.selectedIndex < phonePrimary.length ? widget.selectedIndex : 0;
+      final hasOverflowMore = widget.destinations.length > primaryIndices.length;
+      final mappedIdx = primaryIndices.indexOf(widget.selectedIndex);
+      final phoneSel = mappedIdx >= 0
+          ? mappedIdx
+          : (hasOverflowMore ? primaryIndices.length : 0);
+
       scaffold = Scaffold(
         backgroundColor: c.canvasBackground,
         drawer: Drawer(
@@ -971,25 +1003,59 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
           ),
           child: NavigationBar(
             elevation: 0,
+            height: 64,
             selectedIndex: phoneSel,
-            onDestinationSelected: widget.onSelectIndex,
+            onDestinationSelected: (idx) {
+              if (hasOverflowMore && idx == primaryIndices.length) {
+                _openMobileModulesSheet(context);
+              } else {
+                widget.onSelectIndex(primaryIndices[idx]);
+              }
+            },
             backgroundColor: c.surfaceWhite,
-            indicatorColor: c.surfaceMuted,
+            indicatorColor: c.secondary,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             destinations: [
-              for (final d in phonePrimary)
+              for (final origIdx in primaryIndices)
                 NavigationDestination(
-                  icon: Icon(d.icon, size: 20, color: c.textSecondary),
-                  selectedIcon: Icon(d.icon, size: 20, color: c.textPrimary),
-                  label: d.label,
+                  icon: Icon(
+                    widget.destinations[origIdx].icon,
+                    size: 20,
+                    color: c.textSecondary,
+                  ),
+                  selectedIcon: Icon(
+                    widget.destinations[origIdx].icon,
+                    size: 20,
+                    color: c.primary,
+                  ),
+                  label: _compactPhoneLabel(widget.destinations[origIdx].label),
+                ),
+              if (hasOverflowMore)
+                NavigationDestination(
+                  icon: Icon(
+                    LucideIcons.layoutGrid,
+                    size: 20,
+                    color: c.textSecondary,
+                  ),
+                  selectedIcon: Icon(
+                    LucideIcons.layoutGrid,
+                    size: 20,
+                    color: c.primary,
+                  ),
+                  label: 'More',
                 ),
             ],
           ),
         ),
       );
     } else if (!isDesktop) {
-      final railPrimary = widget.destinations.take(6).toList();
-      final railSel =
-          widget.selectedIndex < railPrimary.length ? widget.selectedIndex : 0;
+      final railIndices = _resolvePrimaryIndices(5);
+      final hasOverflowMore = widget.destinations.length > railIndices.length;
+      final mappedIdx = railIndices.indexOf(widget.selectedIndex);
+      final railSel = mappedIdx >= 0
+          ? mappedIdx
+          : (hasOverflowMore ? railIndices.length : 0);
+
       scaffold = Scaffold(
         backgroundColor: c.canvasBackground,
         drawer: Drawer(
@@ -1000,10 +1066,17 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
           child: Row(
             children: [
               NavigationRail(
+                minWidth: 78,
                 selectedIndex: railSel,
-                onDestinationSelected: widget.onSelectIndex,
+                onDestinationSelected: (idx) {
+                  if (hasOverflowMore && idx == railIndices.length) {
+                    _openMobileModulesSheet(context);
+                  } else {
+                    widget.onSelectIndex(railIndices[idx]);
+                  }
+                },
                 backgroundColor: c.surfaceWhite,
-                indicatorColor: c.surfaceMuted,
+                indicatorColor: c.secondary,
                 labelType: NavigationRailLabelType.all,
                 leading: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1023,19 +1096,44 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
                   ),
                 ),
                 destinations: [
-                  for (final d in railPrimary)
+                  for (final origIdx in railIndices)
                     NavigationRailDestination(
-                      icon: Icon(d.icon, size: 19, color: c.textSecondary),
-                      selectedIcon: Icon(d.icon, size: 19, color: c.textPrimary),
+                      icon: Icon(
+                        widget.destinations[origIdx].icon,
+                        size: 19,
+                        color: c.textSecondary,
+                      ),
+                      selectedIcon: Icon(
+                        widget.destinations[origIdx].icon,
+                        size: 19,
+                        color: c.primary,
+                      ),
                       label: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 72),
                         child: Text(
-                          d.label,
+                          widget.destinations[origIdx].label,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 11),
                         ),
+                      ),
+                    ),
+                  if (hasOverflowMore)
+                    NavigationRailDestination(
+                      icon: Icon(
+                        LucideIcons.layoutGrid,
+                        size: 19,
+                        color: c.textSecondary,
+                      ),
+                      selectedIcon: Icon(
+                        LucideIcons.layoutGrid,
+                        size: 19,
+                        color: c.primary,
+                      ),
+                      label: const Text(
+                        'All Modules',
+                        style: TextStyle(fontSize: 11),
                       ),
                     ),
                 ],
@@ -1053,7 +1151,15 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
           children: [
             _buildSidebar(context: context, inDrawer: false),
             VerticalDivider(width: 1, thickness: 1, color: c.borderLight),
-            Expanded(child: mainColumn),
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1600),
+                  child: mainColumn,
+                ),
+              ),
+            ),
           ],
         ),
       );
@@ -1067,6 +1173,243 @@ class _CatalystAdaptiveShellState extends State<CatalystAdaptiveShell> {
             _openCommandPalette,
       },
       child: Focus(autofocus: false, child: scaffold),
+    );
+  }
+
+  List<int> _resolvePrimaryIndices(int limit) {
+    final indices = <int>[];
+    for (var i = 0; i < widget.destinations.length; i++) {
+      if (widget.destinations[i].primaryMobile) {
+        indices.add(i);
+        if (indices.length >= limit) break;
+      }
+    }
+    if (indices.isEmpty) {
+      for (var i = 0;
+          i < widget.destinations.length && indices.length < limit;
+          i++) {
+        indices.add(i);
+      }
+    }
+    return indices;
+  }
+
+  String _compactPhoneLabel(String raw) {
+    final clean = raw.split('&').first.split('/').first.trim();
+    if (clean.length <= 12) return clean;
+    final words = clean.split(RegExp(r'\s+'));
+    return words.first;
+  }
+
+  Future<void> _openMobileModulesSheet(BuildContext context) async {
+    final c = context.clean;
+    var query = '';
+    final grouped = <String, List<MapEntry<int, CatalystNavDestination>>>{};
+    for (var i = 0; i < widget.destinations.length; i++) {
+      final d = widget.destinations[i];
+      final key = d.group ?? 'Workspace';
+      grouped.putIfAbsent(key, () => []).add(MapEntry(i, d));
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: c.surfaceWhite,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+          ),
+          child: StatefulBuilder(
+            builder: (ctx, setSheet) {
+              final q = query.trim().toLowerCase();
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: c.borderStrong,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'All Portal Modules',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(LucideIcons.x, size: 18, color: c.textMuted),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: CleanSearchInput(
+                      hint: 'Search modules...',
+                      onChanged: (v) => setSheet(() => query = v),
+                    ),
+                  ),
+                  Divider(height: 1, color: c.borderLight),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        for (final entry in grouped.entries) ...[
+                          Builder(
+                            builder: (_) {
+                              final items = entry.value.where((pair) {
+                                if (q.isEmpty) return true;
+                                return pair.value.label
+                                        .toLowerCase()
+                                        .contains(q) ||
+                                    entry.key.toLowerCase().contains(q);
+                              }).toList();
+                              if (items.isEmpty) return const SizedBox.shrink();
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Text(
+                                      entry.key.toUpperCase(),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.7,
+                                        color: c.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                  GridView.builder(
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    itemCount: items.length,
+                                    gridDelegate:
+                                        const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 2,
+                                      mainAxisSpacing: 8,
+                                      crossAxisSpacing: 8,
+                                      childAspectRatio: 2.55,
+                                    ),
+                                    itemBuilder: (_, idx) {
+                                      final pair = items[idx];
+                                      final active =
+                                          pair.key == widget.selectedIndex;
+                                      final tileAccent =
+                                          pair.value.accentColor ?? c.accentBlue;
+                                      return Material(
+                                        color: active
+                                            ? c.secondary
+                                            : c.surfaceWhite,
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                          onTap: () {
+                                            Navigator.of(ctx).pop();
+                                            widget.onSelectIndex(pair.key);
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: active
+                                                    ? c.primary
+                                                    : c.borderLight,
+                                              ),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Container(
+                                                  width: 28,
+                                                  height: 28,
+                                                  alignment: Alignment.center,
+                                                  decoration: BoxDecoration(
+                                                    color: active
+                                                        ? c.primary
+                                                        : tileAccent.withValues(
+                                                            alpha: 0.12),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            7),
+                                                  ),
+                                                  child: Icon(
+                                                    pair.value.icon,
+                                                    size: 15,
+                                                    color: active
+                                                        ? c.primaryForeground
+                                                        : tileAccent,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    pair.value.label,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: active
+                                                          ? FontWeight.w600
+                                                          : FontWeight.w500,
+                                                      color: active
+                                                          ? c.primary
+                                                          : c.textPrimary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

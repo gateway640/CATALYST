@@ -19,7 +19,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
-  final _collegeCodeCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
@@ -31,7 +30,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   void dispose() {
     _emailCtrl.dispose();
-    _collegeCodeCtrl.dispose();
     _pinCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
@@ -52,7 +50,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
       } else {
         await controller.signInStudentPin(
-          collegeCode: _collegeCodeCtrl.text,
           pin: _pinCtrl.text,
           password: _passwordCtrl.text,
         );
@@ -75,13 +72,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         context: context,
         width: 440,
         title: 'Student Password Reset',
-        subtitle: 'College Code + PIN authentication policy',
+        subtitle: 'PIN-based authentication policy',
         builder: (_) => CleanCard(
           accentBorderColor: c.accentBlue,
           padding: const EdgeInsets.all(16),
           child: Text(
-            'Student accounts use College Code and PIN authentication. '
-            'Ask your College Administrator or class advisor to issue a temporary password reset.',
+            'Student accounts sign in with PIN number and password. '
+            'Ask your School Administrator or class advisor to issue a temporary password reset.',
             style: TextStyle(fontSize: 13.5, color: c.textSecondary),
           ),
         ),
@@ -107,14 +104,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       context: context,
       width: 460,
       title: 'Reset Staff Password',
-      subtitle: 'Receive a secure recovery link by institutional email',
+      subtitle: 'Receive a secure recovery link by email',
       builder: (ctx, setPanelState) => Form(
         key: resetFormKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Enter your institutional email address to receive a password reset link.',
+              'Enter your registered email address to receive a password reset link.',
               style: TextStyle(fontSize: 13.5, color: c.textSecondary),
             ),
             const SizedBox(height: 16),
@@ -143,9 +140,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             size: CleanButtonSize.compact,
             isLoading: sending,
             onPressed: () async {
-              if (!(resetFormKey.currentState?.validate() ?? false)) {
-                return;
-              }
+              if (!(resetFormKey.currentState?.validate() ?? false)) return;
               setPanelState(() => sending = true);
               try {
                 await ref
@@ -182,13 +177,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final c = context.clean;
     final l10n = AppLocalizations.of(context);
     final boot = ref.watch(bootControllerProvider).value;
+    final instShort = boot?.institutionShortCode ?? 'CAT';
+    final instName = boot?.institutionName ?? 'Catalyst University';
 
     return Scaffold(
       backgroundColor: c.canvasBackground,
       body: SafeArea(
         child: Column(
           children: [
-            // Crisp FinScope-style minimal top bar
             Container(
               height: 56,
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -213,19 +209,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    l10n.appTitle,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.35,
-                      color: c.textPrimary,
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$instShort | ',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.35,
+                              color: c.textPrimary,
+                            ),
+                          ),
+                          TextSpan(
+                            text: l10n.appTitle,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.35,
+                              color: c.accentBlue,
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const Spacer(),
                   CleanButton(
                     label: 'Verify Cert',
-                    variant: CleanButtonVariant.outline,
+                    variant: CleanButtonVariant.secondary,
                     size: CleanButtonSize.compact,
                     icon: LucideIcons.qrCode,
                     onPressed: () => context.push('/verify-certificate'),
@@ -265,6 +279,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ],
                         CleanCard(
                           padding: const EdgeInsets.all(28),
+                          accentColor: c.accentBlue,
                           child: Form(
                             key: _formKey,
                             child: Column(
@@ -277,7 +292,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Sign in to access your institution workspace',
+                                  'Sign in to $instName',
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                                 const SizedBox(height: 20),
@@ -286,7 +301,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   decoration: BoxDecoration(
                                     color: c.surfaceMuted,
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: c.borderLight),
+                                    border: Border.all(
+                                      color:
+                                          c.infoBorder.withValues(alpha: 0.75),
+                                    ),
                                   ),
                                   child: Row(
                                     children: [
@@ -333,27 +351,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       return null;
                                     },
                                   )
-                                else ...[
-                                  CatalystTextField(
-                                    label: l10n.collegeCodeLabel,
-                                    controller: _collegeCodeCtrl,
-                                    hint: 'e.g. aec',
-                                    prefixIcon: LucideIcons.building2,
-                                    textInputAction: TextInputAction.next,
-                                    validator: (v) {
-                                      final value = v?.trim() ?? '';
-                                      if (!RegExp(r'^[a-zA-Z0-9]{2,16}$')
-                                          .hasMatch(value)) {
-                                        return 'Enter 2–16 alphanumeric college code';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                  const SizedBox(height: 14),
+                                else
                                   CatalystTextField(
                                     label: l10n.pinLabel,
                                     controller: _pinCtrl,
-                                    hint: 'e.g. 21CS101',
+                                    hint: 'e.g. 21031A0599',
                                     prefixIcon: LucideIcons.idCard,
                                     textInputAction: TextInputAction.next,
                                     validator: (v) =>
@@ -361,7 +363,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             ? 'Enter your student PIN'
                                             : null,
                                   ),
-                                ],
                                 const SizedBox(height: 14),
                                 CatalystTextField(
                                   label: l10n.passwordLabel,
@@ -453,38 +454,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 }
 
 class _ModeTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
   const _ModeTab({
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    return Material(
-      color: selected ? c.surfaceWhite : Colors.transparent,
-      borderRadius: BorderRadius.circular(6),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            border: selected ? Border.all(color: c.borderLight) : null,
-          ),
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? c.surfaceWhite : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: selected ? Border.all(color: c.infoBorder) : null,
+        ),
+        child: Center(
           child: Text(
             label,
             style: TextStyle(
               fontSize: 13,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? c.textPrimary : c.textSecondary,
+              color: selected ? c.primary : c.textSecondary,
             ),
           ),
         ),

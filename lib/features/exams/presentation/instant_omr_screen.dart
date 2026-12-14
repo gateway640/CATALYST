@@ -74,11 +74,11 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
   }
 
   Future<void> _loadTemplates() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     try {
       final tpls =
-          await ref.read(examRepositoryProvider).fetchOmrTemplates(collegeId);
+          await ref.read(examRepositoryProvider).fetchOmrTemplates(schoolId);
       if (mounted) setState(() => _templates = tpls);
     } catch (_) {}
   }
@@ -127,8 +127,8 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   Future<void> _createAndProceedToScan() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
 
     final years = ref.read(academicYearsProvider).value ?? [];
     final terms = ref.read(termsProvider).value ?? [];
@@ -169,7 +169,7 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
     try {
       final repo = ref.read(examRepositoryProvider);
       final exam = await repo.createExam(
-        collegeId: collegeId,
+        schoolId: schoolId,
         academicYearId: years.firstWhere((y) => y.isCurrent, orElse: () => years.first).id,
         termId: terms.firstWhere((t) => t.isCurrent, orElse: () => terms.first).id,
         name: '${_examNameCtrl.text.trim()} ($timingStr)',
@@ -179,7 +179,7 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
       );
       final es = await repo.createExamSubject(
         examId: exam.id,
-        collegeId: collegeId,
+        schoolId: schoolId,
         subjectId: subId,
         sectionId: secId,
         examDate: _examDate,
@@ -191,7 +191,7 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
         for (var i = 1; i <= _questionCount; i++) '$i': _answers[i] ?? 'A',
       };
       final omr = await repo.createOmrExam(
-        collegeId: collegeId,
+        schoolId: schoolId,
         examSubjectId: es.id,
         templateId: tpl['id'].toString(),
         answerKeys: {'A': answerKeyA},
@@ -204,7 +204,7 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
           'timing': timingStr,
         },
       );
-      final hydrated = await repo.fetchOmrExams(collegeId);
+      final hydrated = await repo.fetchOmrExams(schoolId);
       final fullOmr = hydrated.firstWhere(
         (e) => e['id'].toString() == omr['id'].toString(),
         orElse: () => omr,
@@ -263,9 +263,9 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
   }
 
   Future<void> _uploadScanBytes(Uint8List bytes, String fileName) async {
-    final collegeId = ref.read(collegeIdProvider);
+    final schoolId = ref.read(schoolIdProvider);
     final omrId = _activeOmrExam?['id']?.toString();
-    if (collegeId == null || omrId == null) return;
+    if (schoolId == null || omrId == null) return;
 
     setState(() {
       _scanning = true;
@@ -273,7 +273,7 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
     });
     try {
       await ref.read(examRepositoryProvider).uploadAndProcessOmrScan(
-            collegeId: collegeId,
+            schoolId: schoolId,
             omrExamId: omrId,
             imageBytes: bytes,
             fileName: fileName,
@@ -319,7 +319,7 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
   Future<void> _assignPinManually(Map<String, dynamic> scan) async {
     final students = ref.read(studentsListProvider).value ?? [];
     if (students.isEmpty) {
-      CatalystToast.show(context, 'No students in college directory.',
+      CatalystToast.show(context, 'No students in school directory.',
           tone: CatalystToastTone.warning);
       return;
     }
@@ -460,7 +460,7 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
 
   Future<void> _printSheetPdf() async {
     final collegeName =
-        ref.read(collegeProfileProvider).value?['name']?.toString() ??
+        ref.read(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
     final subjects = ref.read(subjectsProvider).value ?? [];
     final subId =
@@ -546,7 +546,15 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
                 variant: CleanButtonVariant.outline,
                 size: CleanButtonSize.compact,
                 icon: Iconsax.scan_barcode_copy,
-                onPressed: () => context.go('/faculty/omr'),
+                onPressed: () {
+                  final prefix = GoRouterState.of(context)
+                          .uri
+                          .path
+                          .startsWith('/super-admin')
+                      ? '/super-admin/school'
+                      : '/faculty';
+                  context.go('$prefix/omr');
+                },
               ),
             ],
           ),
@@ -561,7 +569,7 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Note: Your institution currently has omr_enabled = OFF in college_settings. You can set up exam & answer keys here, and ask Super Admin to enable OMR Processing to scan sheets.',
+                      'Note: Your institution currently has omr_enabled = OFF in school flags. You can set up exam & answer keys here, and ask Super Admin to enable OMR Processing to scan sheets.',
                       style: TextStyle(fontSize: 13, color: c.textSecondary),
                     ),
                   ),
@@ -896,27 +904,41 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CatalystTextField(
-                          controller: _quickKeyCtrl,
-                          label:
-                              'Optional Quick Fill Pattern (e.g. ABCDABCD...)',
-                          hint: 'Paste answer string to fill multiple questions',
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 18),
-                        child: CleanButton(
-                          label: 'Apply String',
-                          variant: CleanButtonVariant.outline,
-                          onPressed: () =>
-                              _applyQuickKeyString(_quickKeyCtrl.text),
-                        ),
-                      ),
-                    ],
+                  LayoutBuilder(
+                    builder: (_, box) {
+                      final field = CatalystTextField(
+                        controller: _quickKeyCtrl,
+                        label:
+                            'Optional Quick Fill Pattern (e.g. ABCDABCD...)',
+                        hint: 'Paste answer string to fill multiple questions',
+                      );
+                      final btn = CleanButton(
+                        label: 'Apply String',
+                        variant: CleanButtonVariant.outline,
+                        onPressed: () =>
+                            _applyQuickKeyString(_quickKeyCtrl.text),
+                      );
+                      if (box.maxWidth < 460) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            field,
+                            const SizedBox(height: 8),
+                            Align(alignment: Alignment.centerRight, child: btn),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: field),
+                          const SizedBox(width: 10),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 18),
+                            child: btn,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -1076,6 +1098,8 @@ class _InstantOmrScanScreenState extends ConsumerState<InstantOmrScanScreen> {
                                       const SizedBox(width: 8),
                                       CleanButton(
                                         label: 'Confirm & Start Scan',
+                                        variant: CleanButtonVariant.success,
+                                        icon: LucideIcons.scanLine,
                                         onPressed: confirmed
                                             ? () => Navigator.pop(ctx, true)
                                             : null,

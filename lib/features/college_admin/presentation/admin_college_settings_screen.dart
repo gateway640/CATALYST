@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/ui/catalyst_ui.dart';
 import '../../academic/data/academic_repository.dart';
 import '../../academic/presentation/academic_providers.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../../shared/presentation/account_settings_screen.dart';
 
 class AdminCollegeSettingsScreen extends ConsumerWidget {
@@ -48,20 +49,20 @@ class _CollegeBrandingPolicyTabState
     super.dispose();
   }
 
-  Future<void> _uploadLogo(String collegeId) async {
+  Future<void> _uploadLogo(String schoolId) async {
     final file = await FilePicker.pickFile(type: FileType.image);
     if (file == null) return;
     setState(() => _uploadingLogo = true);
     try {
       final bytes = await file.readAsBytes();
-      await ref.read(academicRepositoryProvider).uploadCollegeLogo(
-            collegeId: collegeId,
+      await ref.read(academicRepositoryProvider).uploadSchoolLogo(
+            schoolId: schoolId,
             bytes: bytes,
             fileName: file.name,
           );
-      ref.invalidate(collegeProfileProvider);
+      ref.invalidate(schoolProfileProvider);
       if (mounted) {
-        CatalystToast.show(context, 'College logo uploaded.',
+        CatalystToast.show(context, 'School logo uploaded.',
             tone: CatalystToastTone.success);
       }
     } catch (e) {
@@ -74,12 +75,24 @@ class _CollegeBrandingPolicyTabState
     }
   }
 
-  Future<void> _savePolicy(String collegeId) async {
+  Future<void> _savePolicy(
+    String schoolId, {
+    required bool canOverrideAttendance,
+    required double fallbackThreshold,
+    required int fallbackEditHours,
+  }) async {
     var confirmed = false;
+    final thresholdVal = canOverrideAttendance
+        ? (double.tryParse(_thresholdCtrl.text) ?? fallbackThreshold)
+        : fallbackThreshold;
+    final editWinVal = canOverrideAttendance
+        ? (int.tryParse(_editWinCtrl.text) ?? fallbackEditHours)
+        : fallbackEditHours;
+
     final proceed = await showCleanStatefulSidePanel<bool>(
       context: context,
-      title: 'Confirm Institution Settings',
-      subtitle: 'Updates campus branding & attendance policy rules',
+      title: 'Confirm School Settings',
+      subtitle: 'Updates school profile & attendance policy rules',
       width: 440,
       builder: (panelCtx, _) {
         final c = panelCtx.clean;
@@ -104,7 +117,7 @@ class _CollegeBrandingPolicyTabState
               ),
               const SizedBox(height: 8),
               Text(
-                'Institution: ${_nameCtrl.text.trim()}',
+                'School: ${_nameCtrl.text.trim()}',
                 style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -117,7 +130,7 @@ class _CollegeBrandingPolicyTabState
               ),
               const SizedBox(height: 4),
               Text(
-                'Attendance Threshold: ${_thresholdCtrl.text.trim()}% • Faculty Edit Window: ${_editWinCtrl.text.trim()} hrs',
+                'Attendance Threshold: $thresholdVal% • Faculty Edit Window: $editWinVal hrs',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: c.textSecondary,
@@ -138,7 +151,7 @@ class _CollegeBrandingPolicyTabState
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: Text(
-              'Confirm applying these institution profile and attendance rules.',
+              'Confirm applying these school profile and attendance rules.',
               style: TextStyle(
                 fontSize: 12.5,
                 color: panelCtx.clean.textPrimary,
@@ -173,19 +186,18 @@ class _CollegeBrandingPolicyTabState
 
     setState(() => _saving = true);
     try {
-      await ref.read(academicRepositoryProvider).updateCollegeProfile(
-            collegeId: collegeId,
+      await ref.read(academicRepositoryProvider).updateSchoolProfile(
+            schoolId: schoolId,
             name: _nameCtrl.text,
             address: _addressCtrl.text,
             contactEmail: _emailCtrl.text,
             contactPhone: _phoneCtrl.text,
-            attendanceThresholdPct:
-                double.tryParse(_thresholdCtrl.text) ?? 75.0,
-            attendanceEditWindowHours: int.tryParse(_editWinCtrl.text) ?? 24,
+            attendanceThresholdPct: thresholdVal,
+            attendanceEditWindowHours: editWinVal,
           );
-      ref.invalidate(collegeProfileProvider);
+      ref.invalidate(schoolProfileProvider);
       if (mounted) {
-        CatalystToast.show(context, 'College settings saved.',
+        CatalystToast.show(context, 'School settings saved.',
             tone: CatalystToastTone.success);
       }
     } catch (e) {
@@ -200,9 +212,10 @@ class _CollegeBrandingPolicyTabState
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider);
-    final profileAsync = ref.watch(collegeProfileProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    final boot = ref.watch(bootControllerProvider).value;
+    final schoolId = ref.watch(schoolIdProvider);
+    final profileAsync = ref.watch(schoolProfileProvider);
+    if (schoolId == null) return const SizedBox.shrink();
 
     return profileAsync.when(
       loading: () => Padding(
@@ -217,7 +230,7 @@ class _CollegeBrandingPolicyTabState
       ),
       error: (e, _) => CatalystErrorState(
         message: e.toString(),
-        onRetry: () => ref.invalidate(collegeProfileProvider),
+        onRetry: () => ref.invalidate(schoolProfileProvider),
       ),
       data: (col) {
         if (!_initialized) {
@@ -231,27 +244,34 @@ class _CollegeBrandingPolicyTabState
           _editWinCtrl.text =
               (col['attendance_edit_window_hours'] ?? 24).toString();
         }
+        final fallbackThreshold =
+            (col['attendance_threshold_pct'] as num?)?.toDouble() ?? 75.0;
+        final fallbackEditHours =
+            (col['attendance_edit_window_hours'] as num?)?.toInt() ?? 24;
+        final canOverrideAttendance =
+            (boot?.allowSchoolPolicyOverrides ?? false) ||
+                (col['allow_policy_overrides'] == true);
         final logoUrl = ref
             .read(academicRepositoryProvider)
-            .getCollegeLogoPublicUrl(col['logo_path']?.toString());
+            .getSchoolLogoPublicUrl(col['logo_path']?.toString());
 
         return RefreshIndicator(
-          onRefresh: () async => ref.invalidate(collegeProfileProvider),
+          onRefresh: () async => ref.invalidate(schoolProfileProvider),
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
               CleanCard(
                 padding: const EdgeInsets.all(16),
-                title: 'Institutional Identity & Logo',
+                title: 'School Identity & Logo',
                 subtitle:
-                    'Shown on login screens, PDF question papers, report cards & certificates',
+                    '${boot?.institutionName ?? 'College'} • Shown on school headers & documents',
                 trailing: CleanButton(
                   label: 'Upload Logo',
                   variant: CleanButtonVariant.outline,
                   size: CleanButtonSize.compact,
                   icon: LucideIcons.image,
                   isLoading: _uploadingLogo,
-                  onPressed: () => _uploadLogo(collegeId),
+                  onPressed: () => _uploadLogo(schoolId),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,7 +279,7 @@ class _CollegeBrandingPolicyTabState
                     Row(
                       children: [
                         CatalystAvatar(
-                          name: col['name']?.toString() ?? 'C',
+                          name: col['name']?.toString() ?? 'S',
                           imageUrl: logoUrl,
                           size: 48,
                         ),
@@ -274,7 +294,7 @@ class _CollegeBrandingPolicyTabState
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'College Code: ${col['code'] ?? ''}',
+                                'School Code: ${col['code'] ?? ''}',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
@@ -291,12 +311,12 @@ class _CollegeBrandingPolicyTabState
                     const SizedBox(height: 16),
                     CatalystTextField(
                       controller: _nameCtrl,
-                      label: 'Institution Name',
+                      label: 'School Name',
                     ),
                     const SizedBox(height: 12),
                     CatalystTextField(
                       controller: _addressCtrl,
-                      label: 'Campus Address',
+                      label: 'School Wing / Building Address',
                       minLines: 3,
                       maxLines: 4,
                     ),
@@ -346,17 +366,22 @@ class _CollegeBrandingPolicyTabState
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Reflected in campus sidebar title bar and printed PDF headers',
+                          'Reflected in school sidebar title bar and generated reports',
                           style: TextStyle(
                             fontSize: 12,
                             color: context.clean.textMuted,
                           ),
                         ),
                         CleanButton(
-                          label: 'Save Institution Identity',
+                          label: 'Save School Identity',
                           size: CleanButtonSize.compact,
                           isLoading: _saving,
-                          onPressed: () => _savePolicy(collegeId),
+                          onPressed: () => _savePolicy(
+                            schoolId,
+                            canOverrideAttendance: canOverrideAttendance,
+                            fallbackThreshold: fallbackThreshold,
+                            fallbackEditHours: fallbackEditHours,
+                          ),
                         ),
                       ],
                     ),
@@ -367,8 +392,15 @@ class _CollegeBrandingPolicyTabState
               CleanCard(
                 padding: const EdgeInsets.all(16),
                 title: 'Academic & Attendance Policy',
-                subtitle:
-                    'Institution-wide threshold rules and faculty edit windows',
+                subtitle: canOverrideAttendance
+                    ? 'School override enabled — threshold rules and faculty edit windows'
+                    : 'Governed college-wide by Super Admin (school policy overrides disabled)',
+                trailing: CleanStatusBadge(
+                  label: canOverrideAttendance ? 'Override Allowed' : 'College-Wide',
+                  tone: canOverrideAttendance
+                      ? CleanStatusTone.blue
+                      : CleanStatusTone.neutral,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -382,12 +414,14 @@ class _CollegeBrandingPolicyTabState
                                 controller: _thresholdCtrl,
                                 label: 'Attendance Shortage Threshold %',
                                 keyboardType: TextInputType.number,
+                                enabled: canOverrideAttendance,
                               ),
                               const SizedBox(height: 12),
                               CatalystTextField(
                                 controller: _editWinCtrl,
                                 label: 'Faculty Edit Window (hours)',
                                 keyboardType: TextInputType.number,
+                                enabled: canOverrideAttendance,
                               ),
                             ],
                           );
@@ -399,6 +433,7 @@ class _CollegeBrandingPolicyTabState
                                 controller: _thresholdCtrl,
                                 label: 'Attendance Shortage Threshold %',
                                 keyboardType: TextInputType.number,
+                                enabled: canOverrideAttendance,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -407,6 +442,7 @@ class _CollegeBrandingPolicyTabState
                                 controller: _editWinCtrl,
                                 label: 'Faculty Edit Window (hours)',
                                 keyboardType: TextInputType.number,
+                                enabled: canOverrideAttendance,
                               ),
                             ),
                           ],
@@ -421,18 +457,26 @@ class _CollegeBrandingPolicyTabState
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Applied to student shortage alerts and period edit locks',
+                          canOverrideAttendance
+                              ? 'Applied to student shortage alerts and period edit locks'
+                              : 'Ask Super Admin to enable per-school policy overrides if needed',
                           style: TextStyle(
                             fontSize: 12,
                             color: context.clean.textMuted,
                           ),
                         ),
-                        CleanButton(
-                          label: 'Save Institution Policy',
-                          size: CleanButtonSize.compact,
-                          isLoading: _saving,
-                          onPressed: () => _savePolicy(collegeId),
-                        ),
+                        if (canOverrideAttendance)
+                          CleanButton(
+                            label: 'Save School Policy',
+                            size: CleanButtonSize.compact,
+                            isLoading: _saving,
+                            onPressed: () => _savePolicy(
+                              schoolId,
+                              canOverrideAttendance: canOverrideAttendance,
+                              fallbackThreshold: fallbackThreshold,
+                              fallbackEditHours: fallbackEditHours,
+                            ),
+                          ),
                       ],
                     ),
                   ],

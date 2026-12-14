@@ -9,7 +9,7 @@ part of 'operations_models.dart';
 _FeeStructureItem _$FeeStructureItemFromJson(Map<String, dynamic> json) =>
     _FeeStructureItem(
       id: json['id'] as String,
-      collegeId: json['college_id'] as String,
+      schoolId: json['school_id'] as String,
       academicYearId: json['academic_year_id'] as String,
       programId: json['program_id'] as String,
       name: json['name'] as String,
@@ -25,7 +25,7 @@ _FeeStructureItem _$FeeStructureItemFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$FeeStructureItemToJson(_FeeStructureItem instance) =>
     <String, dynamic>{
       'id': instance.id,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'academic_year_id': instance.academicYearId,
       'program_id': instance.programId,
       'name': instance.name,
@@ -85,7 +85,7 @@ Map<String, dynamic> _$FeePaymentItemToJson(_FeePaymentItem instance) =>
 _AnnouncementItem _$AnnouncementItemFromJson(Map<String, dynamic> json) =>
     _AnnouncementItem(
       id: json['id'] as String,
-      collegeId: json['college_id'] as String,
+      schoolId: json['school_id'] as String,
       title: json['title'] as String,
       body: json['body'] as String,
       targetScope: json['target_scope'] as String? ?? 'all',
@@ -97,7 +97,7 @@ _AnnouncementItem _$AnnouncementItemFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$AnnouncementItemToJson(_AnnouncementItem instance) =>
     <String, dynamic>{
       'id': instance.id,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'title': instance.title,
       'body': instance.body,
       'target_scope': instance.targetScope,

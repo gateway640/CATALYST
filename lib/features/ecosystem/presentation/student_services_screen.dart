@@ -121,8 +121,8 @@ class _DocumentRequestsTabState extends ConsumerState<_DocumentRequestsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -133,7 +133,7 @@ class _DocumentRequestsTabState extends ConsumerState<_DocumentRequestsTab> {
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchDocumentRequests(collegeId);
+          .fetchDocumentRequests(schoolId);
       if (mounted) setState(() => _requests = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -142,7 +142,7 @@ class _DocumentRequestsTabState extends ConsumerState<_DocumentRequestsTab> {
     }
   }
 
-  Future<void> _requestPanel(String collegeId) async {
+  Future<void> _requestPanel(String schoolId) async {
     final stuId = await ref
         .read(attendanceRepositoryProvider)
         .fetchStudentIdForCurrentUser();
@@ -223,7 +223,7 @@ class _DocumentRequestsTabState extends ConsumerState<_DocumentRequestsTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createDocumentRequest(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               studentId: stuId,
                               documentType: docType,
                               purpose: purposeCtrl.text.trim(),
@@ -382,7 +382,7 @@ class _DocumentRequestsTabState extends ConsumerState<_DocumentRequestsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final showFilters = _requests.isNotEmpty ||
         _searchCtrl.text.isNotEmpty ||
         _statusFilter != 'all';
@@ -405,7 +405,7 @@ class _DocumentRequestsTabState extends ConsumerState<_DocumentRequestsTab> {
                       label: 'New Request',
                       icon: LucideIcons.filePlus2,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _requestPanel(collegeId),
+                      onPressed: () => _requestPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -535,13 +535,17 @@ class _DocumentRequestsTabState extends ConsumerState<_DocumentRequestsTab> {
                                 children: [
                                   CleanButton(
                                     label: 'Approve & Issue',
+                                    variant: CleanButtonVariant.successOutline,
+                                    icon: LucideIcons.check,
                                     size: CleanButtonSize.compact,
                                     onPressed: () =>
                                         _decideRequestPanel(r, 'issued'),
                                   ),
                                   CleanButton(
                                     label: 'Reject',
-                                    variant: CleanButtonVariant.destructive,
+                                    variant:
+                                        CleanButtonVariant.destructiveOutline,
+                                    icon: LucideIcons.x,
                                     size: CleanButtonSize.compact,
                                     onPressed: () =>
                                         _decideRequestPanel(r, 'rejected'),
@@ -586,13 +590,18 @@ class _DocumentRequestsTabState extends ConsumerState<_DocumentRequestsTab> {
                                   children: [
                                     CleanButton(
                                       label: 'Approve & Issue',
+                                      variant:
+                                          CleanButtonVariant.successOutline,
+                                      icon: LucideIcons.check,
                                       size: CleanButtonSize.compact,
                                       onPressed: () =>
                                           _decideRequestPanel(r, 'issued'),
                                     ),
                                     CleanButton(
                                       label: 'Reject',
-                                      variant: CleanButtonVariant.destructive,
+                                      variant:
+                                          CleanButtonVariant.destructiveOutline,
+                                      icon: LucideIcons.x,
                                       size: CleanButtonSize.compact,
                                       onPressed: () =>
                                           _decideRequestPanel(r, 'rejected'),
@@ -644,8 +653,8 @@ class _FeedbackSurveysTabState extends ConsumerState<_FeedbackSurveysTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -656,7 +665,7 @@ class _FeedbackSurveysTabState extends ConsumerState<_FeedbackSurveysTab> {
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchFeedbackSurveys(collegeId);
+          .fetchFeedbackSurveys(schoolId);
       if (mounted) setState(() => _surveys = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -665,7 +674,7 @@ class _FeedbackSurveysTabState extends ConsumerState<_FeedbackSurveysTab> {
     }
   }
 
-  Future<void> _createSurveyPanel(String collegeId) async {
+  Future<void> _createSurveyPanel(String schoolId) async {
     final titleCtrl = TextEditingController();
     final qCtrl = TextEditingController(
       text:
@@ -730,7 +739,7 @@ class _FeedbackSurveysTabState extends ConsumerState<_FeedbackSurveysTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createFeedbackSurvey(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               title: titleCtrl.text.trim(),
                               questions: qs,
                             );
@@ -936,7 +945,7 @@ class _FeedbackSurveysTabState extends ConsumerState<_FeedbackSurveysTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final showFilters = _surveys.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
     return RefreshIndicator(
@@ -957,7 +966,7 @@ class _FeedbackSurveysTabState extends ConsumerState<_FeedbackSurveysTab> {
                       label: 'New Survey',
                       icon: LucideIcons.plus,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _createSurveyPanel(collegeId),
+                      onPressed: () => _createSurveyPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -989,7 +998,7 @@ class _FeedbackSurveysTabState extends ConsumerState<_FeedbackSurveysTab> {
                       items: _filtered,
                       embedded: true,
                       emptyTitle: 'No Feedback Surveys Active',
-                      emptyMessage: 'Surveys created by College Admin appear here.',
+                      emptyMessage: 'Surveys created by School Admin appear here.',
                       columns: [
                         CatalystColumn<Map<String, dynamic>>(
                           label: 'Survey Title',
@@ -1093,8 +1102,8 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1105,7 +1114,7 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchHelpdeskTickets(collegeId);
+          .fetchHelpdeskTickets(schoolId);
       if (mounted) setState(() => _tickets = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -1114,7 +1123,7 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
     }
   }
 
-  Future<void> _newTicketPanel(String collegeId) async {
+  Future<void> _newTicketPanel(String schoolId) async {
     var cat = 'academics';
     var prio = 'normal';
     final subCtrl = TextEditingController();
@@ -1130,39 +1139,35 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
       builder: (ctx, setD) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Category',
-                  value: cat,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(value: 'academics', label: 'Academics'),
-                    CleanDropdownOption(value: 'exams', label: 'Examinations'),
-                    CleanDropdownOption(
-                        value: 'fees', label: 'Fees / Accounts'),
-                    CleanDropdownOption(value: 'hostel', label: 'Hostel'),
-                    CleanDropdownOption(value: 'transport', label: 'Transport'),
-                    CleanDropdownOption(value: 'it', label: 'IT / Portal'),
-                  ],
-                  onChanged: (v) => setD(() => cat = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Category',
+                value: cat,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(value: 'academics', label: 'Academics'),
+                  CleanDropdownOption(value: 'exams', label: 'Examinations'),
+                  CleanDropdownOption(
+                      value: 'fees', label: 'Fees / Accounts'),
+                  CleanDropdownOption(value: 'hostel', label: 'Hostel'),
+                  CleanDropdownOption(value: 'transport', label: 'Transport'),
+                  CleanDropdownOption(value: 'it', label: 'IT / Portal'),
+                ],
+                onChanged: (v) => setD(() => cat = v),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Priority',
-                  value: prio,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(value: 'low', label: 'Low'),
-                    CleanDropdownOption(value: 'normal', label: 'Normal'),
-                    CleanDropdownOption(value: 'high', label: 'High'),
-                    CleanDropdownOption(value: 'urgent', label: 'Urgent'),
-                  ],
-                  onChanged: (v) => setD(() => prio = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Priority',
+                value: prio,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(value: 'low', label: 'Low'),
+                  CleanDropdownOption(value: 'normal', label: 'Normal'),
+                  CleanDropdownOption(value: 'high', label: 'High'),
+                  CleanDropdownOption(value: 'urgent', label: 'Urgent'),
+                ],
+                onChanged: (v) => setD(() => prio = v),
               ),
             ],
           ),
@@ -1214,7 +1219,7 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createHelpdeskTicket(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               category: cat,
                               subject: subCtrl.text.trim(),
                               description: descCtrl.text.trim(),
@@ -1287,6 +1292,8 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
           const SizedBox(width: 10),
           CleanButton(
             label: 'Confirm Resolve',
+            variant: CleanButtonVariant.success,
+            icon: LucideIcons.checkCheck,
             isLoading: saving,
             onPressed: (!confirmed || saving)
                 ? null
@@ -1336,7 +1343,7 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final showFilters = _tickets.isNotEmpty ||
         _searchCtrl.text.isNotEmpty ||
         _statusFilter != 'all';
@@ -1358,7 +1365,7 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
                 label: 'New Ticket',
                 icon: LucideIcons.lifeBuoy,
                 size: CleanButtonSize.compact,
-                onPressed: () => _newTicketPanel(collegeId),
+                onPressed: () => _newTicketPanel(schoolId),
               ),
               child: _loading
                   ? const Padding(
@@ -1474,6 +1481,8 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
                             if (widget.isAdmin && t['status'] != 'resolved') {
                               return CleanButton(
                                 label: 'Resolve',
+                                variant: CleanButtonVariant.successOutline,
+                                icon: LucideIcons.checkCheck,
                                 size: CleanButtonSize.compact,
                                 onPressed: () => _resolveTicketPanel(t),
                               );
@@ -1520,6 +1529,8 @@ class _HelpdeskTabState extends ConsumerState<_HelpdeskTab> {
                                 alignment: Alignment.centerRight,
                                 child: CleanButton(
                                   label: 'Resolve',
+                                  variant: CleanButtonVariant.successOutline,
+                                  icon: LucideIcons.checkCheck,
                                   size: CleanButtonSize.compact,
                                   onPressed: () => _resolveTicketPanel(t),
                                 ),
@@ -1570,8 +1581,8 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1581,9 +1592,9 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
     });
     try {
       final repo = ref.read(ecosystemRepositoryProvider);
-      final seat = await repo.fetchSeatingAllocations(collegeId);
-      final inv = await repo.fetchInvigilationDuties(collegeId);
-      final bkl = await repo.fetchBacklogRegistrations(collegeId);
+      final seat = await repo.fetchSeatingAllocations(schoolId);
+      final inv = await repo.fetchInvigilationDuties(schoolId);
+      final bkl = await repo.fetchBacklogRegistrations(schoolId);
       if (mounted) {
         setState(() {
           _seating = seat;
@@ -1598,10 +1609,10 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
     }
   }
 
-  Future<void> _assignSeatingPanel(String collegeId) async {
+  Future<void> _assignSeatingPanel(String schoolId) async {
     final exSubs = await ref
         .read(examRepositoryProvider)
-        .fetchCollegeExamSubjects(collegeId);
+        .fetchSchoolExamSubjects(schoolId);
     final rooms = ref.read(roomsProvider).value ?? [];
     final students = ref.read(studentsListProvider).value ?? [];
     if (!mounted) return;
@@ -1706,7 +1717,7 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .assignExamSeat(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               examSubjectId: esId,
                               roomId: roomId,
                               studentId: stuId,
@@ -1734,10 +1745,10 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
     seatCtrl.dispose();
   }
 
-  Future<void> _assignInvigilatorPanel(String collegeId) async {
+  Future<void> _assignInvigilatorPanel(String schoolId) async {
     final exSubs = await ref
         .read(examRepositoryProvider)
-        .fetchCollegeExamSubjects(collegeId);
+        .fetchSchoolExamSubjects(schoolId);
     final rooms = ref.read(roomsProvider).value ?? [];
     final faculty = ref.read(facultyListProvider).value ?? [];
     if (!mounted) return;
@@ -1847,7 +1858,7 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
                       await ref
                           .read(ecosystemRepositoryProvider)
                           .assignInvigilationDuty(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             examSubjectId: esId,
                             roomId: roomId,
                             facultyId: facId,
@@ -1873,12 +1884,12 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
     );
   }
 
-  Future<void> _registerBacklogPanel(String collegeId) async {
+  Future<void> _registerBacklogPanel(String schoolId) async {
     final stuId = await ref
         .read(attendanceRepositoryProvider)
         .fetchStudentIdForCurrentUser();
     final subjects = ref.read(subjectsProvider).value ?? [];
-    final exams = await ref.read(examRepositoryProvider).fetchExams(collegeId);
+    final exams = await ref.read(examRepositoryProvider).fetchExams(schoolId);
     if (!mounted) return;
     if (stuId == null || subjects.isEmpty) {
       CatalystToast.show(
@@ -1956,7 +1967,7 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
                       await ref
                           .read(ecosystemRepositoryProvider)
                           .registerBacklogExam(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             studentId: stuId,
                             examId: examId.isEmpty ? null : examId,
                             subjectId: subId,
@@ -2022,6 +2033,8 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
           const SizedBox(width: 10),
           CleanButton(
             label: 'Approve & Verify Fee',
+            variant: CleanButtonVariant.success,
+            icon: LucideIcons.check,
             isLoading: saving,
             onPressed: (!confirmed || saving)
                 ? null
@@ -2070,7 +2083,7 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final showFilters = _seating.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
     return RefreshIndicator(
@@ -2094,13 +2107,13 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
                     CleanButton(
                       label: 'Assign Seat',
                       size: CleanButtonSize.compact,
-                      onPressed: () => _assignSeatingPanel(collegeId),
+                      onPressed: () => _assignSeatingPanel(schoolId),
                     ),
                     CleanButton(
                       label: 'Assign Invigilator',
                       variant: CleanButtonVariant.outline,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _assignInvigilatorPanel(collegeId),
+                      onPressed: () => _assignInvigilatorPanel(schoolId),
                     ),
                   ],
                   if (!widget.isStaff)
@@ -2108,7 +2121,7 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
                       label: 'Apply Backlog',
                       icon: LucideIcons.fileWarning,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _registerBacklogPanel(collegeId),
+                      onPressed: () => _registerBacklogPanel(schoolId),
                     ),
                 ],
               ),
@@ -2295,6 +2308,8 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
                                 b['status'] == 'registered') {
                               return CleanButton(
                                 label: 'Approve',
+                                variant: CleanButtonVariant.successOutline,
+                                icon: LucideIcons.check,
                                 size: CleanButtonSize.compact,
                                 onPressed: () => _confirmBacklogApprovePanel(b),
                               );
@@ -2319,6 +2334,8 @@ class _ExamCellTabState extends ConsumerState<_ExamCellTab> {
                                 const SizedBox(width: 8),
                                 CleanButton(
                                   label: 'Approve',
+                                  variant: CleanButtonVariant.successOutline,
+                                  icon: LucideIcons.check,
                                   size: CleanButtonSize.compact,
                                   onPressed: () =>
                                       _confirmBacklogApprovePanel(b),

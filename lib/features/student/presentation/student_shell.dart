@@ -13,6 +13,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../ecosystem/data/ecosystem_repository.dart';
 import '../../shared/data/shared_repository.dart';
 import '../../shared/presentation/notifications_screen.dart';
+import '../../super_admin/domain/visibility_catalog.dart';
 
 class StudentShell extends ConsumerWidget {
   const StudentShell({
@@ -29,10 +30,10 @@ class StudentShell extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final boot = ref.watch(bootControllerProvider).value;
     final unread = ref.watch(unreadNotificationCountProvider);
-    final collegeProfile = ref.watch(collegeProfileProvider).value;
+    final schoolProfile = ref.watch(schoolProfileProvider).value;
     final pendingSync = ref.watch(pendingOfflineCountProvider).value ?? 0;
 
-    final destinations = [
+    final allDestinations = [
       CatalystNavDestination(
         label: l10n.homeNav,
         icon: LucideIcons.home,
@@ -40,6 +41,7 @@ class StudentShell extends ConsumerWidget {
         group: 'Dashboard',
         groupIcon: LucideIcons.layoutDashboard,
         accentColor: ShadcnColors.blue,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Announcements',
@@ -56,6 +58,7 @@ class StudentShell extends ConsumerWidget {
         group: 'Attendance & Timetable',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.emerald,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Weekly Timetable',
@@ -64,6 +67,7 @@ class StudentShell extends ConsumerWidget {
         group: 'Attendance & Timetable',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.indigo,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Leave Requests',
@@ -120,6 +124,7 @@ class StudentShell extends ConsumerWidget {
         group: 'Exams & Results',
         groupIcon: LucideIcons.award,
         accentColor: ShadcnColors.emerald,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Schedule & Hall Ticket',
@@ -283,23 +288,39 @@ class StudentShell extends ConsumerWidget {
       ),
     ];
 
+    final destinations = allDestinations
+        .where((d) => isRouteVisibleForBoot(d.route, boot))
+        .toList();
+
     final pathOnly = Uri.tryParse(location)?.path ?? location;
+    final currentRouteVisible = isRouteVisibleForBoot(pathOnly, boot);
     var safeIdx = destinations.indexWhere((d) => d.route == pathOnly);
     if (safeIdx < 0) safeIdx = 0;
+
+    final instCode = (boot?.institutionShortCode.isNotEmpty == true
+            ? boot!.institutionShortCode
+            : 'CATALYST')
+        .toUpperCase();
+    final schCode = (schoolProfile?['code'] ?? boot?.schoolCode ?? '')
+        .toString()
+        .trim()
+        .toUpperCase();
+    final brandTitle = schCode.isNotEmpty
+        ? '$instCode · $schCode | Catalyst'
+        : '$instCode | Catalyst';
 
     return CatalystAdaptiveShell(
       title: destinations[safeIdx].label,
       subtitle:
-          '${destinations[safeIdx].group ?? 'Student Workspace'} • ${collegeProfile?['name'] ?? 'Student Portal'}',
-      brandTitle: CatalystAdaptiveShell.formatBrandTitle(collegeProfile),
-      brandTooltip: collegeProfile?['name']?.toString(),
+          '${destinations[safeIdx].group ?? 'Student Workspace'} • ${schoolProfile?['name'] ?? 'Student Portal'}',
+      brandTitle: brandTitle,
+      brandTooltip:
+          '${boot?.institutionName ?? 'College'} • ${schoolProfile?['name'] ?? 'School'}',
       destinations: destinations,
       selectedIndex: safeIdx,
       onSelectIndex: (index) => context.go(destinations[index].route),
       userName: boot?.fullName ?? 'Student',
-      userRoleLabel: collegeProfile?['code'] != null
-          ? '${collegeProfile!['code'].toString().toUpperCase()} • Student'
-          : 'Student',
+      userRoleLabel: schCode.isNotEmpty ? '$schCode • Student' : 'Student',
       isOffline: pendingSync > 0,
       onSignOut: () => ref.read(bootControllerProvider.notifier).signOut(),
       pendingSyncCount: pendingSync,
@@ -310,7 +331,11 @@ class StudentShell extends ConsumerWidget {
         onOpenFullInbox: () => context.push('/notifications'),
       ),
       onOpenSettings: () => context.go('/student/settings'),
-      body: child,
+      body: currentRouteVisible
+          ? child
+          : ModuleHiddenGate(
+              onGoHome: () => context.go('/student'),
+            ),
     );
   }
 }
@@ -338,8 +363,8 @@ class _StudentDashboardScreenState
   }
 
   Future<void> _loadStudentDashboard() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null || collegeId.isEmpty) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null || schoolId.isEmpty) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -365,14 +390,14 @@ class _StudentDashboardScreenState
         attSummary = await attRepo.fetchStudentAttendanceSummary(stu.id);
       }
 
-      final allTimetables = await attRepo.fetchTimetables(collegeId);
+      final allTimetables = await attRepo.fetchTimetables(schoolId);
       final myTimetables = activeSectionId != null
           ? allTimetables
               .where((r) => r['section_id']?.toString() == activeSectionId)
               .toList()
           : <Map<String, dynamic>>[];
 
-      final allAssign = await ecoRepo.fetchAssignments(collegeId);
+      final allAssign = await ecoRepo.fetchAssignments(schoolId);
       final myAssign = activeSectionId != null
           ? allAssign
               .where((a) => a['section_id']?.toString() == activeSectionId)
@@ -401,7 +426,7 @@ class _StudentDashboardScreenState
   Widget build(BuildContext context) {
     final c = context.clean;
     final summaryAsync = ref.watch(dashboardSummaryProvider);
-    final profile = ref.watch(collegeProfileProvider).value;
+    final profile = ref.watch(schoolProfileProvider).value;
     final threshold =
         (profile?['attendance_threshold_pct'] as num?)?.toDouble() ?? 75.0;
     final stats = summaryAsync.value ?? <String, dynamic>{};
@@ -543,7 +568,7 @@ class _StudentDashboardScreenState
                     const SizedBox(width: 8),
                     CleanButton(
                       label: 'What-If Tool',
-                      variant: CleanButtonVariant.outline,
+                      variant: CleanButtonVariant.secondary,
                       size: CleanButtonSize.compact,
                       onPressed: () => context.go('/student/attendance'),
                     ),
@@ -567,6 +592,7 @@ class _StudentDashboardScreenState
                       width: cardWidth,
                       child: KpiMetricCard(
                         icon: LucideIcons.calendarCheck,
+                        accentColor: const Color(0xFF2563EB),
                         value: '${attPct.toStringAsFixed(1)}%',
                         label: 'Overall Attendance',
                         trendText: attPct < threshold
@@ -581,6 +607,7 @@ class _StudentDashboardScreenState
                       width: cardWidth,
                       child: KpiMetricCard(
                         icon: LucideIcons.award,
+                        accentColor: const Color(0xFF059669),
                         value: '$pubResults',
                         label: 'Exams & Results',
                         trendText: 'SGPA ${stats['latest_sgpa'] ?? 'Pending'}',
@@ -593,6 +620,7 @@ class _StudentDashboardScreenState
                       width: cardWidth,
                       child: KpiMetricCard(
                         icon: LucideIcons.wallet,
+                        accentColor: const Color(0xFFD97706),
                         value: 'INR ${pendingFees.toStringAsFixed(0)}',
                         label: 'Fee Balance Due',
                         trendText: pendingFees == 0 ? 'Settled' : 'Due',
@@ -605,6 +633,7 @@ class _StudentDashboardScreenState
                       width: cardWidth,
                       child: KpiMetricCard(
                         icon: LucideIcons.sparkles,
+                        accentColor: const Color(0xFF7C3AED),
                         value: '$aiUsed',
                         label: 'AI Prep & Certs',
                         trendText: '$certsCount certs',
@@ -631,6 +660,8 @@ class _StudentDashboardScreenState
                       width: cardW,
                       child: CleanCard(
                         padding: const EdgeInsets.all(18),
+                        accentColor: const Color(0xFF2563EB),
+                        leadingIcon: LucideIcons.gauge,
                         title: 'Attendance Standing',
                         subtitle:
                             'Present vs missed periods (${threshold.toStringAsFixed(0)}% goal)',
@@ -659,6 +690,8 @@ class _StudentDashboardScreenState
                       width: cardW,
                       child: CleanCard(
                         padding: const EdgeInsets.all(18),
+                        accentColor: const Color(0xFF059669),
+                        leadingIcon: LucideIcons.barChart2,
                         title: 'Subject Attendance (%)',
                         subtitle: 'Percentage across enrolled subjects',
                         child: SizedBox(
@@ -674,6 +707,8 @@ class _StudentDashboardScreenState
                       width: cardW,
                       child: CleanCard(
                         padding: const EdgeInsets.all(18),
+                        accentColor: const Color(0xFF7C3AED),
+                        leadingIcon: LucideIcons.calendarDays,
                         title: 'Weekly Class Density',
                         subtitle: 'Scheduled sessions Monday – Saturday',
                         child: SizedBox(

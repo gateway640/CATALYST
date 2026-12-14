@@ -38,7 +38,7 @@ class _PeopleManagementScreenState extends ConsumerState<PeopleManagementScreen>
   void initState() {
     super.initState();
     _tabCtrl =
-        TabController(length: 5, vsync: this, initialIndex: widget.initialTab);
+        TabController(length: 6, vsync: this, initialIndex: widget.initialTab);
   }
 
   @override
@@ -55,6 +55,7 @@ class _PeopleManagementScreenState extends ConsumerState<PeopleManagementScreen>
       _BulkImportTab(),
       _PromoteAndAuditTab(),
       AdminAdmissionsTab(),
+      _CrossSchoolRequestsTab(),
     ];
     if (widget.standaloneSection) {
       return pages[widget.initialTab.clamp(0, pages.length - 1)];
@@ -72,6 +73,7 @@ class _PeopleManagementScreenState extends ConsumerState<PeopleManagementScreen>
             Tab(text: 'Bulk CSV Import'),
             Tab(text: 'Promote & Audit'),
             Tab(text: 'Admissions'),
+            Tab(text: 'Cross-School'),
           ],
         ),
         const Divider(height: 1),
@@ -109,7 +111,7 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
     super.dispose();
   }
 
-  Future<void> _openCreateStudent(String collegeId) async {
+  Future<void> _openCreateStudent(String schoolId) async {
     final sections = ref.read(sectionsProvider).value ?? [];
     final years = ref.read(academicYearsProvider).value ?? [];
     final formKey = GlobalKey<FormState>();
@@ -142,7 +144,7 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
             const SizedBox(height: 12),
             CatalystTextField(
               controller: pinCtrl,
-              label: 'PIN Number (unique per college)',
+              label: 'PIN Number (unique college-wide)',
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'PIN number required' : null,
             ),
@@ -161,20 +163,17 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
               ),
             ],
             const SizedBox(height: 12),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 460,
+              spacing: 10,
               children: [
-                Expanded(
-                  child: CatalystTextField(
-                    controller: parentCtrl,
-                    label: 'Guardian Name',
-                  ),
+                CatalystTextField(
+                  controller: parentCtrl,
+                  label: 'Guardian Name',
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                    controller: parentPhoneCtrl,
-                    label: 'Guardian Phone',
-                  ),
+                CatalystTextField(
+                  controller: parentPhoneCtrl,
+                  label: 'Guardian Phone',
                 ),
               ],
             ),
@@ -233,7 +232,7 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
                               .read(academicRepositoryProvider)
                               .provisionSingleUser(
                                 role: 'student',
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 fullName: nameCtrl.text,
                                 pin: pinCtrl.text,
                                 temporaryPassword: pwdCtrl.text.trim(),
@@ -283,7 +282,7 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
   Future<void> _openStudentDetail(StudentRecord s) async {
     final sections = ref.read(sectionsProvider).value ?? [];
     final collegeName =
-        ref.read(collegeProfileProvider).value?['name']?.toString() ??
+        ref.read(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
     final repo = ref.read(academicRepositoryProvider);
     final enrollments = await repo.fetchStudentEnrollments(s.id);
@@ -327,20 +326,17 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
             const SizedBox(height: 10),
             CatalystTextField(controller: editNameCtrl, label: 'Full Name'),
             const SizedBox(height: 10),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 460,
+              spacing: 10,
               children: [
-                Expanded(
-                  child: CatalystTextField(
-                    controller: editParentCtrl,
-                    label: 'Guardian Name',
-                  ),
+                CatalystTextField(
+                  controller: editParentCtrl,
+                  label: 'Guardian Name',
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                    controller: editParentPhoneCtrl,
-                    label: 'Guardian Phone',
-                  ),
+                CatalystTextField(
+                  controller: editParentPhoneCtrl,
+                  label: 'Guardian Phone',
                 ),
               ],
             ),
@@ -512,7 +508,7 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
                     if (f == null) return;
                     final bytes = await f.readAsBytes();
                     await repo.uploadStudentDocument(
-                      collegeId: s.collegeId,
+                      schoolId: s.schoolId,
                       studentId: s.id,
                       title: f.name,
                       documentType: 'academic_record',
@@ -790,9 +786,9 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final studentsAsync = ref.watch(studentsListProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(studentsListProvider),
@@ -845,7 +841,7 @@ class _StudentsTabState extends ConsumerState<_StudentsTab> {
                           label: 'Add Student',
                           icon: LucideIcons.userPlus,
                           size: CleanButtonSize.compact,
-                          onPressed: () => _openCreateStudent(collegeId),
+                          onPressed: () => _openCreateStudent(schoolId),
                         ),
                       ],
                     );
@@ -1065,7 +1061,7 @@ class _FacultyPermissionsTabState
     super.dispose();
   }
 
-  Future<void> _openCreateFaculty(String collegeId) async {
+  Future<void> _openCreateFaculty(String schoolId) async {
     final depts = ref.read(departmentsProvider).value ?? [];
     if (depts.isEmpty) {
       CatalystToast.show(context, 'Create a department first.',
@@ -1182,7 +1178,7 @@ class _FacultyPermissionsTabState
                               .read(academicRepositoryProvider)
                               .provisionSingleUser(
                                 role: 'faculty',
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 fullName: nameCtrl.text,
                                 email: emailCtrl.text,
                                 employeeId: empCtrl.text,
@@ -1224,7 +1220,7 @@ class _FacultyPermissionsTabState
     pwdCtrl.dispose();
   }
 
-  Future<void> _editPermissions(FacultyMember f, String collegeId) async {
+  Future<void> _editPermissions(FacultyMember f, String schoolId) async {
     final existing = await ref
         .read(academicRepositoryProvider)
         .fetchFacultyPermissions(f.id);
@@ -1357,7 +1353,7 @@ class _FacultyPermissionsTabState
                           await ref
                               .read(academicRepositoryProvider)
                               .updateFacultyPermissions(
-                                collegeId: collegeId,
+                                schoolId: schoolId,
                                 facultyId: f.id,
                                 canManageTimetables: tt,
                                 canManageAttendanceExceptions: att,
@@ -1591,9 +1587,9 @@ class _FacultyPermissionsTabState
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final facultyAsync = ref.watch(facultyListProvider);
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(facultyListProvider),
@@ -1619,7 +1615,7 @@ class _FacultyPermissionsTabState
                       label: 'Add Faculty',
                       icon: LucideIcons.userPlus,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _openCreateFaculty(collegeId),
+                      onPressed: () => _openCreateFaculty(schoolId),
                     );
                     if (compact) {
                       return Column(
@@ -1751,7 +1747,7 @@ class _FacultyPermissionsTabState
                               _SmallSquareIconBtn(
                                 icon: LucideIcons.slidersHorizontal,
                                 tooltip: 'Delegated Permissions',
-                                onTap: () => _editPermissions(f, collegeId),
+                                onTap: () => _editPermissions(f, schoolId),
                               ),
                               const SizedBox(width: 6),
                               _SmallSquareIconBtn(
@@ -1814,7 +1810,7 @@ class _FacultyPermissionsTabState
                                 size: CleanButtonSize.compact,
                                 variant: CleanButtonVariant.outline,
                                 onPressed: () =>
-                                    _editPermissions(f, collegeId),
+                                    _editPermissions(f, schoolId),
                               ),
                               CleanButton(
                                 label: 'Reset PWD',
@@ -1913,8 +1909,8 @@ class _BulkImportTabState extends ConsumerState<_BulkImportTab> {
   }
 
   Future<void> _runImport({required bool dryRun}) async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     final rows = _parseCsv();
     if (rows.isEmpty) {
       CatalystToast.show(context, 'Provide CSV header + at least 1 row.',
@@ -1990,7 +1986,7 @@ class _BulkImportTabState extends ConsumerState<_BulkImportTab> {
       final result = await ref
           .read(academicRepositoryProvider)
           .bulkImportPreviewOrCommit(
-            collegeId: collegeId,
+            schoolId: schoolId,
             targetType: _targetType,
             rows: rows,
             dryRun: dryRun,
@@ -2193,12 +2189,12 @@ class _PromoteAndAuditTabState extends ConsumerState<_PromoteAndAuditTab> {
   }
 
   Future<void> _loadAudits() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     try {
       final rows = await ref
           .read(academicRepositoryProvider)
-          .fetchCollegeAuditLogs(collegeId);
+          .fetchSchoolAuditLogs(schoolId);
       if (mounted) setState(() => _audits = rows);
     } catch (_) {}
   }
@@ -2452,7 +2448,7 @@ class _PromoteAndAuditTabState extends ConsumerState<_PromoteAndAuditTab> {
           const SizedBox(height: 16),
           CleanCard(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            title: 'College Audit Trail',
+            title: 'School Audit Trail',
             subtitle: 'Immutable log of sensitive administrative actions',
             trailing: CleanButton(
               label: 'Refresh',
@@ -2541,6 +2537,503 @@ class _PromoteAndAuditTabState extends ConsumerState<_PromoteAndAuditTab> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CrossSchoolRequestsTab extends ConsumerStatefulWidget {
+  const _CrossSchoolRequestsTab();
+
+  @override
+  ConsumerState<_CrossSchoolRequestsTab> createState() =>
+      _CrossSchoolRequestsTabState();
+}
+
+class _CrossSchoolRequestsTabState
+    extends ConsumerState<_CrossSchoolRequestsTab> {
+  Future<void> _openCreateRequestPanel(String schoolId) async {
+    final schools = (ref.read(activeSchoolsProvider).value ?? [])
+        .where((s) => s['id']?.toString() != schoolId)
+        .toList();
+    final students = ref.read(studentsListProvider).value ?? [];
+    final faculty = ref.read(facultyListProvider).value ?? [];
+    final terms = ref.read(termsProvider).value ?? [];
+    final subjects = ref.read(subjectsProvider).value ?? [];
+
+    if (schools.isEmpty) {
+      CatalystToast.show(
+        context,
+        'No other active schools exist yet for cross-school workflows.',
+        tone: CatalystToastTone.warning,
+      );
+      return;
+    }
+
+    var reqType = 'student_transfer';
+    var targetSchoolId = schools.first['id'].toString();
+    var studentId = students.isNotEmpty ? students.first.id : null;
+    var facultyId = faculty.isNotEmpty ? faculty.first.id : null;
+    var subjectId = subjects.isNotEmpty ? subjects.first.id : null;
+    var termId = terms.isNotEmpty ? terms.first.id : null;
+    final reasonCtrl = TextEditingController();
+    var saving = false;
+    var confirmed = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: 'New Cross-School Request',
+      subtitle: 'Student transfer, dual-school teaching, or open elective',
+      width: 480,
+      builder: (ctx, setPanel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CleanDropdown<String>(
+            label: 'Request Type',
+            height: 40,
+            expandTrigger: true,
+            value: reqType,
+            options: const [
+              CleanDropdownOption(
+                  value: 'student_transfer', label: 'Student School Transfer'),
+              CleanDropdownOption(
+                  value: 'faculty_dual_teaching',
+                  label: 'Faculty Dual-School Teaching'),
+              CleanDropdownOption(
+                  value: 'open_elective', label: 'Open Elective Sharing'),
+            ],
+            onChanged: (v) => setPanel(() => reqType = v),
+          ),
+          const SizedBox(height: 12),
+          CleanDropdown<String>(
+            label: 'Target School',
+            height: 40,
+            expandTrigger: true,
+            value: targetSchoolId,
+            options: [
+              for (final s in schools)
+                CleanDropdownOption(
+                  value: s['id'].toString(),
+                  label: '${s['name']} (${s['code'].toString().toUpperCase()})',
+                ),
+            ],
+            onChanged: (v) => setPanel(() => targetSchoolId = v),
+          ),
+          if (reqType != 'faculty_dual_teaching' && students.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            CleanDropdown<String>(
+              label: 'Student',
+              height: 40,
+              expandTrigger: true,
+              value: studentId ?? students.first.id,
+              options: [
+                for (final st in students)
+                  CleanDropdownOption(
+                    value: st.id,
+                    label:
+                        '${st.pinNumber} • ${st.profiles?['full_name'] ?? 'Student'}',
+                  ),
+              ],
+              onChanged: (v) => setPanel(() => studentId = v),
+            ),
+          ],
+          if (reqType == 'faculty_dual_teaching' && faculty.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            CleanDropdown<String>(
+              label: 'Faculty Member',
+              height: 40,
+              expandTrigger: true,
+              value: facultyId ?? faculty.first.id,
+              options: [
+                for (final f in faculty)
+                  CleanDropdownOption(
+                    value: f.id,
+                    label:
+                        '${f.employeeId} • ${f.profiles?['full_name'] ?? 'Faculty'}',
+                  ),
+              ],
+              onChanged: (v) => setPanel(() => facultyId = v),
+            ),
+          ],
+          if (reqType != 'student_transfer' && subjects.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            CleanDropdown<String>(
+              label: 'Subject (optional)',
+              height: 40,
+              expandTrigger: true,
+              value: subjectId ?? subjects.first.id,
+              options: [
+                for (final sub in subjects)
+                  CleanDropdownOption(
+                    value: sub.id,
+                    label: '${sub.code} • ${sub.name}',
+                  ),
+              ],
+              onChanged: (v) => setPanel(() => subjectId = v),
+            ),
+          ],
+          if (terms.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            CleanDropdown<String>(
+              label: 'Term',
+              height: 40,
+              expandTrigger: true,
+              value: termId ?? terms.first.id,
+              options: [
+                for (final t in terms)
+                  CleanDropdownOption(value: t.id, label: t.name),
+              ],
+              onChanged: (v) => setPanel(() => termId = v),
+            ),
+          ],
+          const SizedBox(height: 12),
+          CatalystTextField(
+            controller: reasonCtrl,
+            label: 'Justification / Academic Reason',
+            minLines: 3,
+            maxLines: 4,
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm submitting this cross-school request for approval.',
+              style: TextStyle(fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed: () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: 'Submit Request',
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed && !saving
+                    ? () async {
+                        if (reasonCtrl.text.trim().isEmpty) {
+                          CatalystToast.show(
+                            panelCtx,
+                            'Please enter an academic reason.',
+                            tone: CatalystToastTone.warning,
+                          );
+                          return;
+                        }
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .createCrossSchoolRequest(
+                                requestType: reqType,
+                                sourceSchoolId: schoolId,
+                                targetSchoolId: targetSchoolId,
+                                reason: reasonCtrl.text,
+                                studentId: reqType != 'faculty_dual_teaching'
+                                    ? studentId
+                                    : null,
+                                facultyId: reqType == 'faculty_dual_teaching'
+                                    ? facultyId
+                                    : null,
+                                targetSubjectId:
+                                    reqType != 'student_transfer' ? subjectId : null,
+                                termId: termId,
+                              );
+                          ref.invalidate(crossSchoolRequestsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              'Cross-school request submitted.',
+                              tone: CatalystToastTone.success,
+                            );
+                          }
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (panelCtx.mounted) {
+                            CatalystToast.show(panelCtx, 'Error: $e',
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    reasonCtrl.dispose();
+  }
+
+  Future<void> _decideRequest(
+      Map<String, dynamic> req, String decision) async {
+    final noteCtrl = TextEditingController();
+    var confirmed = false;
+    var saving = false;
+
+    await showCleanStatefulSidePanel<void>(
+      context: context,
+      title: decision == 'approve'
+          ? 'Approve Cross-School Request'
+          : 'Reject Cross-School Request',
+      subtitle: (req['request_type'] ?? '').toString().replaceAll('_', ' '),
+      width: 440,
+      builder: (ctx, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            req['reason']?.toString() ?? '',
+            style: TextStyle(fontSize: 13, color: ctx.clean.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          CatalystTextField(
+            controller: noteCtrl,
+            label: 'Decision Note (optional)',
+            minLines: 2,
+            maxLines: 3,
+          ),
+        ],
+      ),
+      footerBuilder: (panelCtx, setPanel) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            value: confirmed,
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              'Confirm ${decision == 'approve' ? 'approving' : 'rejecting'} this cross-school request.',
+              style: TextStyle(fontSize: 12.5, color: panelCtx.clean.textPrimary),
+            ),
+            onChanged: (v) => setPanel(() => confirmed = v ?? false),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              CleanButton(
+                label: 'Cancel',
+                variant: CleanButtonVariant.outline,
+                size: CleanButtonSize.compact,
+                onPressed: () => Navigator.of(panelCtx).pop(),
+              ),
+              const SizedBox(width: 8),
+              CleanButton(
+                label: decision == 'approve' ? 'Approve' : 'Reject',
+                variant: decision == 'reject'
+                    ? CleanButtonVariant.destructive
+                    : CleanButtonVariant.primary,
+                size: CleanButtonSize.compact,
+                isLoading: saving,
+                onPressed: confirmed && !saving
+                    ? () async {
+                        setPanel(() => saving = true);
+                        try {
+                          await ref
+                              .read(academicRepositoryProvider)
+                              .decideCrossSchoolRequest(
+                                requestId: req['id'].toString(),
+                                decision: decision,
+                                note: noteCtrl.text,
+                              );
+                          ref.invalidate(crossSchoolRequestsProvider);
+                          if (panelCtx.mounted) Navigator.of(panelCtx).pop();
+                          if (mounted) {
+                            CatalystToast.show(
+                              context,
+                              'Decision recorded.',
+                              tone: CatalystToastTone.success,
+                            );
+                          }
+                        } catch (e) {
+                          setPanel(() => saving = false);
+                          if (panelCtx.mounted) {
+                            CatalystToast.show(panelCtx, 'Error: $e',
+                                tone: CatalystToastTone.danger);
+                          }
+                        }
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    noteCtrl.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    final schoolId = ref.watch(schoolIdProvider);
+    final reqsAsync = ref.watch(crossSchoolRequestsProvider);
+    if (schoolId == null) return const SizedBox.shrink();
+
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(crossSchoolRequestsProvider),
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          CleanCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+            title: 'Cross-School Workflows',
+            subtitle:
+                'Student transfers, dual-school faculty assignments & open electives across college schools',
+            trailing: CleanButton(
+              label: 'New Request',
+              icon: LucideIcons.plus,
+              size: CleanButtonSize.compact,
+              onPressed: () => _openCreateRequestPanel(schoolId),
+            ),
+            child: reqsAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: ShadSkeleton(height: 150),
+              ),
+              error: (e, _) => CatalystErrorState(
+                message: e.toString(),
+                onRetry: () => ref.invalidate(crossSchoolRequestsProvider),
+              ),
+              data: (items) => CatalystDataTable<Map<String, dynamic>>(
+                items: items,
+                embedded: true,
+                pageSize: 10,
+                emptyTitle: 'No cross-school requests',
+                emptyMessage:
+                    'Submit a transfer, dual-teaching, or open elective request when coordinating across schools.',
+                columns: [
+                  CatalystColumn(
+                    label: 'Type',
+                    cellBuilder: (_, r) => Text(
+                      (r['request_type'] ?? '')
+                          .toString()
+                          .replaceAll('_', ' ')
+                          .toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                  CatalystColumn(
+                    label: 'Route',
+                    cellBuilder: (_, r) {
+                      final src = (r['source_school'] as Map?)?['code'] ?? '?';
+                      final dst = (r['target_school'] as Map?)?['code'] ?? '?';
+                      return Text(
+                        '${src.toString().toUpperCase()} -> ${dst.toString().toUpperCase()}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: c.textSecondary,
+                        ),
+                      );
+                    },
+                  ),
+                  CatalystColumn(
+                    label: 'Subject / Person',
+                    cellBuilder: (_, r) {
+                      final st = r['students'] as Map?;
+                      final fac = r['faculty'] as Map?;
+                      final sub = r['subjects'] as Map?;
+                      final label = st != null
+                          ? '${st['pin_number'] ?? ''} ${(st['profiles'] as Map?)?['full_name'] ?? ''}'
+                          : fac != null
+                              ? '${fac['employee_id'] ?? ''} ${(fac['profiles'] as Map?)?['full_name'] ?? ''}'
+                              : '${sub?['code'] ?? ''} ${sub?['name'] ?? ''}';
+                      return Text(
+                        label.trim().isEmpty ? (r['reason'] ?? '').toString() : label.trim(),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: c.textPrimary),
+                      );
+                    },
+                  ),
+                  CatalystColumn(
+                    label: 'Status',
+                    cellBuilder: (_, r) {
+                      final st = r['status']?.toString() ?? 'pending';
+                      return CleanStatusBadge(
+                        label: st.replaceAll('_', ' ').toUpperCase(),
+                        tone: st == 'approved'
+                            ? CleanStatusTone.success
+                            : st == 'rejected'
+                                ? CleanStatusTone.danger
+                                : CleanStatusTone.warning,
+                      );
+                    },
+                  ),
+                  CatalystColumn(
+                    label: 'Actions',
+                    numeric: true,
+                    cellBuilder: (_, r) {
+                      final st = r['status']?.toString() ?? 'pending';
+                      if (st == 'approved' || st == 'rejected') {
+                        return const SizedBox.shrink();
+                      }
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CleanButton(
+                            label: 'Approve',
+                            variant: CleanButtonVariant.successOutline,
+                            icon: LucideIcons.check,
+                            size: CleanButtonSize.compact,
+                            onPressed: () => _decideRequest(r, 'approve'),
+                          ),
+                          const SizedBox(width: 6),
+                          CleanButton(
+                            label: 'Reject',
+                            variant: CleanButtonVariant.destructiveOutline,
+                            icon: LucideIcons.x,
+                            size: CleanButtonSize.compact,
+                            onPressed: () => _decideRequest(r, 'reject'),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+                mobileCardBuilder: (_, r) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (r['request_type'] ?? '').toString().replaceAll('_', ' '),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      r['reason']?.toString() ?? '',
+                      style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

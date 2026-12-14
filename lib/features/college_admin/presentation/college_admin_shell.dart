@@ -14,6 +14,7 @@ import '../../attendance/data/attendance_repository.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../shared/data/shared_repository.dart';
 import '../../shared/presentation/notifications_screen.dart';
+import '../../super_admin/domain/visibility_catalog.dart';
 import '../../super_admin/presentation/super_admin_controller.dart';
 import '../../../core/offline/local_database.dart';
 
@@ -33,22 +34,35 @@ class CollegeAdminShell extends ConsumerWidget {
     final boot = ref.watch(bootControllerProvider).value;
     final unread = ref.watch(unreadNotificationCountProvider);
     final impersonation = ref.watch(impersonationProvider);
-    final collegeProfile = ref.watch(collegeProfileProvider).value;
+    final schoolProfile = ref.watch(schoolProfileProvider).value;
     final pendingSync = ref.watch(pendingOfflineCountProvider).value ?? 0;
 
-    final destinations = [
+    final instCode = (boot?.institutionShortCode.isNotEmpty == true
+            ? boot!.institutionShortCode
+            : 'CATALYST')
+        .toUpperCase();
+    final schCode = (schoolProfile?['code'] ?? boot?.schoolCode ?? '')
+        .toString()
+        .trim()
+        .toUpperCase();
+    final brandTitle = schCode.isNotEmpty
+        ? '$instCode · $schCode | Catalyst'
+        : '$instCode | Catalyst';
+
+    final allDestinations = [
       CatalystNavDestination(
         label: l10n.overviewNav,
         icon: LucideIcons.pieChart,
-        route: '/college-admin',
+        route: '/school-admin',
         group: 'Dashboard',
         groupIcon: LucideIcons.layoutDashboard,
         accentColor: ShadcnColors.blue,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Announcements',
         icon: LucideIcons.megaphone,
-        route: '/college-admin/announcements',
+        route: '/school-admin/announcements',
         group: 'Dashboard',
         groupIcon: LucideIcons.layoutDashboard,
         accentColor: ShadcnColors.orange,
@@ -56,7 +70,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Online Admissions',
         icon: LucideIcons.userPlus,
-        route: '/college-admin/admissions',
+        route: '/school-admin/admissions',
         group: 'Admissions & People',
         groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.emerald,
@@ -64,15 +78,16 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Students Directory',
         icon: LucideIcons.graduationCap,
-        route: '/college-admin/people',
+        route: '/school-admin/people',
         group: 'Admissions & People',
         groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.indigo,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Faculty & Roles',
         icon: LucideIcons.briefcase,
-        route: '/college-admin/faculty',
+        route: '/school-admin/faculty',
         group: 'Admissions & People',
         groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.violet,
@@ -80,7 +95,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Bulk CSV Import',
         icon: LucideIcons.fileUp,
-        route: '/college-admin/import',
+        route: '/school-admin/import',
         group: 'Admissions & People',
         groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.cyan,
@@ -88,15 +103,23 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Promote & Audit',
         icon: LucideIcons.trendingUp,
-        route: '/college-admin/promotion',
+        route: '/school-admin/promotion',
         group: 'Admissions & People',
         groupIcon: LucideIcons.users,
         accentColor: ShadcnColors.teal,
       ),
       const CatalystNavDestination(
+        label: 'Cross-School Requests',
+        icon: LucideIcons.arrowLeftRight,
+        route: '/school-admin/cross-school',
+        group: 'Admissions & People',
+        groupIcon: LucideIcons.users,
+        accentColor: ShadcnColors.amber,
+      ),
+      const CatalystNavDestination(
         label: 'Years & Terms',
         icon: LucideIcons.calendarRange,
-        route: '/college-admin/academics',
+        route: '/school-admin/academics',
         group: 'Academic Structure',
         groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.blue,
@@ -104,7 +127,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Depts & Programs',
         icon: LucideIcons.gitBranch,
-        route: '/college-admin/departments',
+        route: '/school-admin/departments',
         group: 'Academic Structure',
         groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.indigo,
@@ -112,7 +135,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Classes & Rooms',
         icon: LucideIcons.doorOpen,
-        route: '/college-admin/classes',
+        route: '/school-admin/classes',
         group: 'Academic Structure',
         groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.violet,
@@ -120,7 +143,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Subjects & Syllabus',
         icon: LucideIcons.bookMarked,
-        route: '/college-admin/subjects',
+        route: '/school-admin/subjects',
         group: 'Academic Structure',
         groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.cyan,
@@ -128,7 +151,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Program Curriculum',
         icon: LucideIcons.listTree,
-        route: '/college-admin/curriculum',
+        route: '/school-admin/curriculum',
         group: 'Academic Structure',
         groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.indigo,
@@ -136,7 +159,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Teaching Assignments',
         icon: LucideIcons.userCheck,
-        route: '/college-admin/teaching-map',
+        route: '/school-admin/teaching-map',
         group: 'Academic Structure',
         groupIcon: LucideIcons.bookOpen,
         accentColor: ShadcnColors.teal,
@@ -144,15 +167,16 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Timetable Builder',
         icon: LucideIcons.calendarDays,
-        route: '/college-admin/timetable-attendance',
+        route: '/school-admin/timetable-attendance',
         group: 'Timetable & Attendance',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.blue,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Period Slots',
         icon: LucideIcons.clock,
-        route: '/college-admin/period-slots',
+        route: '/school-admin/period-slots',
         group: 'Timetable & Attendance',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.violet,
@@ -160,7 +184,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Substitutions',
         icon: LucideIcons.arrowLeftRight,
-        route: '/college-admin/substitutions',
+        route: '/school-admin/substitutions',
         group: 'Timetable & Attendance',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.orange,
@@ -168,7 +192,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Attendance & Defaulters',
         icon: LucideIcons.checkSquare,
-        route: '/college-admin/attendance-overview',
+        route: '/school-admin/attendance-overview',
         group: 'Timetable & Attendance',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.emerald,
@@ -176,7 +200,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Corrections Queue',
         icon: LucideIcons.fileEdit,
-        route: '/college-admin/attendance-corrections',
+        route: '/school-admin/attendance-corrections',
         group: 'Timetable & Attendance',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.rose,
@@ -184,7 +208,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Leave Approvals',
         icon: LucideIcons.calendarCheck2,
-        route: '/college-admin/leaves',
+        route: '/school-admin/leaves',
         group: 'Timetable & Attendance',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.amber,
@@ -192,7 +216,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Calendar & Holidays',
         icon: LucideIcons.calendarHeart,
-        route: '/college-admin/calendar',
+        route: '/school-admin/calendar',
         group: 'Timetable & Attendance',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.amber,
@@ -200,15 +224,16 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Exams & Validation',
         icon: LucideIcons.fileCheck2,
-        route: '/college-admin/exams-ops',
+        route: '/school-admin/exams-ops',
         group: 'Exams & Results',
         groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.indigo,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Results & Revaluation',
         icon: LucideIcons.barChart3,
-        route: '/college-admin/results',
+        route: '/school-admin/results',
         group: 'Exams & Results',
         groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.emerald,
@@ -216,7 +241,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Seating & Backlogs',
         icon: LucideIcons.layoutGrid,
-        route: '/college-admin/seating',
+        route: '/school-admin/seating',
         group: 'Exams & Results',
         groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.violet,
@@ -224,7 +249,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Assignments',
         icon: LucideIcons.clipboardList,
-        route: '/college-admin/lms',
+        route: '/school-admin/lms',
         group: 'Learning (LMS)',
         groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.blue,
@@ -232,7 +257,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Study Materials',
         icon: LucideIcons.folderOpen,
-        route: '/college-admin/materials',
+        route: '/school-admin/materials',
         group: 'Learning (LMS)',
         groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.cyan,
@@ -240,7 +265,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Syllabus Progress',
         icon: LucideIcons.bookOpenCheck,
-        route: '/college-admin/syllabus-progress',
+        route: '/school-admin/syllabus-progress',
         group: 'Learning (LMS)',
         groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.emerald,
@@ -248,7 +273,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Course Registrations',
         icon: LucideIcons.listChecks,
-        route: '/college-admin/course-reg',
+        route: '/school-admin/course-reg',
         group: 'Learning (LMS)',
         groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.indigo,
@@ -256,7 +281,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Mentor Groups',
         icon: LucideIcons.heartHandshake,
-        route: '/college-admin/mentoring',
+        route: '/school-admin/mentoring',
         group: 'Learning (LMS)',
         groupIcon: LucideIcons.library,
         accentColor: ShadcnColors.rose,
@@ -264,7 +289,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Hostel & Mess',
         icon: LucideIcons.utensils,
-        route: '/college-admin/hostel',
+        route: '/school-admin/hostel',
         group: 'Hostel',
         groupIcon: LucideIcons.bedDouble,
         accentColor: ShadcnColors.amber,
@@ -272,7 +297,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Hostel Gate Passes',
         icon: LucideIcons.qrCode,
-        route: '/college-admin/gate-pass',
+        route: '/school-admin/gate-pass',
         group: 'Hostel',
         groupIcon: LucideIcons.bedDouble,
         accentColor: ShadcnColors.orange,
@@ -280,7 +305,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Hostel Feedback',
         icon: LucideIcons.messageSquare,
-        route: '/college-admin/hostel-feedback',
+        route: '/school-admin/hostel-feedback',
         group: 'Hostel',
         groupIcon: LucideIcons.bedDouble,
         accentColor: ShadcnColors.rose,
@@ -288,7 +313,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Bus & Fleet Routes',
         icon: LucideIcons.busFront,
-        route: '/college-admin/transport',
+        route: '/school-admin/transport',
         group: 'Transport & Campus',
         groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.cyan,
@@ -296,7 +321,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Library & Books',
         icon: LucideIcons.bookCopy,
-        route: '/college-admin/library',
+        route: '/school-admin/library',
         group: 'Transport & Campus',
         groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.indigo,
@@ -304,7 +329,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Clubs & Events',
         icon: LucideIcons.sparkles,
-        route: '/college-admin/clubs-events',
+        route: '/school-admin/clubs-events',
         group: 'Transport & Campus',
         groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.violet,
@@ -312,7 +337,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Placement Cell',
         icon: LucideIcons.building,
-        route: '/college-admin/placements',
+        route: '/school-admin/placements',
         group: 'Transport & Campus',
         groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.emerald,
@@ -320,7 +345,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Scholarships',
         icon: LucideIcons.award,
-        route: '/college-admin/scholarships',
+        route: '/school-admin/scholarships',
         group: 'Transport & Campus',
         groupIcon: LucideIcons.bus,
         accentColor: ShadcnColors.teal,
@@ -328,7 +353,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Fees & Receipts',
         icon: LucideIcons.receipt,
-        route: '/college-admin/fees',
+        route: '/school-admin/fees',
         group: 'Fees & Certificates',
         groupIcon: LucideIcons.wallet,
         accentColor: ShadcnColors.teal,
@@ -336,7 +361,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Certificates',
         icon: LucideIcons.badgeCheck,
-        route: '/college-admin/certificates',
+        route: '/school-admin/certificates',
         group: 'Fees & Certificates',
         groupIcon: LucideIcons.wallet,
         accentColor: ShadcnColors.amber,
@@ -344,7 +369,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Document Requests',
         icon: LucideIcons.fileText,
-        route: '/college-admin/services',
+        route: '/school-admin/services',
         group: 'Services & System',
         groupIcon: LucideIcons.lifeBuoy,
         accentColor: ShadcnColors.blue,
@@ -352,7 +377,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Feedback Surveys',
         icon: LucideIcons.clipboardType,
-        route: '/college-admin/surveys',
+        route: '/school-admin/surveys',
         group: 'Services & System',
         groupIcon: LucideIcons.lifeBuoy,
         accentColor: ShadcnColors.rose,
@@ -360,7 +385,7 @@ class CollegeAdminShell extends ConsumerWidget {
       const CatalystNavDestination(
         label: 'Grievance Helpdesk',
         icon: LucideIcons.headphones,
-        route: '/college-admin/helpdesk',
+        route: '/school-admin/helpdesk',
         group: 'Services & System',
         groupIcon: LucideIcons.lifeBuoy,
         accentColor: ShadcnColors.orange,
@@ -368,32 +393,36 @@ class CollegeAdminShell extends ConsumerWidget {
       CatalystNavDestination(
         label: l10n.settingsNav,
         icon: LucideIcons.settings,
-        route: '/college-admin/settings',
+        route: '/school-admin/settings',
         group: 'Services & System',
         groupIcon: LucideIcons.lifeBuoy,
         accentColor: ShadcnColors.slate,
       ),
     ];
 
+    final destinations = allDestinations
+        .where((d) => isRouteVisibleForBoot(d.route, boot))
+        .toList();
+
     final pathOnly = Uri.tryParse(location)?.path ?? location;
+    final currentRouteVisible = isRouteVisibleForBoot(pathOnly, boot);
     var safeIdx = destinations.indexWhere((d) => d.route == pathOnly);
     if (safeIdx < 0) safeIdx = 0;
 
     return CatalystAdaptiveShell(
       title: destinations[safeIdx].label,
       subtitle:
-          '${destinations[safeIdx].group ?? 'Campus Workspace'} • ${collegeProfile?['name'] ?? 'College Admin Portal'}',
-      brandTitle: CatalystAdaptiveShell.formatBrandTitle(collegeProfile),
-      brandTooltip: collegeProfile?['name']?.toString(),
+          '${destinations[safeIdx].group ?? 'School Workspace'} • ${schoolProfile?['name'] ?? 'School Admin Portal'}',
+      brandTitle: brandTitle,
+      brandTooltip:
+          '${boot?.institutionName ?? 'College'} • ${schoolProfile?['name'] ?? 'School'}',
       destinations: destinations,
       selectedIndex: safeIdx,
       onSelectIndex: (index) => context.go(destinations[index].route),
-      userName: boot?.fullName ?? 'College Admin',
-      userRoleLabel: collegeProfile?['code'] != null
-          ? '${collegeProfile!['code'].toString().toUpperCase()} • College Admin'
-          : 'College Admin',
+      userName: boot?.fullName ?? 'School Admin',
+      userRoleLabel: schCode.isNotEmpty ? '$schCode • School Admin' : 'School Admin',
       isOffline: pendingSync > 0,
-      impersonatingCollegeName: impersonation?.collegeName,
+      impersonatingSchoolName: impersonation?.schoolName,
       onExitImpersonation: impersonation != null
           ? () async {
               await ref.read(impersonationProvider.notifier).stop();
@@ -407,8 +436,12 @@ class CollegeAdminShell extends ConsumerWidget {
         ref,
         onOpenFullInbox: () => context.push('/notifications'),
       ),
-      onOpenSettings: () => context.go('/college-admin/settings'),
-      body: child,
+      onOpenSettings: () => context.go('/school-admin/settings'),
+      body: currentRouteVisible
+          ? child
+          : ModuleHiddenGate(
+              onGoHome: () => context.go('/school-admin'),
+            ),
     );
   }
 }
@@ -433,12 +466,12 @@ class _CollegeAdminDashboardScreenState
   }
 
   Future<void> _loadTimetables() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null || collegeId.isEmpty) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null || schoolId.isEmpty) return;
     try {
       final rows = await ref
           .read(attendanceRepositoryProvider)
-          .fetchTimetables(collegeId);
+          .fetchTimetables(schoolId);
       if (mounted) setState(() => _timetables = rows);
     } catch (_) {
       // Keep empty timetable counts safely if network fetch fails; refresh retries cleanly.
@@ -446,8 +479,8 @@ class _CollegeAdminDashboardScreenState
   }
 
   Future<void> _openSetupWizard(Map<String, dynamic> profile) async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null || collegeId.isEmpty) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null || schoolId.isEmpty) return;
 
     var step = 0;
     final nameCtrl =
@@ -480,8 +513,8 @@ class _CollegeAdminDashboardScreenState
 
     await showCleanStatefulSidePanel<void>(
       context: context,
-      title: 'College Setup Wizard',
-      subtitle: 'Configure campus policy, academic term, and starter section',
+      title: 'School Setup Wizard',
+      subtitle: 'Configure school profile, academic term, and starter section',
       width: 480,
       builder: (ctx, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -512,41 +545,35 @@ class _CollegeAdminDashboardScreenState
           ),
           const SizedBox(height: 16),
           if (step == 0) ...[
-            CatalystTextField(controller: nameCtrl, label: 'College Name'),
+            CatalystTextField(controller: nameCtrl, label: 'School Name'),
             const SizedBox(height: 12),
             CatalystTextField(
                 controller: addressCtrl, label: 'Campus Address'),
             const SizedBox(height: 12),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 460,
+              spacing: 10,
               children: [
-                Expanded(
-                  child: CatalystTextField(
-                      controller: emailCtrl, label: 'Contact Email'),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                      controller: phoneCtrl, label: 'Contact Phone'),
-                ),
+                CatalystTextField(
+                    controller: emailCtrl, label: 'Contact Email'),
+                CatalystTextField(
+                    controller: phoneCtrl, label: 'Contact Phone'),
               ],
             ),
             const SizedBox(height: 12),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 460,
+              spacing: 10,
               children: [
-                Expanded(
-                  child: CatalystTextField(
-                    controller: thresholdCtrl,
-                    label: 'Min Attendance %',
-                    keyboardType: TextInputType.number,
-                  ),
+                CatalystTextField(
+                  controller: thresholdCtrl,
+                  label: 'Min Attendance %',
+                  keyboardType: TextInputType.number,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                    controller: editWinCtrl,
-                    label: 'Faculty Edit Window (hrs)',
-                    keyboardType: TextInputType.number,
-                  ),
+                CatalystTextField(
+                  controller: editWinCtrl,
+                  label: 'Faculty Edit Window (hrs)',
+                  keyboardType: TextInputType.number,
                 ),
               ],
             ),
@@ -557,49 +584,38 @@ class _CollegeAdminDashboardScreenState
             CatalystTextField(
                 controller: termNameCtrl, label: 'Current Term / Semester'),
             const SizedBox(height: 12),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 460,
+              spacing: 10,
+              flexes: const [2, 1],
               children: [
-                Expanded(
-                  flex: 2,
-                  child: CatalystTextField(
-                      controller: deptNameCtrl,
-                      label: 'Primary Department Name'),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                      controller: deptCodeCtrl, label: 'Dept Code'),
-                ),
+                CatalystTextField(
+                    controller: deptNameCtrl,
+                    label: 'Primary Department Name'),
+                CatalystTextField(
+                    controller: deptCodeCtrl, label: 'Dept Code'),
               ],
             ),
           ] else ...[
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 460,
+              spacing: 10,
+              flexes: const [2, 1],
               children: [
-                Expanded(
-                  flex: 2,
-                  child: CatalystTextField(
-                      controller: progNameCtrl, label: 'Program Name'),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                      controller: progCodeCtrl, label: 'Code'),
-                ),
+                CatalystTextField(
+                    controller: progNameCtrl, label: 'Program Name'),
+                CatalystTextField(controller: progCodeCtrl, label: 'Code'),
               ],
             ),
             const SizedBox(height: 12),
-            Row(
+            CleanResponsiveRow(
+              breakpoint: 460,
+              spacing: 10,
+              flexes: const [2, 1],
               children: [
-                Expanded(
-                  flex: 2,
-                  child: CatalystTextField(
-                      controller: classNameCtrl, label: 'Initial Class Name'),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: CatalystTextField(
-                      controller: secNameCtrl, label: 'Section'),
-                ),
+                CatalystTextField(
+                    controller: classNameCtrl, label: 'Initial Class Name'),
+                CatalystTextField(controller: secNameCtrl, label: 'Section'),
               ],
             ),
           ],
@@ -655,8 +671,8 @@ class _CollegeAdminDashboardScreenState
                           final repo = ref.read(academicRepositoryProvider);
                           try {
                             if (step == 0) {
-                              await repo.updateCollegeProfile(
-                                collegeId: collegeId,
+                              await repo.updateSchoolProfile(
+                                schoolId: schoolId,
                                 name: nameCtrl.text,
                                 address: addressCtrl.text,
                                 contactEmail: emailCtrl.text,
@@ -673,21 +689,21 @@ class _CollegeAdminDashboardScreenState
                               });
                             } else if (step == 1) {
                               final years =
-                                  await repo.fetchAcademicYears(collegeId);
+                                  await repo.fetchAcademicYears(schoolId);
                               final ay = years.isNotEmpty
                                   ? years.first
                                   : await repo.createAcademicYear(
-                                      collegeId: collegeId,
+                                      schoolId: schoolId,
                                       name: ayNameCtrl.text,
                                       startDate:
                                           DateTime(DateTime.now().year, 7, 1),
                                       endDate: DateTime(
                                           DateTime.now().year + 1, 5, 31),
                                     );
-                              final terms = await repo.fetchTerms(collegeId);
+                              final terms = await repo.fetchTerms(schoolId);
                               if (terms.isEmpty) {
                                 await repo.createTerm(
-                                  collegeId: collegeId,
+                                  schoolId: schoolId,
                                   academicYearId: ay.id,
                                   name: termNameCtrl.text,
                                   termNumber: 1,
@@ -698,10 +714,10 @@ class _CollegeAdminDashboardScreenState
                                 );
                               }
                               final depts =
-                                  await repo.fetchDepartments(collegeId);
+                                  await repo.fetchDepartments(schoolId);
                               if (depts.isEmpty) {
                                 await repo.createDepartment(
-                                  collegeId: collegeId,
+                                  schoolId: schoolId,
                                   name: deptNameCtrl.text,
                                   code: deptCodeCtrl.text,
                                 );
@@ -715,39 +731,39 @@ class _CollegeAdminDashboardScreenState
                               });
                             } else {
                               final years =
-                                  await repo.fetchAcademicYears(collegeId);
+                                  await repo.fetchAcademicYears(schoolId);
                               final depts =
-                                  await repo.fetchDepartments(collegeId);
-                              final progs = await repo.fetchPrograms(collegeId);
+                                  await repo.fetchDepartments(schoolId);
+                              final progs = await repo.fetchPrograms(schoolId);
                               final prog = progs.isNotEmpty
                                   ? progs.first
                                   : await repo.createProgram(
-                                      collegeId: collegeId,
+                                      schoolId: schoolId,
                                       departmentId: depts.first.id,
                                       name: progNameCtrl.text,
                                       code: progCodeCtrl.text,
                                     );
                               final classes =
-                                  await repo.fetchClasses(collegeId);
+                                  await repo.fetchClasses(schoolId);
                               final cls = classes.isNotEmpty
                                   ? classes.first
                                   : await repo.createClass(
-                                      collegeId: collegeId,
+                                      schoolId: schoolId,
                                       programId: prog.id,
                                       academicYearId: years.first.id,
                                       name: classNameCtrl.text,
                                       yearNumber: 1,
                                     );
-                              final secs = await repo.fetchSections(collegeId);
+                              final secs = await repo.fetchSections(schoolId);
                               if (secs.isEmpty) {
                                 await repo.createSection(
-                                  collegeId: collegeId,
+                                  schoolId: schoolId,
                                   classId: cls.id,
                                   name: secNameCtrl.text,
                                 );
                               }
-                              await repo.updateCollegeProfile(
-                                collegeId: collegeId,
+                              await repo.updateSchoolProfile(
+                                schoolId: schoolId,
                                 name: nameCtrl.text,
                                 address: addressCtrl.text,
                                 contactEmail: emailCtrl.text,
@@ -762,14 +778,14 @@ class _CollegeAdminDashboardScreenState
                               ref.invalidate(programsProvider);
                               ref.invalidate(classesProvider);
                               ref.invalidate(sectionsProvider);
-                              ref.invalidate(collegeProfileProvider);
+                              ref.invalidate(schoolProfileProvider);
                               if (panelCtx.mounted) {
                                 Navigator.of(panelCtx).pop();
                               }
                               if (mounted) {
                                 CatalystToast.show(
                                   context,
-                                  'College setup completed.',
+                                  'School setup completed.',
                                   tone: CatalystToastTone.success,
                                 );
                               }
@@ -811,19 +827,19 @@ class _CollegeAdminDashboardScreenState
   }
 
   Future<void> _exportAllData() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _exporting = true);
     try {
       final bundle = await ref
           .read(academicRepositoryProvider)
-          .exportCollegeData(collegeId);
+          .exportSchoolData(schoolId);
       final jsonStr = const JsonEncoder.withIndent('  ').convert(bundle);
       await Clipboard.setData(ClipboardData(text: jsonStr));
       if (mounted) {
         CatalystToast.show(
           context,
-          'College snapshot exported (${jsonStr.length} chars) & copied to clipboard.',
+          'School snapshot exported (${jsonStr.length} chars) & copied to clipboard.',
           tone: CatalystToastTone.success,
         );
       }
@@ -837,9 +853,17 @@ class _CollegeAdminDashboardScreenState
     }
   }
 
+  String _schoolNav(String subPath) {
+    final prefix = GoRouterState.of(context).uri.path.startsWith('/super-admin')
+        ? '/super-admin/school'
+        : '/school-admin';
+    return '$prefix$subPath';
+  }
+
   void _refreshAll() {
-    ref.invalidate(collegeProfileProvider);
+    ref.invalidate(schoolProfileProvider);
     ref.invalidate(dashboardSummaryProvider);
+    ref.invalidate(schoolDashboardSummaryProvider);
     ref.invalidate(departmentsProvider);
     ref.invalidate(programsProvider);
     ref.invalidate(classesProvider);
@@ -854,8 +878,8 @@ class _CollegeAdminDashboardScreenState
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final profileAsync = ref.watch(collegeProfileProvider);
-    final summaryAsync = ref.watch(dashboardSummaryProvider);
+    final profileAsync = ref.watch(schoolProfileProvider);
+    final summaryAsync = ref.watch(schoolDashboardSummaryProvider);
     final depts = ref.watch(departmentsProvider).value ?? [];
     final programs = ref.watch(programsProvider).value ?? [];
     final classes = ref.watch(classesProvider).value ?? [];
@@ -1032,7 +1056,7 @@ class _CollegeAdminDashboardScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Finish your college initial setup',
+                          'Finish your school initial setup',
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
@@ -1049,6 +1073,8 @@ class _CollegeAdminDashboardScreenState
                   const SizedBox(width: 12),
                   CleanButton(
                     label: 'Launch Wizard',
+                    variant: CleanButtonVariant.secondary,
+                    icon: LucideIcons.wandSparkles,
                     size: CleanButtonSize.compact,
                     onPressed: () => _openSetupWizard(profileAsync.value!),
                   ),
@@ -1073,7 +1099,7 @@ class _CollegeAdminDashboardScreenState
                   icon: LucideIcons.graduationCap,
                   iconTint: const Color(0xFF7C3AED),
                   iconBg: const Color(0xFFF3E8FF),
-                  onTap: () => context.go('/college-admin/people'),
+                  onTap: () => context.go(_schoolNav('/people')),
                 ),
                 _AdminQuickStatItem(
                   label: 'Faculty Members',
@@ -1083,7 +1109,7 @@ class _CollegeAdminDashboardScreenState
                   icon: LucideIcons.briefcase,
                   iconTint: const Color(0xFF059669),
                   iconBg: const Color(0xFFDCFCE7),
-                  onTap: () => context.go('/college-admin/faculty'),
+                  onTap: () => context.go(_schoolNav('/faculty')),
                 ),
                 _AdminQuickStatItem(
                   label: 'Departments',
@@ -1093,7 +1119,7 @@ class _CollegeAdminDashboardScreenState
                   icon: LucideIcons.gitBranch,
                   iconTint: const Color(0xFF2563EB),
                   iconBg: const Color(0xFFDBEAFE),
-                  onTap: () => context.go('/college-admin/departments'),
+                  onTap: () => context.go(_schoolNav('/departments')),
                 ),
                 _AdminQuickStatItem(
                   label: 'Published Exams',
@@ -1103,7 +1129,7 @@ class _CollegeAdminDashboardScreenState
                   icon: LucideIcons.fileCheck2,
                   iconTint: const Color(0xFF6366F1),
                   iconBg: const Color(0xFFEEF2FF),
-                  onTap: () => context.go('/college-admin/exams-ops'),
+                  onTap: () => context.go(_schoolNav('/exams-ops')),
                 ),
                 _AdminQuickStatItem(
                   label: 'Pending Approvals',
@@ -1113,7 +1139,7 @@ class _CollegeAdminDashboardScreenState
                   icon: LucideIcons.clock,
                   iconTint: const Color(0xFFD97706),
                   iconBg: const Color(0xFFFEF3C7),
-                  onTap: () => context.go('/college-admin/leaves'),
+                  onTap: () => context.go(_schoolNav('/leaves')),
                 ),
               ];
 
@@ -1146,7 +1172,7 @@ class _CollegeAdminDashboardScreenState
                   height: topH,
                   title: 'Campus People',
                   subtitle: 'Students & faculty distribution',
-                  onMenuTap: () => context.go('/college-admin/people'),
+                  onMenuTap: () => context.go(_schoolNav('/people')),
                   child: CleanDonutChart(
                     centerValue: '${totalStudents + totalFaculty}',
                     centerLabel: 'Members',
@@ -1175,7 +1201,7 @@ class _CollegeAdminDashboardScreenState
                   height: topH,
                   title: 'Approval Queues',
                   subtitle: 'Items waiting review across campus',
-                  onMenuTap: () => context.go('/college-admin/leaves'),
+                  onMenuTap: () => context.go(_schoolNav('/leaves')),
                   child: CleanStepBarChart(
                     height: 174,
                     slices: [
@@ -1207,7 +1233,7 @@ class _CollegeAdminDashboardScreenState
                   height: topH,
                   title: 'Student Status',
                   subtitle: 'Active campus enrollment ratio',
-                  onMenuTap: () => context.go('/college-admin/people'),
+                  onMenuTap: () => context.go(_schoolNav('/people')),
                   child: CleanSemiGaugeChart(
                     primaryLabel: 'Active',
                     primaryCount: activeStudentsCount,
@@ -1220,7 +1246,7 @@ class _CollegeAdminDashboardScreenState
                   height: topH,
                   title: 'Academic Structure',
                   subtitle: 'Configured catalog entities',
-                  onMenuTap: () => context.go('/college-admin/academics'),
+                  onMenuTap: () => context.go(_schoolNav('/academics')),
                   child: CleanPieChart(
                     slices: [
                       CleanChartSlice(
@@ -1257,7 +1283,7 @@ class _CollegeAdminDashboardScreenState
                   trailingMetricLabel: 'Total',
                   trailingMetricValue: '${_timetables.length}',
                   onMenuTap: () =>
-                      context.go('/college-admin/timetable-attendance'),
+                      context.go(_schoolNav('/timetable-attendance')),
                   child: CleanAreaTrendChart(
                     height: 132,
                     lineColor: const Color(0xFFF59E0B),
@@ -1270,7 +1296,7 @@ class _CollegeAdminDashboardScreenState
                   height: bottomH,
                   title: 'Curriculum Mapped',
                   subtitle: 'Subjects assigned to faculty',
-                  onMenuTap: () => context.go('/college-admin/teaching-map'),
+                  onMenuTap: () => context.go(_schoolNav('/teaching-map')),
                   child: CleanSegmentedRingChart(
                     ratio: mappedRatio,
                     statusLabel: 'Mapped',
@@ -1284,7 +1310,7 @@ class _CollegeAdminDashboardScreenState
                   height: bottomH,
                   title: 'Cohort Capacity',
                   subtitle: 'Seat capacity across study years',
-                  onMenuTap: () => context.go('/college-admin/classes'),
+                  onMenuTap: () => context.go(_schoolNav('/classes')),
                   child: CleanAreaTrendChart(
                     height: 132,
                     lineColor: const Color(0xFF10B981),
@@ -1300,7 +1326,7 @@ class _CollegeAdminDashboardScreenState
                   height: bottomH,
                   title: 'Top Departments',
                   subtitle: 'Faculty & subjects per dept',
-                  onMenuTap: () => context.go('/college-admin/departments'),
+                  onMenuTap: () => context.go(_schoolNav('/departments')),
                   child: CleanHorizontalRankBars(
                     items: deptRankSlices,
                     emptyLabel: 'No departments created yet',
@@ -1364,7 +1390,9 @@ class _AdminQuickStatTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: c.borderLight),
+            border: Border.all(
+              color: item.iconTint.withValues(alpha: 0.22),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$FeeStructureItem {
 
- String get id;@JsonKey(name: 'college_id') String get collegeId;@JsonKey(name: 'academic_year_id') String get academicYearId;@JsonKey(name: 'program_id') String get programId; String get name;@JsonKey(name: 'total_amount') double get totalAmount;@JsonKey(name: 'due_date') DateTime get dueDate;@JsonKey(name: 'breakdown_json') List<Map<String, dynamic>> get breakdownJson;
+ String get id;@JsonKey(name: 'school_id') String get schoolId;@JsonKey(name: 'academic_year_id') String get academicYearId;@JsonKey(name: 'program_id') String get programId; String get name;@JsonKey(name: 'total_amount') double get totalAmount;@JsonKey(name: 'due_date') DateTime get dueDate;@JsonKey(name: 'breakdown_json') List<Map<String, dynamic>> get breakdownJson;
 /// Create a copy of FeeStructureItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,16 +29,16 @@ $FeeStructureItemCopyWith<FeeStructureItem> get copyWith => _$FeeStructureItemCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeeStructureItem&&(identical(other.id, id) || other.id == id)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.academicYearId, academicYearId) || other.academicYearId == academicYearId)&&(identical(other.programId, programId) || other.programId == programId)&&(identical(other.name, name) || other.name == name)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.dueDate, dueDate) || other.dueDate == dueDate)&&const DeepCollectionEquality().equals(other.breakdownJson, breakdownJson));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is FeeStructureItem&&(identical(other.id, id) || other.id == id)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.academicYearId, academicYearId) || other.academicYearId == academicYearId)&&(identical(other.programId, programId) || other.programId == programId)&&(identical(other.name, name) || other.name == name)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.dueDate, dueDate) || other.dueDate == dueDate)&&const DeepCollectionEquality().equals(other.breakdownJson, breakdownJson));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,collegeId,academicYearId,programId,name,totalAmount,dueDate,const DeepCollectionEquality().hash(breakdownJson));
+int get hashCode => Object.hash(runtimeType,id,schoolId,academicYearId,programId,name,totalAmount,dueDate,const DeepCollectionEquality().hash(breakdownJson));
 
 @override
 String toString() {
-  return 'FeeStructureItem(id: $id, collegeId: $collegeId, academicYearId: $academicYearId, programId: $programId, name: $name, totalAmount: $totalAmount, dueDate: $dueDate, breakdownJson: $breakdownJson)';
+  return 'FeeStructureItem(id: $id, schoolId: $schoolId, academicYearId: $academicYearId, programId: $programId, name: $name, totalAmount: $totalAmount, dueDate: $dueDate, breakdownJson: $breakdownJson)';
 }
 
 
@@ -49,7 +49,7 @@ abstract mixin class $FeeStructureItemCopyWith<$Res>  {
   factory $FeeStructureItemCopyWith(FeeStructureItem value, $Res Function(FeeStructureItem) _then) = _$FeeStructureItemCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'college_id') String collegeId,@JsonKey(name: 'academic_year_id') String academicYearId,@JsonKey(name: 'program_id') String programId, String name,@JsonKey(name: 'total_amount') double totalAmount,@JsonKey(name: 'due_date') DateTime dueDate,@JsonKey(name: 'breakdown_json') List<Map<String, dynamic>> breakdownJson
+ String id,@JsonKey(name: 'school_id') String schoolId,@JsonKey(name: 'academic_year_id') String academicYearId,@JsonKey(name: 'program_id') String programId, String name,@JsonKey(name: 'total_amount') double totalAmount,@JsonKey(name: 'due_date') DateTime dueDate,@JsonKey(name: 'breakdown_json') List<Map<String, dynamic>> breakdownJson
 });
 
 
@@ -66,10 +66,10 @@ class _$FeeStructureItemCopyWithImpl<$Res>
 
 /// Create a copy of FeeStructureItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? collegeId = null,Object? academicYearId = null,Object? programId = null,Object? name = null,Object? totalAmount = null,Object? dueDate = null,Object? breakdownJson = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? schoolId = null,Object? academicYearId = null,Object? programId = null,Object? name = null,Object? totalAmount = null,Object? dueDate = null,Object? breakdownJson = null,}) {
   return _then(FeeStructureItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,academicYearId: null == academicYearId ? _self.academicYearId : academicYearId // ignore: cast_nullable_to_non_nullable
 as String,programId: null == programId ? _self.programId : programId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -161,10 +161,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'program_id')  String programId,  String name, @JsonKey(name: 'total_amount')  double totalAmount, @JsonKey(name: 'due_date')  DateTime dueDate, @JsonKey(name: 'breakdown_json')  List<Map<String, dynamic>> breakdownJson)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'program_id')  String programId,  String name, @JsonKey(name: 'total_amount')  double totalAmount, @JsonKey(name: 'due_date')  DateTime dueDate, @JsonKey(name: 'breakdown_json')  List<Map<String, dynamic>> breakdownJson)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _FeeStructureItem() when $default != null:
-return $default(_that.id,_that.collegeId,_that.academicYearId,_that.programId,_that.name,_that.totalAmount,_that.dueDate,_that.breakdownJson);case _:
+return $default(_that.id,_that.schoolId,_that.academicYearId,_that.programId,_that.name,_that.totalAmount,_that.dueDate,_that.breakdownJson);case _:
   return orElse();
 
 }
@@ -182,10 +182,10 @@ return $default(_that.id,_that.collegeId,_that.academicYearId,_that.programId,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'program_id')  String programId,  String name, @JsonKey(name: 'total_amount')  double totalAmount, @JsonKey(name: 'due_date')  DateTime dueDate, @JsonKey(name: 'breakdown_json')  List<Map<String, dynamic>> breakdownJson)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'program_id')  String programId,  String name, @JsonKey(name: 'total_amount')  double totalAmount, @JsonKey(name: 'due_date')  DateTime dueDate, @JsonKey(name: 'breakdown_json')  List<Map<String, dynamic>> breakdownJson)  $default,) {final _that = this;
 switch (_that) {
 case _FeeStructureItem():
-return $default(_that.id,_that.collegeId,_that.academicYearId,_that.programId,_that.name,_that.totalAmount,_that.dueDate,_that.breakdownJson);case _:
+return $default(_that.id,_that.schoolId,_that.academicYearId,_that.programId,_that.name,_that.totalAmount,_that.dueDate,_that.breakdownJson);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +202,10 @@ return $default(_that.id,_that.collegeId,_that.academicYearId,_that.programId,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'college_id')  String collegeId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'program_id')  String programId,  String name, @JsonKey(name: 'total_amount')  double totalAmount, @JsonKey(name: 'due_date')  DateTime dueDate, @JsonKey(name: 'breakdown_json')  List<Map<String, dynamic>> breakdownJson)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'school_id')  String schoolId, @JsonKey(name: 'academic_year_id')  String academicYearId, @JsonKey(name: 'program_id')  String programId,  String name, @JsonKey(name: 'total_amount')  double totalAmount, @JsonKey(name: 'due_date')  DateTime dueDate, @JsonKey(name: 'breakdown_json')  List<Map<String, dynamic>> breakdownJson)?  $default,) {final _that = this;
 switch (_that) {
 case _FeeStructureItem() when $default != null:
-return $default(_that.id,_that.collegeId,_that.academicYearId,_that.programId,_that.name,_that.totalAmount,_that.dueDate,_that.breakdownJson);case _:
+return $default(_that.id,_that.schoolId,_that.academicYearId,_that.programId,_that.name,_that.totalAmount,_that.dueDate,_that.breakdownJson);case _:
   return null;
 
 }
@@ -217,11 +217,11 @@ return $default(_that.id,_that.collegeId,_that.academicYearId,_that.programId,_t
 @JsonSerializable()
 
 class _FeeStructureItem implements FeeStructureItem {
-  const _FeeStructureItem({required this.id, @JsonKey(name: 'college_id') required this.collegeId, @JsonKey(name: 'academic_year_id') required this.academicYearId, @JsonKey(name: 'program_id') required this.programId, required this.name, @JsonKey(name: 'total_amount') required this.totalAmount, @JsonKey(name: 'due_date') required this.dueDate, @JsonKey(name: 'breakdown_json')  List<Map<String, dynamic>> breakdownJson = const []}): _breakdownJson = breakdownJson;
+  const _FeeStructureItem({required this.id, @JsonKey(name: 'school_id') required this.schoolId, @JsonKey(name: 'academic_year_id') required this.academicYearId, @JsonKey(name: 'program_id') required this.programId, required this.name, @JsonKey(name: 'total_amount') required this.totalAmount, @JsonKey(name: 'due_date') required this.dueDate, @JsonKey(name: 'breakdown_json')  List<Map<String, dynamic>> breakdownJson = const []}): _breakdownJson = breakdownJson;
   factory _FeeStructureItem.fromJson(Map<String, dynamic> json) => _$FeeStructureItemFromJson(json);
 
 @override final  String id;
-@override@JsonKey(name: 'college_id') final  String collegeId;
+@override@JsonKey(name: 'school_id') final  String schoolId;
 @override@JsonKey(name: 'academic_year_id') final  String academicYearId;
 @override@JsonKey(name: 'program_id') final  String programId;
 @override final  String name;
@@ -248,16 +248,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeeStructureItem&&(identical(other.id, id) || other.id == id)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.academicYearId, academicYearId) || other.academicYearId == academicYearId)&&(identical(other.programId, programId) || other.programId == programId)&&(identical(other.name, name) || other.name == name)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.dueDate, dueDate) || other.dueDate == dueDate)&&const DeepCollectionEquality().equals(other._breakdownJson, _breakdownJson));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _FeeStructureItem&&(identical(other.id, id) || other.id == id)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.academicYearId, academicYearId) || other.academicYearId == academicYearId)&&(identical(other.programId, programId) || other.programId == programId)&&(identical(other.name, name) || other.name == name)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.dueDate, dueDate) || other.dueDate == dueDate)&&const DeepCollectionEquality().equals(other._breakdownJson, _breakdownJson));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,collegeId,academicYearId,programId,name,totalAmount,dueDate,const DeepCollectionEquality().hash(_breakdownJson));
+int get hashCode => Object.hash(runtimeType,id,schoolId,academicYearId,programId,name,totalAmount,dueDate,const DeepCollectionEquality().hash(_breakdownJson));
 
 @override
 String toString() {
-  return 'FeeStructureItem(id: $id, collegeId: $collegeId, academicYearId: $academicYearId, programId: $programId, name: $name, totalAmount: $totalAmount, dueDate: $dueDate, breakdownJson: $breakdownJson)';
+  return 'FeeStructureItem(id: $id, schoolId: $schoolId, academicYearId: $academicYearId, programId: $programId, name: $name, totalAmount: $totalAmount, dueDate: $dueDate, breakdownJson: $breakdownJson)';
 }
 
 
@@ -268,7 +268,7 @@ abstract mixin class _$FeeStructureItemCopyWith<$Res> implements $FeeStructureIt
   factory _$FeeStructureItemCopyWith(_FeeStructureItem value, $Res Function(_FeeStructureItem) _then) = __$FeeStructureItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'college_id') String collegeId,@JsonKey(name: 'academic_year_id') String academicYearId,@JsonKey(name: 'program_id') String programId, String name,@JsonKey(name: 'total_amount') double totalAmount,@JsonKey(name: 'due_date') DateTime dueDate,@JsonKey(name: 'breakdown_json') List<Map<String, dynamic>> breakdownJson
+ String id,@JsonKey(name: 'school_id') String schoolId,@JsonKey(name: 'academic_year_id') String academicYearId,@JsonKey(name: 'program_id') String programId, String name,@JsonKey(name: 'total_amount') double totalAmount,@JsonKey(name: 'due_date') DateTime dueDate,@JsonKey(name: 'breakdown_json') List<Map<String, dynamic>> breakdownJson
 });
 
 
@@ -285,10 +285,10 @@ class __$FeeStructureItemCopyWithImpl<$Res>
 
 /// Create a copy of FeeStructureItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? collegeId = null,Object? academicYearId = null,Object? programId = null,Object? name = null,Object? totalAmount = null,Object? dueDate = null,Object? breakdownJson = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? schoolId = null,Object? academicYearId = null,Object? programId = null,Object? name = null,Object? totalAmount = null,Object? dueDate = null,Object? breakdownJson = null,}) {
   return _then(_FeeStructureItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,academicYearId: null == academicYearId ? _self.academicYearId : academicYearId // ignore: cast_nullable_to_non_nullable
 as String,programId: null == programId ? _self.programId : programId // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -890,7 +890,7 @@ as DateTime,
 /// @nodoc
 mixin _$AnnouncementItem {
 
- String get id;@JsonKey(name: 'college_id') String get collegeId; String get title; String get body;@JsonKey(name: 'target_scope') String get targetScope; String get priority;@JsonKey(name: 'attachment_url') String? get attachmentUrl;@JsonKey(name: 'published_at') DateTime get publishedAt;
+ String get id;@JsonKey(name: 'school_id') String get schoolId; String get title; String get body;@JsonKey(name: 'target_scope') String get targetScope; String get priority;@JsonKey(name: 'attachment_url') String? get attachmentUrl;@JsonKey(name: 'published_at') DateTime get publishedAt;
 /// Create a copy of AnnouncementItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -903,16 +903,16 @@ $AnnouncementItemCopyWith<AnnouncementItem> get copyWith => _$AnnouncementItemCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnnouncementItem&&(identical(other.id, id) || other.id == id)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.targetScope, targetScope) || other.targetScope == targetScope)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.attachmentUrl, attachmentUrl) || other.attachmentUrl == attachmentUrl)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AnnouncementItem&&(identical(other.id, id) || other.id == id)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.targetScope, targetScope) || other.targetScope == targetScope)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.attachmentUrl, attachmentUrl) || other.attachmentUrl == attachmentUrl)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,collegeId,title,body,targetScope,priority,attachmentUrl,publishedAt);
+int get hashCode => Object.hash(runtimeType,id,schoolId,title,body,targetScope,priority,attachmentUrl,publishedAt);
 
 @override
 String toString() {
-  return 'AnnouncementItem(id: $id, collegeId: $collegeId, title: $title, body: $body, targetScope: $targetScope, priority: $priority, attachmentUrl: $attachmentUrl, publishedAt: $publishedAt)';
+  return 'AnnouncementItem(id: $id, schoolId: $schoolId, title: $title, body: $body, targetScope: $targetScope, priority: $priority, attachmentUrl: $attachmentUrl, publishedAt: $publishedAt)';
 }
 
 
@@ -923,7 +923,7 @@ abstract mixin class $AnnouncementItemCopyWith<$Res>  {
   factory $AnnouncementItemCopyWith(AnnouncementItem value, $Res Function(AnnouncementItem) _then) = _$AnnouncementItemCopyWithImpl;
 @useResult
 $Res call({
- String id,@JsonKey(name: 'college_id') String collegeId, String title, String body,@JsonKey(name: 'target_scope') String targetScope, String priority,@JsonKey(name: 'attachment_url') String? attachmentUrl,@JsonKey(name: 'published_at') DateTime publishedAt
+ String id,@JsonKey(name: 'school_id') String schoolId, String title, String body,@JsonKey(name: 'target_scope') String targetScope, String priority,@JsonKey(name: 'attachment_url') String? attachmentUrl,@JsonKey(name: 'published_at') DateTime publishedAt
 });
 
 
@@ -940,10 +940,10 @@ class _$AnnouncementItemCopyWithImpl<$Res>
 
 /// Create a copy of AnnouncementItem
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? collegeId = null,Object? title = null,Object? body = null,Object? targetScope = null,Object? priority = null,Object? attachmentUrl = freezed,Object? publishedAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? schoolId = null,Object? title = null,Object? body = null,Object? targetScope = null,Object? priority = null,Object? attachmentUrl = freezed,Object? publishedAt = null,}) {
   return _then(AnnouncementItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,targetScope: null == targetScope ? _self.targetScope : targetScope // ignore: cast_nullable_to_non_nullable
@@ -1035,10 +1035,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'college_id')  String collegeId,  String title,  String body, @JsonKey(name: 'target_scope')  String targetScope,  String priority, @JsonKey(name: 'attachment_url')  String? attachmentUrl, @JsonKey(name: 'published_at')  DateTime publishedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'school_id')  String schoolId,  String title,  String body, @JsonKey(name: 'target_scope')  String targetScope,  String priority, @JsonKey(name: 'attachment_url')  String? attachmentUrl, @JsonKey(name: 'published_at')  DateTime publishedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AnnouncementItem() when $default != null:
-return $default(_that.id,_that.collegeId,_that.title,_that.body,_that.targetScope,_that.priority,_that.attachmentUrl,_that.publishedAt);case _:
+return $default(_that.id,_that.schoolId,_that.title,_that.body,_that.targetScope,_that.priority,_that.attachmentUrl,_that.publishedAt);case _:
   return orElse();
 
 }
@@ -1056,10 +1056,10 @@ return $default(_that.id,_that.collegeId,_that.title,_that.body,_that.targetScop
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'college_id')  String collegeId,  String title,  String body, @JsonKey(name: 'target_scope')  String targetScope,  String priority, @JsonKey(name: 'attachment_url')  String? attachmentUrl, @JsonKey(name: 'published_at')  DateTime publishedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id, @JsonKey(name: 'school_id')  String schoolId,  String title,  String body, @JsonKey(name: 'target_scope')  String targetScope,  String priority, @JsonKey(name: 'attachment_url')  String? attachmentUrl, @JsonKey(name: 'published_at')  DateTime publishedAt)  $default,) {final _that = this;
 switch (_that) {
 case _AnnouncementItem():
-return $default(_that.id,_that.collegeId,_that.title,_that.body,_that.targetScope,_that.priority,_that.attachmentUrl,_that.publishedAt);case _:
+return $default(_that.id,_that.schoolId,_that.title,_that.body,_that.targetScope,_that.priority,_that.attachmentUrl,_that.publishedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1076,10 +1076,10 @@ return $default(_that.id,_that.collegeId,_that.title,_that.body,_that.targetScop
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'college_id')  String collegeId,  String title,  String body, @JsonKey(name: 'target_scope')  String targetScope,  String priority, @JsonKey(name: 'attachment_url')  String? attachmentUrl, @JsonKey(name: 'published_at')  DateTime publishedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id, @JsonKey(name: 'school_id')  String schoolId,  String title,  String body, @JsonKey(name: 'target_scope')  String targetScope,  String priority, @JsonKey(name: 'attachment_url')  String? attachmentUrl, @JsonKey(name: 'published_at')  DateTime publishedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _AnnouncementItem() when $default != null:
-return $default(_that.id,_that.collegeId,_that.title,_that.body,_that.targetScope,_that.priority,_that.attachmentUrl,_that.publishedAt);case _:
+return $default(_that.id,_that.schoolId,_that.title,_that.body,_that.targetScope,_that.priority,_that.attachmentUrl,_that.publishedAt);case _:
   return null;
 
 }
@@ -1091,11 +1091,11 @@ return $default(_that.id,_that.collegeId,_that.title,_that.body,_that.targetScop
 @JsonSerializable()
 
 class _AnnouncementItem implements AnnouncementItem {
-  const _AnnouncementItem({required this.id, @JsonKey(name: 'college_id') required this.collegeId, required this.title, required this.body, @JsonKey(name: 'target_scope') this.targetScope = 'all', this.priority = 'normal', @JsonKey(name: 'attachment_url') this.attachmentUrl, @JsonKey(name: 'published_at') required this.publishedAt});
+  const _AnnouncementItem({required this.id, @JsonKey(name: 'school_id') required this.schoolId, required this.title, required this.body, @JsonKey(name: 'target_scope') this.targetScope = 'all', this.priority = 'normal', @JsonKey(name: 'attachment_url') this.attachmentUrl, @JsonKey(name: 'published_at') required this.publishedAt});
   factory _AnnouncementItem.fromJson(Map<String, dynamic> json) => _$AnnouncementItemFromJson(json);
 
 @override final  String id;
-@override@JsonKey(name: 'college_id') final  String collegeId;
+@override@JsonKey(name: 'school_id') final  String schoolId;
 @override final  String title;
 @override final  String body;
 @override@JsonKey(name: 'target_scope') final  String targetScope;
@@ -1116,16 +1116,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnnouncementItem&&(identical(other.id, id) || other.id == id)&&(identical(other.collegeId, collegeId) || other.collegeId == collegeId)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.targetScope, targetScope) || other.targetScope == targetScope)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.attachmentUrl, attachmentUrl) || other.attachmentUrl == attachmentUrl)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AnnouncementItem&&(identical(other.id, id) || other.id == id)&&(identical(other.schoolId, schoolId) || other.schoolId == schoolId)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.targetScope, targetScope) || other.targetScope == targetScope)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.attachmentUrl, attachmentUrl) || other.attachmentUrl == attachmentUrl)&&(identical(other.publishedAt, publishedAt) || other.publishedAt == publishedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,collegeId,title,body,targetScope,priority,attachmentUrl,publishedAt);
+int get hashCode => Object.hash(runtimeType,id,schoolId,title,body,targetScope,priority,attachmentUrl,publishedAt);
 
 @override
 String toString() {
-  return 'AnnouncementItem(id: $id, collegeId: $collegeId, title: $title, body: $body, targetScope: $targetScope, priority: $priority, attachmentUrl: $attachmentUrl, publishedAt: $publishedAt)';
+  return 'AnnouncementItem(id: $id, schoolId: $schoolId, title: $title, body: $body, targetScope: $targetScope, priority: $priority, attachmentUrl: $attachmentUrl, publishedAt: $publishedAt)';
 }
 
 
@@ -1136,7 +1136,7 @@ abstract mixin class _$AnnouncementItemCopyWith<$Res> implements $AnnouncementIt
   factory _$AnnouncementItemCopyWith(_AnnouncementItem value, $Res Function(_AnnouncementItem) _then) = __$AnnouncementItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id,@JsonKey(name: 'college_id') String collegeId, String title, String body,@JsonKey(name: 'target_scope') String targetScope, String priority,@JsonKey(name: 'attachment_url') String? attachmentUrl,@JsonKey(name: 'published_at') DateTime publishedAt
+ String id,@JsonKey(name: 'school_id') String schoolId, String title, String body,@JsonKey(name: 'target_scope') String targetScope, String priority,@JsonKey(name: 'attachment_url') String? attachmentUrl,@JsonKey(name: 'published_at') DateTime publishedAt
 });
 
 
@@ -1153,10 +1153,10 @@ class __$AnnouncementItemCopyWithImpl<$Res>
 
 /// Create a copy of AnnouncementItem
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? collegeId = null,Object? title = null,Object? body = null,Object? targetScope = null,Object? priority = null,Object? attachmentUrl = freezed,Object? publishedAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? schoolId = null,Object? title = null,Object? body = null,Object? targetScope = null,Object? priority = null,Object? attachmentUrl = freezed,Object? publishedAt = null,}) {
   return _then(_AnnouncementItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,collegeId: null == collegeId ? _self.collegeId : collegeId // ignore: cast_nullable_to_non_nullable
+as String,schoolId: null == schoolId ? _self.schoolId : schoolId // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,targetScope: null == targetScope ? _self.targetScope : targetScope // ignore: cast_nullable_to_non_nullable

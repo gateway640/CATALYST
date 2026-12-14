@@ -59,7 +59,7 @@ class _FacultyExamsScreenState extends ConsumerState<FacultyExamsScreen>
                 icon: LucideIcons.ban,
                 title: 'OMR Module Disabled on Plan',
                 message:
-                    'Your institution plan currently has omr_enabled set to OFF. Ask your Super Admin to switch OMR Scanning ON under Super Admin -> Colleges -> Manage Plan & Flags.',
+                    'Your institution plan currently has omr_enabled set to OFF. Ask your Super Admin to switch OMR Scanning ON under Super Admin -> Schools -> Manage Flags.',
               ),
             ),
     ];
@@ -122,8 +122,8 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
   }
 
   Future<void> _loadSubjects() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -134,7 +134,7 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
     try {
       final list = await ref
           .read(examRepositoryProvider)
-          .fetchCollegeExamSubjects(collegeId);
+          .fetchSchoolExamSubjects(schoolId);
       if (mounted) {
         setState(() {
           _examSubjects = list;
@@ -215,9 +215,9 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
   }
 
   Future<void> _saveDraft({bool andSubmit = false}) async {
-    final collegeId = ref.read(collegeIdProvider);
+    final schoolId = ref.read(schoolIdProvider);
     final uid = ref.read(bootControllerProvider).value?.userId;
-    if (collegeId == null || uid == null || _selectedEs == null) return;
+    if (schoolId == null || uid == null || _selectedEs == null) return;
 
     final maxMarks = (_selectedEs!['max_marks'] as num?)?.toDouble() ?? 100;
     final entries = <ExamMarkEntry>[];
@@ -245,7 +245,7 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
       final repo = ref.read(examRepositoryProvider);
       await repo.saveExamMarks(
         examSubjectId: _selectedEs!['id'].toString(),
-        collegeId: collegeId,
+        schoolId: schoolId,
         enteredBy: uid,
         entries: entries,
       );
@@ -302,6 +302,7 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
                       ),
                       CleanButton(
                         label: 'Submit for Validation',
+                        variant: CleanButtonVariant.success,
                         icon: LucideIcons.send,
                         size: CleanButtonSize.compact,
                         isLoading: _saving,
@@ -319,7 +320,7 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
                                   accentBorderColor: c.warning,
                                   padding: const EdgeInsets.all(14),
                                   child: Text(
-                                    'Once submitted, marks move to College Admin / Exam Cell validation and cannot be freely modified without approval.',
+                                    'Once submitted, marks move to School Admin / Exam Cell validation and cannot be freely modified without approval.',
                                     style: TextStyle(
                                       fontSize: 13,
                                       color: c.textSecondary,
@@ -380,6 +381,7 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
                                 const SizedBox(width: 8),
                                 CleanButton(
                                   label: 'Confirm & Submit',
+                                  variant: CleanButtonVariant.success,
                                   icon: LucideIcons.send,
                                   onPressed: confirmed
                                       ? () => Navigator.pop(ctx, true)
@@ -406,7 +408,7 @@ class _MarksEntryTabState extends ConsumerState<_MarksEntryTab> {
                         icon: LucideIcons.clipboardList,
                         title: 'No exam subjects scheduled',
                         message:
-                            'Ask College Admin to schedule exam papers under Exams & Validation.',
+                            'Ask School Admin to schedule exam papers under Exams & Validation.',
                       )
                     : Wrap(
                         spacing: 12,
@@ -565,14 +567,14 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     setState(() => _loading = true);
     try {
       final repo = ref.read(examRepositoryProvider);
-      final omrs = await repo.fetchOmrExams(collegeId);
-      final tpls = await repo.fetchOmrTemplates(collegeId);
-      final es = await repo.fetchCollegeExamSubjects(collegeId);
+      final omrs = await repo.fetchOmrExams(schoolId);
+      final tpls = await repo.fetchOmrTemplates(schoolId);
+      final es = await repo.fetchSchoolExamSubjects(schoolId);
       if (mounted) {
         setState(() {
           _omrExams = omrs;
@@ -646,22 +648,18 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
             maxLines: 3,
           ),
           const SizedBox(height: 12),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 440,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: posCtrl,
-                  label: 'Correct (+)',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: posCtrl,
+                label: 'Correct (+)',
+                keyboardType: TextInputType.number,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: negCtrl,
-                  label: 'Negative (-)',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: negCtrl,
+                label: 'Negative (-)',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -737,7 +735,7 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
     }
   }
 
-  Future<void> _createOmrExam(String collegeId) async {
+  Future<void> _createOmrExam(String schoolId) async {
     if (_templates.isEmpty || _examSubjects.isEmpty) {
       CatalystToast.show(
         context,
@@ -804,22 +802,18 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
             maxLines: 2,
           ),
           const SizedBox(height: 12),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 440,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: posCtrl,
-                  label: 'Correct Marks (+)',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: posCtrl,
+                label: 'Correct Marks (+)',
+                keyboardType: TextInputType.number,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: negCtrl,
-                  label: 'Negative Marking (-)',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: negCtrl,
+                label: 'Negative Marking (-)',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -868,7 +862,7 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
         }
 
         await ref.read(examRepositoryProvider).createOmrExam(
-              collegeId: collegeId,
+              schoolId: schoolId,
               examSubjectId: esId,
               templateId: tplId,
               answerKeys: keys,
@@ -896,7 +890,7 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
     }
   }
 
-  void _openOmrScannerDrawer(Map<String, dynamic> omr, String collegeId) {
+  void _openOmrScannerDrawer(Map<String, dynamic> omr, String schoolId) {
     final c = context.clean;
     showGeneralDialog<void>(
       context: context,
@@ -920,7 +914,7 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
               child: SafeArea(
                 child: OmrScannerDialog(
                   omrExam: omr,
-                  collegeId: collegeId,
+                  schoolId: schoolId,
                 ),
               ),
             ),
@@ -947,11 +941,11 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    final collegeId = ref.watch(collegeIdProvider);
+    final schoolId = ref.watch(schoolIdProvider);
     final collegeName =
-        ref.watch(collegeProfileProvider).value?['name']?.toString() ??
+        ref.watch(schoolProfileProvider).value?['name']?.toString() ??
             'Catalyst College';
-    if (collegeId == null) return const SizedBox.shrink();
+    if (schoolId == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -969,16 +963,24 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
               children: [
                 CleanButton(
                   label: 'Instant Result via OMR Scan',
+                  variant: CleanButtonVariant.secondary,
                   icon: Iconsax.flash_1_copy,
                   size: CleanButtonSize.compact,
-                  onPressed: () => context.go('/faculty/omr/instant'),
+                  onPressed: () {
+                    final prefix = GoRouterState.of(context)
+                            .uri
+                            .path
+                            .startsWith('/super-admin')
+                        ? '/super-admin/school'
+                        : '/faculty';
+                    context.go('$prefix/omr/instant');
+                  },
                 ),
                 CleanButton(
                   label: 'New OMR Exam',
-                  variant: CleanButtonVariant.outline,
                   size: CleanButtonSize.compact,
                   icon: LucideIcons.plus,
-                  onPressed: () => _createOmrExam(collegeId),
+                  onPressed: () => _createOmrExam(schoolId),
                 ),
               ],
             ),
@@ -998,7 +1000,15 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
                         message:
                             'Use Instant Result via OMR Scan to enter exam details, tap MCQ answers, and scan sheets immediately — or configure an existing exam.',
                         actionLabel: 'Instant Result via OMR Scan',
-                        onAction: () => context.go('/faculty/omr/instant'),
+                        onAction: () {
+                          final prefix = GoRouterState.of(context)
+                                  .uri
+                                  .path
+                                  .startsWith('/super-admin')
+                              ? '/super-admin/school'
+                              : '/faculty';
+                          context.go('$prefix/omr/instant');
+                        },
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1119,7 +1129,7 @@ class _OmrExamsTabState extends ConsumerState<_OmrExamsTab> {
                                             icon: LucideIcons.scanLine,
                                             onPressed: () =>
                                                 _openOmrScannerDrawer(
-                                                    omr, collegeId),
+                                                    omr, schoolId),
                                           ),
                                         ],
                                       ),

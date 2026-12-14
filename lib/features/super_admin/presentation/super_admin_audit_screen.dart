@@ -41,7 +41,7 @@ class _SuperAdminAuditScreenState extends ConsumerState<SuperAdminAuditScreen> {
       'timestamp': log.createdAt.toLocal().toString(),
       'actor_id': log.actorId,
       'actor_role': log.actorRole,
-      'college_id': log.collegeId,
+      'school_id': log.schoolId,
       'before': log.beforeJson,
       'after': log.afterJson,
     });
@@ -175,13 +175,15 @@ class _SuperAdminAuditScreenState extends ConsumerState<SuperAdminAuditScreen> {
                             CleanDropdownOption(
                                 value: '', label: 'All entities'),
                             CleanDropdownOption(
-                                value: 'colleges', label: 'colleges'),
+                                value: 'schools', label: 'schools'),
                             CleanDropdownOption(
-                                value: 'college_settings',
-                                label: 'college_settings'),
+                                value: 'institution', label: 'institution'),
                             CleanDropdownOption(
-                                value: 'platform_settings',
-                                label: 'platform_settings'),
+                                value: 'institution_settings',
+                                label: 'institution_settings'),
+                            CleanDropdownOption(
+                                value: 'cross_school_requests',
+                                label: 'cross_school_requests'),
                             CleanDropdownOption(
                                 value: 'profiles', label: 'profiles'),
                           ],
@@ -220,11 +222,11 @@ class _SuperAdminAuditScreenState extends ConsumerState<SuperAdminAuditScreen> {
                           onPressed: logsAsync.hasValue
                               ? () async {
                                   final buffer = StringBuffer(
-                                    'created_at,action,entity,entity_id,actor_role,college_id\n',
+                                    'created_at,action,entity,entity_id,actor_role,school_id\n',
                                   );
                                   for (final log in logsAsync.value!) {
                                     buffer.writeln(
-                                      '"${log.createdAt.toIso8601String()}","${log.action}","${log.entity}","${log.entityId ?? ''}","${log.actorRole ?? ''}","${log.collegeId ?? ''}"',
+                                      '"${log.createdAt.toIso8601String()}","${log.action}","${log.entity}","${log.entityId ?? ''}","${log.actorRole ?? ''}","${log.schoolId ?? ''}"',
                                     );
                                   }
                                   await Clipboard.setData(

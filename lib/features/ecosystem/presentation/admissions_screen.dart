@@ -22,7 +22,6 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabCtrl;
 
-  final _codeCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
@@ -31,14 +30,16 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
   final _guardianCtrl = TextEditingController();
   final _guardianPhoneCtrl = TextEditingController();
 
-  bool _loadingPrograms = false;
+  bool _loadingPrograms = true;
   bool _submitting = false;
-  String? _collegeName;
-  List<Map<String, dynamic>> _programs = [];
+  String? _institutionName;
+  String? _institutionCode;
+  List<Map<String, dynamic>> _schools = [];
+  List<Map<String, dynamic>> _allPrograms = [];
+  String? _selectedSchoolId;
   String? _selectedProgramId;
   String? _submittedAppNo;
 
-  final _trackCodeCtrl = TextEditingController();
   final _trackAppCtrl = TextEditingController();
   final _trackEmailCtrl = TextEditingController();
   Map<String, dynamic>? _trackResult;
@@ -48,12 +49,12 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 2, vsync: this);
+    _loadSchoolsAndPrograms();
   }
 
   @override
   void dispose() {
     _tabCtrl.dispose();
-    _codeCtrl.dispose();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
@@ -61,42 +62,57 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
     _pctCtrl.dispose();
     _guardianCtrl.dispose();
     _guardianPhoneCtrl.dispose();
-    _trackCodeCtrl.dispose();
     _trackAppCtrl.dispose();
     _trackEmailCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _lookupCollege() async {
-    if (_codeCtrl.text.trim().isEmpty) return;
-    setState(() {
-      _loadingPrograms = true;
-      _collegeName = null;
-      _programs = [];
-      _selectedProgramId = null;
-    });
+  List<Map<String, dynamic>> get _filteredPrograms {
+    if (_selectedSchoolId == null) return _allPrograms;
+    return _allPrograms
+        .where((p) => p['school_id']?.toString() == _selectedSchoolId)
+        .toList();
+  }
+
+  Future<void> _loadSchoolsAndPrograms() async {
+    setState(() => _loadingPrograms = true);
     try {
       final res = await ref
           .read(ecosystemRepositoryProvider)
-          .listPublicPrograms(_codeCtrl.text);
+          .listPublicPrograms();
       if (!mounted) return;
       if (res['ok'] != true) {
-        CatalystToast.show(context, res['error']?.toString() ?? 'Not found',
-            tone: CatalystToastTone.warning);
+        CatalystToast.show(
+          context,
+          res['error']?.toString() ?? 'Admissions portal unavailable',
+          tone: CatalystToastTone.warning,
+        );
         return;
       }
-      final col = res['college'] as Map<String, dynamic>? ?? {};
+      final inst = res['institution'] as Map<String, dynamic>? ?? {};
+      final schools = (res['schools'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
       final progs = (res['programs'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
+      final initialSchoolId = schools.firstOrNull?['id']?.toString() ??
+          progs.firstOrNull?['school_id']?.toString();
+      final initialProg = progs
+          .where((p) => p['school_id']?.toString() == initialSchoolId)
+          .firstOrNull;
       setState(() {
-        _collegeName = col['name']?.toString();
-        _programs = progs;
-        _selectedProgramId = progs.firstOrNull?['id']?.toString();
+        _institutionName = inst['name']?.toString();
+        _institutionCode = inst['short_code']?.toString();
+        _schools = schools;
+        _allPrograms = progs;
+        _selectedSchoolId = initialSchoolId;
+        _selectedProgramId =
+            initialProg?['id']?.toString() ?? progs.firstOrNull?['id']?.toString();
       });
     } catch (e) {
       if (mounted) {
-        CatalystToast.show(context, 'Lookup failed: $e',
+        CatalystToast.show(context, 'Failed to load open programs: $e',
             tone: CatalystToastTone.danger);
       }
     } finally {
@@ -105,18 +121,19 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
   }
 
   Future<void> _submitApplication() async {
-    if (_selectedProgramId == null ||
+    if (_selectedSchoolId == null ||
+        _selectedProgramId == null ||
         _nameCtrl.text.trim().isEmpty ||
         _emailCtrl.text.trim().isEmpty ||
         _phoneCtrl.text.trim().isEmpty) {
-      CatalystToast.show(context, 'Fill college code, program, name, email & phone.',
+      CatalystToast.show(context, 'Select a school & program and enter name, email & phone.',
           tone: CatalystToastTone.warning);
       return;
     }
     setState(() => _submitting = true);
     try {
       final res = await ref.read(ecosystemRepositoryProvider).submitPublicAdmission(
-            collegeCode: _codeCtrl.text,
+            schoolId: _selectedSchoolId!,
             programId: _selectedProgramId!,
             applicantName: _nameCtrl.text,
             email: _emailCtrl.text,
@@ -145,9 +162,10 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
   }
 
   Future<void> _checkStatus() async {
-    if (_trackCodeCtrl.text.trim().isEmpty ||
-        _trackAppCtrl.text.trim().isEmpty ||
+    if (_trackAppCtrl.text.trim().isEmpty ||
         _trackEmailCtrl.text.trim().isEmpty) {
+      CatalystToast.show(context, 'Enter your Application Number and Email.',
+          tone: CatalystToastTone.warning);
       return;
     }
     setState(() => _tracking = true);
@@ -155,7 +173,6 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
       final res = await ref
           .read(ecosystemRepositoryProvider)
           .checkPublicAdmissionStatus(
-            collegeCode: _trackCodeCtrl.text,
             applicationNo: _trackAppCtrl.text,
             email: _trackEmailCtrl.text,
           );
@@ -244,48 +261,81 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
                     ),
                   CleanCard(
                     padding: const EdgeInsets.all(20),
-                    title: '1. Choose Institution & Program',
-                    subtitle: 'Enter the institution code to load open degree programs',
+                    title: '1. Choose School & Program',
+                    subtitle: _institutionName != null
+                        ? '$_institutionName${_institutionCode != null ? ' ($_institutionCode)' : ''} — Select a school and degree program'
+                        : 'Select a school and degree program open for admissions',
+                    trailing: CleanButton(
+                      label: 'Refresh',
+                      variant: CleanButtonVariant.outline,
+                      size: CleanButtonSize.compact,
+                      isLoading: _loadingPrograms,
+                      onPressed: _loadSchoolsAndPrograms,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: CatalystTextField(
-                                controller: _codeCtrl,
-                                label: 'College Code',
-                                hint: 'e.g. ggurpu',
+                        if (_institutionName != null) ...[
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              CleanStatusBadge(
+                                label: _institutionName!,
+                                tone: CleanStatusTone.blue,
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            CleanButton(
-                              label: 'Load Programs',
-                              isLoading: _loadingPrograms,
-                              onPressed: _lookupCollege,
-                            ),
-                          ],
-                        ),
-                        if (_collegeName != null) ...[
-                          const SizedBox(height: 14),
-                          CleanStatusBadge(
-                            label: _collegeName!,
-                            tone: CleanStatusTone.blue,
+                              if (_institutionCode != null &&
+                                  _institutionCode!.isNotEmpty)
+                                CleanStatusBadge(
+                                  label: _institutionCode!.toUpperCase(),
+                                  tone: CleanStatusTone.neutral,
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 12),
-                          if (_programs.isEmpty)
+                        ],
+                        if (_loadingPrograms && _schools.isEmpty)
+                          const ShadSkeleton(height: 84)
+                        else if (_schools.isEmpty)
+                          Text(
+                            'No schools currently open for online admissions.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          )
+                        else ...[
+                          CleanDropdown<String>(
+                            label: 'School',
+                            value: _selectedSchoolId ??
+                                _schools.first['id'].toString(),
+                            expandTrigger: true,
+                            options: _schools
+                                .map((s) => CleanDropdownOption<String>(
+                                      value: s['id'].toString(),
+                                      label:
+                                          '${s['code'].toString().toUpperCase()} — ${s['name']}',
+                                    ))
+                                .toList(),
+                            onChanged: (v) {
+                              setState(() {
+                                _selectedSchoolId = v;
+                                _selectedProgramId =
+                                    _filteredPrograms.firstOrNull?['id']
+                                        ?.toString();
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          if (_filteredPrograms.isEmpty)
                             Text(
-                              'No open programs returned for this campus.',
+                              'No open programs returned for this school.',
                               style: Theme.of(context).textTheme.bodySmall,
                             )
                           else
                             CleanDropdown<String>(
                               label: 'Preferred Program',
                               value: _selectedProgramId ??
-                                  _programs.first['id'].toString(),
+                                  _filteredPrograms.first['id'].toString(),
                               expandTrigger: true,
-                              options: _programs
+                              options: _filteredPrograms
                                   .map((p) => CleanDropdownOption<String>(
                                         value: p['id'].toString(),
                                         label: '${p['code']} — ${p['name']}',
@@ -353,10 +403,6 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         CatalystTextField(
-                            controller: _trackCodeCtrl,
-                            label: 'College Code'),
-                        const SizedBox(height: 12),
-                        CatalystTextField(
                             controller: _trackAppCtrl,
                             label: 'Application Number (ADM-...)'),
                         const SizedBox(height: 12),
@@ -380,7 +426,7 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
                       padding: const EdgeInsets.all(20),
                       child: _trackResult!['found'] != true
                           ? const Text(
-                              'No matching application found. Verify code, number, and email.')
+                              'No matching application found. Verify application number and email.')
                           : Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -400,7 +446,7 @@ class _PublicAdmissionScreenState extends ConsumerState<PublicAdmissionScreen>
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${_trackResult!['college_name']} — ${_trackResult!['program_name'] ?? '-'}',
+                                  '${_trackResult!['school_name'] ?? '-'} — ${_trackResult!['program_name'] ?? '-'}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                                 if (_trackResult!['remarks'] != null) ...[
@@ -449,8 +495,8 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -460,7 +506,7 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
     });
     try {
       final list =
-          await ref.read(ecosystemRepositoryProvider).fetchAdmissions(collegeId);
+          await ref.read(ecosystemRepositoryProvider).fetchAdmissions(schoolId);
       if (mounted) setState(() => _apps = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -590,7 +636,12 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
             label: 'Confirm & Save',
             variant: status == 'rejected'
                 ? CleanButtonVariant.destructive
-                : CleanButtonVariant.primary,
+                : (status == 'admitted' || status == 'shortlisted')
+                    ? CleanButtonVariant.success
+                    : CleanButtonVariant.primary,
+            icon: status == 'rejected'
+                ? LucideIcons.x
+                : LucideIcons.check,
             isLoading: saving,
             onPressed: (!confirmed || saving)
                 ? null
@@ -633,8 +684,8 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
   }
 
   Future<void> _enrollAsStudentPanel(Map<String, dynamic> app) async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) return;
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) return;
     final years = ref.read(academicYearsProvider).value ?? [];
     final sections = ref.read(sectionsProvider).value ?? [];
     final classMap = {
@@ -743,7 +794,7 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
                             .read(academicRepositoryProvider)
                             .provisionSingleUser(
                               role: 'student',
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               fullName: app['applicant_name'].toString(),
                               temporaryPassword: passCtrl.text.trim(),
                               pin: cleanPin,
@@ -827,7 +878,7 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
           child: CatalystEmptyState(
             icon: LucideIcons.ban,
             title: 'Admissions Module Disabled',
-            message: 'Enable Admissions on your college subscription plan.',
+            message: 'Enable Admissions for this school under Super Admin -> Schools.',
           ),
         ),
       );
@@ -929,7 +980,7 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
                       embedded: true,
                       emptyTitle: 'No Admission Applications',
                       emptyMessage:
-                          'External applicants apply via /admissions using your college code.',
+                          'External applicants apply directly on the /admissions portal.',
                       columns: [
                         CatalystColumn<Map<String, dynamic>>(
                           label: 'Applicant',
@@ -1014,6 +1065,8 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
                                 if (st != 'admitted' && st != 'rejected')
                                   CleanButton(
                                     label: 'Enroll Student',
+                                    variant: CleanButtonVariant.successOutline,
+                                    icon: LucideIcons.userPlus,
                                     size: CleanButtonSize.compact,
                                     onPressed: () => _enrollAsStudentPanel(a),
                                   ),
@@ -1064,6 +1117,9 @@ class _AdminAdmissionsTabState extends ConsumerState<AdminAdmissionsTab> {
                                   if (st != 'admitted' && st != 'rejected')
                                     CleanButton(
                                       label: 'Enroll Student',
+                                      variant:
+                                          CleanButtonVariant.successOutline,
+                                      icon: LucideIcons.userPlus,
                                       size: CleanButtonSize.compact,
                                       onPressed: () => _enrollAsStudentPanel(a),
                                     ),

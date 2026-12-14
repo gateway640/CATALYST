@@ -25,19 +25,22 @@ Deno.serve(async (req: Request) => {
       return errorResponse("payment_id is required", 400, "INVALID_INPUT");
     }
 
-    const { data: payment, error: payErr } = await adminClient
-      .from("fee_payments")
-      .select(`
-        id, college_id, receipt_number, amount_paid, payment_mode, transaction_ref, payment_date,
-        fee_allocations (
-          assigned_amount, discount_amount, paid_amount, student_id,
-          fee_structures ( name, total_amount ),
-          students ( profile_id, pin_number, profiles ( full_name, email ) )
-        ),
-        colleges ( name, code, address )
-      `)
-      .eq("id", payment_id)
-      .maybeSingle();
+    const [{ data: inst }, { data: payment, error: payErr }] = await Promise.all([
+      adminClient.from("institution").select("name, short_code, address").eq("id", 1).maybeSingle(),
+      adminClient
+        .from("fee_payments")
+        .select(`
+          id, school_id, receipt_number, amount_paid, payment_mode, transaction_ref, payment_date,
+          fee_allocations (
+            assigned_amount, discount_amount, paid_amount, student_id,
+            fee_structures ( name, total_amount ),
+            students ( profile_id, pin_number, profiles ( full_name, email ) )
+          ),
+          schools ( name, code )
+        `)
+        .eq("id", payment_id)
+        .maybeSingle(),
+    ]);
 
     if (payErr || !payment) {
       return errorResponse("Payment record not found", 404, "NOT_FOUND");
@@ -46,10 +49,9 @@ Deno.serve(async (req: Request) => {
     const allocation = (payment as any).fee_allocations;
     const student = allocation?.students;
 
-    // Authorization check: super_admin, college_admin of same college, or owning student
     const isAuthorized =
       caller.role === "super_admin" ||
-      (caller.role === "college_admin" && caller.college_id === payment.college_id) ||
+      (caller.role === "school_admin" && caller.school_id === payment.school_id) ||
       (caller.role === "student" && student?.profile_id === caller.id);
 
     if (!isAuthorized) {
@@ -58,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
     const profile = student?.profiles;
     const structure = allocation?.fee_structures;
-    const college = (payment as any).colleges;
+    const school = (payment as any).schools;
 
     const receiptHtml = `<!DOCTYPE html>
 <html>
@@ -79,8 +81,8 @@ Deno.serve(async (req: Request) => {
 </head>
 <body>
   <div class="header">
-    <div class="title">${college?.name || "CATALYST INSTITUTION"}</div>
-    <div class="sub">Official Fee Payment Receipt${college?.address ? ` • ${college.address}` : ""}</div>
+    <div class="title">${inst?.name || "CATALYST INSTITUTION"}</div>
+    <div class="sub">${school?.name || "Academic School"} • Official Fee Payment Receipt${inst?.address ? ` • ${inst.address}` : ""}</div>
   </div>
   <div class="meta">
     <strong>Receipt No:</strong> ${payment.receipt_number}<br>
@@ -109,7 +111,7 @@ Deno.serve(async (req: Request) => {
     </tbody>
   </table>
   <div class="footer">
-    System-generated receipt issued via Catalyst. Verify with your college accounts office.
+    System-generated receipt issued via Catalyst. Verify with your institution accounts office.
   </div>
 </body>
 </html>`;

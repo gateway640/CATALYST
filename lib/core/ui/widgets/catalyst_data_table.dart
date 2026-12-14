@@ -141,8 +141,8 @@ class _CatalystDataTableState<T> extends State<CatalystDataTable<T>> {
                       sortAscending: _sortAscending,
                       headingRowColor: WidgetStatePropertyAll(
                         widget.embedded
-                            ? const Color(0xFFF8FAFC)
-                            : const Color(0xFFFAFAFA),
+                            ? const Color(0xFFF3F7FF)
+                            : const Color(0xFFEFF5FF),
                       ),
                       dividerThickness: 1,
                       horizontalMargin: widget.embedded ? 12 : 20,
@@ -163,7 +163,9 @@ class _CatalystDataTableState<T> extends State<CatalystDataTable<T>> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 0.8,
-                                color: c.textMuted,
+                                color: _sortColumnIndex == i
+                                    ? c.accent
+                                    : const Color(0xFF475569),
                               ),
                             ),
                           ),

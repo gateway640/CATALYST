@@ -15,15 +15,16 @@ class EcosystemRepository {
   // ---------------------------------------------------------------------------
   // 1. Admissions Portal (Public + Admin)
   // ---------------------------------------------------------------------------
-  Future<Map<String, dynamic>> listPublicPrograms(String collegeCode) async {
+  Future<Map<String, dynamic>> listPublicPrograms([String? schoolCode]) async {
     final res = await _client.rpc('list_public_admission_programs', params: {
-      'p_college_code': collegeCode.trim(),
+      'p_school_code':
+          (schoolCode == null || schoolCode.trim().isEmpty) ? null : schoolCode.trim(),
     });
     return Map<String, dynamic>.from(res as Map);
   }
 
   Future<Map<String, dynamic>> submitPublicAdmission({
-    required String collegeCode,
+    required String schoolId,
     required String programId,
     required String applicantName,
     required String email,
@@ -35,7 +36,7 @@ class EcosystemRepository {
     double? qualifyingExamPct,
   }) async {
     final res = await _client.rpc('submit_public_admission', params: {
-      'p_college_code': collegeCode.trim(),
+      'p_school_id': schoolId,
       'p_program_id': programId,
       'p_applicant_name': applicantName.trim(),
       'p_email': email.trim(),
@@ -50,23 +51,21 @@ class EcosystemRepository {
   }
 
   Future<Map<String, dynamic>> checkPublicAdmissionStatus({
-    required String collegeCode,
     required String applicationNo,
     required String email,
   }) async {
     final res = await _client.rpc('check_admission_status_public', params: {
-      'p_college_code': collegeCode.trim(),
       'p_application_no': applicationNo.trim(),
       'p_email': email.trim(),
     });
     return Map<String, dynamic>.from(res as Map);
   }
 
-  Future<List<Map<String, dynamic>>> fetchAdmissions(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchAdmissions(String schoolId) async {
     final res = await _client
         .from('admission_applications')
         .select('*, programs(name, code), sections(name, classes(name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
@@ -89,13 +88,13 @@ class EcosystemRepository {
   // 2. Course Registration, Syllabus Progress, Materials, Assignments & Mentoring
   // ---------------------------------------------------------------------------
   Future<List<Map<String, dynamic>>> fetchCourseRegistrations(
-    String collegeId, {
+    String schoolId, {
     String? studentId,
   }) async {
     var query = _client
         .from('course_registrations')
         .select('*, subjects(name, code, credits, type), terms(name), students(pin_number, profiles(full_name))')
-        .eq('college_id', collegeId);
+        .eq('school_id', schoolId);
     if (studentId != null) {
       query = query.eq('student_id', studentId);
     }
@@ -104,14 +103,14 @@ class EcosystemRepository {
   }
 
   Future<void> registerStudentCourse({
-    required String collegeId,
+    required String schoolId,
     required String studentId,
     required String termId,
     required String subjectId,
     String registrationType = 'elective',
   }) async {
     await _client.from('course_registrations').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'student_id': studentId,
       'term_id': termId,
       'subject_id': subjectId,
@@ -128,17 +127,17 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchSyllabusProgress(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('syllabus_progress')
         .select('*, syllabus_units(unit_number, title, subjects(code, name)), teaching_assignments(subjects(code, name), sections(name, classes(name)))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('updated_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> upsertSyllabusProgress({
-    required String collegeId,
+    required String schoolId,
     required String teachingAssignmentId,
     required String syllabusUnitId,
     required String status,
@@ -146,7 +145,7 @@ class EcosystemRepository {
     String? lastTopic,
   }) async {
     await _client.from('syllabus_progress').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'teaching_assignment_id': teachingAssignmentId,
       'syllabus_unit_id': syllabusUnitId,
       'status': status,
@@ -158,17 +157,17 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchStudyMaterials(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('study_materials')
         .select('*, subjects(code, name), sections(name)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createStudyMaterial({
-    required String collegeId,
+    required String schoolId,
     required String subjectId,
     String? sectionId,
     required String title,
@@ -182,13 +181,13 @@ class EcosystemRepository {
     String? storagePath;
     if (fileBytes != null && fileName != null) {
       storagePath =
-          '$collegeId/$subjectId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+          '$schoolId/$subjectId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
       await _client.storage
           .from('study-materials')
           .uploadBinary(storagePath, fileBytes);
     }
     await _client.from('study_materials').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'subject_id': subjectId,
       'section_id': ?sectionId,
       'uploaded_by': _client.auth.currentUser?.id,
@@ -204,17 +203,17 @@ class EcosystemRepository {
   Future<String> getStudyMaterialSignedUrl(String path) =>
       _client.storage.from('study-materials').createSignedUrl(path, 180);
 
-  Future<List<Map<String, dynamic>>> fetchAssignments(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchAssignments(String schoolId) async {
     final res = await _client
         .from('assignments')
         .select('*, subjects(code, name), sections(name, classes(name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('due_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createAssignment({
-    required String collegeId,
+    required String schoolId,
     required String subjectId,
     required String sectionId,
     String? facultyId,
@@ -224,7 +223,7 @@ class EcosystemRepository {
     double maxMarks = 20,
   }) async {
     await _client.from('assignments').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'subject_id': subjectId,
       'section_id': sectionId,
       'faculty_id': ?facultyId,
@@ -257,7 +256,7 @@ class EcosystemRepository {
   }
 
   Future<void> submitAssignment({
-    required String collegeId,
+    required String schoolId,
     required String assignmentId,
     String? submissionText,
     Uint8List? fileBytes,
@@ -266,7 +265,7 @@ class EcosystemRepository {
     String? attachmentPath;
     if (fileBytes != null && fileName != null) {
       attachmentPath =
-          '$collegeId/$assignmentId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+          '$schoolId/$assignmentId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
       await _client.storage
           .from('assignments')
           .uploadBinary(attachmentPath, fileBytes);
@@ -293,37 +292,37 @@ class EcosystemRepository {
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchMentorGroups(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchMentorGroups(String schoolId) async {
     final res = await _client
         .from('mentor_groups')
         .select('*, faculty(employee_id, profiles(full_name)), students(pin_number, profiles(full_name)), mentor_meetings(*)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> assignMentor({
-    required String collegeId,
+    required String schoolId,
     required String facultyId,
     required String studentId,
     String? notes,
   }) async {
     await _client.from('mentor_groups').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'faculty_id': facultyId,
       'student_id': studentId,
       'notes': notes?.trim(),
-    }, onConflict: 'college_id,faculty_id,student_id');
+    }, onConflict: 'school_id,faculty_id,student_id');
   }
 
   Future<void> logMentorMeeting({
-    required String collegeId,
+    required String schoolId,
     required String mentorGroupId,
     required String summary,
     String? actionItems,
   }) async {
     await _client.from('mentor_meetings').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'mentor_group_id': mentorGroupId,
       'summary': summary.trim(),
       'action_items': actionItems?.trim(),
@@ -335,23 +334,23 @@ class EcosystemRepository {
   // 3. Student Services, Anonymous Surveys, Helpdesk & Exam Cell
   // ---------------------------------------------------------------------------
   Future<List<Map<String, dynamic>>> fetchDocumentRequests(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('document_requests')
         .select('*, students(pin_number, profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createDocumentRequest({
-    required String collegeId,
+    required String schoolId,
     required String studentId,
     required String documentType,
     required String purpose,
   }) async {
     await _client.from('document_requests').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'student_id': studentId,
       'document_type': documentType,
       'purpose': purpose.trim(),
@@ -372,24 +371,24 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchHelpdeskTickets(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('helpdesk_tickets')
         .select('*, profiles!helpdesk_tickets_requester_profile_id_fkey(full_name, role)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createHelpdeskTicket({
-    required String collegeId,
+    required String schoolId,
     required String category,
     required String subject,
     required String description,
     String priority = 'normal',
   }) async {
     await _client.from('helpdesk_tickets').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'requester_profile_id': _client.auth.currentUser!.id,
       'category': category,
       'subject': subject.trim(),
@@ -412,24 +411,24 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchFeedbackSurveys(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('feedback_surveys')
         .select('*, subjects(code, name)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createFeedbackSurvey({
-    required String collegeId,
+    required String schoolId,
     required String title,
     String targetRole = 'student',
     String? subjectId,
     required List<String> questions,
   }) async {
     await _client.from('feedback_surveys').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'title': title.trim(),
       'target_role': targetRole,
       'subject_id': ?subjectId,
@@ -459,24 +458,24 @@ class EcosystemRepository {
 
   // Exam Cell: Seating, Invigilation & Backlogs
   Future<List<Map<String, dynamic>>> fetchSeatingAllocations(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('exam_seating_allocations')
         .select('*, rooms(name, building), students(pin_number, profiles(full_name)), exam_subjects(exam_date, subjects(code, name), exams(name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('seat_number');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> assignExamSeat({
-    required String collegeId,
+    required String schoolId,
     required String examSubjectId,
     required String roomId,
     required String studentId,
     required String seatNumber,
   }) async {
     await _client.from('exam_seating_allocations').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'exam_subject_id': examSubjectId,
       'room_id': roomId,
       'student_id': studentId,
@@ -485,24 +484,24 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchInvigilationDuties(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('invigilation_duties')
         .select('*, rooms(name, building), faculty(employee_id, profiles(full_name)), exam_subjects(exam_date, subjects(code, name), exams(name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> assignInvigilationDuty({
-    required String collegeId,
+    required String schoolId,
     required String examSubjectId,
     required String roomId,
     required String facultyId,
     String dutyRole = 'invigilator',
   }) async {
     await _client.from('invigilation_duties').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'exam_subject_id': examSubjectId,
       'room_id': roomId,
       'faculty_id': facultyId,
@@ -511,23 +510,23 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchBacklogRegistrations(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('backlog_registrations')
         .select('*, subjects(code, name), exams(name), students(pin_number, profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> registerBacklogExam({
-    required String collegeId,
+    required String schoolId,
     required String studentId,
     String? examId,
     required String subjectId,
   }) async {
     await _client.from('backlog_registrations').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'student_id': studentId,
       'exam_id': ?examId,
       'subject_id': subjectId,
@@ -544,17 +543,16 @@ class EcosystemRepository {
   // ---------------------------------------------------------------------------
   // 4. Hostel Ecosystem (Buildings, Rooms, Allocations, Gate Pass QR, Mess, Feedback)
   // ---------------------------------------------------------------------------
-  Future<List<Map<String, dynamic>>> fetchHostels(String collegeId) async {
-    final res = await _client
-        .from('hostels')
-        .select('*, hostel_rooms(*)')
-        .eq('college_id', collegeId)
-        .order('name');
+  Future<List<Map<String, dynamic>>> fetchHostels(String schoolId) async {
+    final query = _client.from('hostels').select('*, hostel_rooms(*)');
+    final res = schoolId.isEmpty
+        ? await query.isFilter('school_id', null).order('name')
+        : await query.or('school_id.is.null,school_id.eq.$schoolId').order('name');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createHostel({
-    required String collegeId,
+    required String? schoolId,
     required String name,
     required String code,
     required String genderType,
@@ -563,7 +561,7 @@ class EcosystemRepository {
     int capacity = 100,
   }) async {
     await _client.from('hostels').insert({
-      'college_id': collegeId,
+      'school_id': (schoolId == null || schoolId.isEmpty) ? null : schoolId,
       'name': name.trim(),
       'code': code.trim().toUpperCase(),
       'gender_type': genderType,
@@ -574,7 +572,7 @@ class EcosystemRepository {
   }
 
   Future<void> createHostelRoom({
-    required String collegeId,
+    required String schoolId,
     required String hostelId,
     required String roomNumber,
     int capacity = 2,
@@ -582,7 +580,7 @@ class EcosystemRepository {
     double monthlyFee = 4500,
   }) async {
     await _client.from('hostel_rooms').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'hostel_id': hostelId,
       'room_number': roomNumber.trim(),
       'capacity': capacity,
@@ -592,24 +590,24 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchHostelAllocations(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('hostel_allocations')
         .select('*, hostels(name, code, warden_name, warden_phone), hostel_rooms(room_number, monthly_fee, room_type), students(pin_number, profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> allocateHostelRoom({
-    required String collegeId,
+    required String schoolId,
     required String hostelId,
     required String roomId,
     required String studentId,
     String? bedNo,
   }) async {
     await _client.from('hostel_allocations').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'hostel_id': hostelId,
       'room_id': roomId,
       'student_id': studentId,
@@ -619,17 +617,17 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchHostelGatePasses(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('hostel_gate_passes')
         .select('*, students(pin_number, profiles(full_name)), hostels(name)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> requestHostelGatePass({
-    required String collegeId,
+    required String schoolId,
     required String studentId,
     String? hostelId,
     required String passType,
@@ -639,7 +637,7 @@ class EcosystemRepository {
     required DateTime expectedReturnAt,
   }) async {
     await _client.from('hostel_gate_passes').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'student_id': studentId,
       'hostel_id': ?hostelId,
       'pass_type': passType,
@@ -662,44 +660,44 @@ class EcosystemRepository {
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchMessMenus(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchMessMenus(String schoolId) async {
     final res = await _client
         .from('hostel_mess_menus')
         .select()
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('day_of_week');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> upsertMessMenu({
-    required String collegeId,
+    required String schoolId,
     required int dayOfWeek,
     required String mealType,
     required String menuItems,
     String? timings,
   }) async {
     await _client.from('hostel_mess_menus').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'day_of_week': dayOfWeek,
       'meal_type': mealType,
       'menu_items': menuItems.trim(),
       'timings': timings?.trim(),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }, onConflict: 'college_id,day_of_week,meal_type');
+    }, onConflict: 'school_id,day_of_week,meal_type');
   }
 
   Future<List<Map<String, dynamic>>> fetchHostelFeedback(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('hostel_feedback')
         .select('*, students(pin_number, profiles(full_name)), hostels(name)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> submitHostelFeedback({
-    required String collegeId,
+    required String schoolId,
     required String studentId,
     String? hostelId,
     required String category,
@@ -707,7 +705,7 @@ class EcosystemRepository {
     required String comment,
   }) async {
     await _client.from('hostel_feedback').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'student_id': studentId,
       'hostel_id': ?hostelId,
       'category': category,
@@ -727,17 +725,18 @@ class EcosystemRepository {
   // 5. Transport & Live Bus Tracking (Realtime)
   // ---------------------------------------------------------------------------
   Future<List<Map<String, dynamic>>> fetchTransportRoutes(
-      String collegeId) async {
-    final res = await _client
-        .from('transport_routes')
-        .select()
-        .eq('college_id', collegeId)
-        .order('route_code');
+      String schoolId) async {
+    final query = _client.from('transport_routes').select();
+    final res = schoolId.isEmpty
+        ? await query.isFilter('school_id', null).order('route_code')
+        : await query
+            .or('school_id.is.null,school_id.eq.$schoolId')
+            .order('route_code');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createTransportRoute({
-    required String collegeId,
+    required String? schoolId,
     required String routeCode,
     required String routeName,
     required String startPoint,
@@ -748,7 +747,7 @@ class EcosystemRepository {
     double annualFee = 18000,
   }) async {
     await _client.from('transport_routes').insert({
-      'college_id': collegeId,
+      'school_id': (schoolId == null || schoolId.isEmpty) ? null : schoolId,
       'route_code': routeCode.trim().toUpperCase(),
       'route_name': routeName.trim(),
       'start_point': startPoint.trim(),
@@ -775,17 +774,17 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchTransportAllocations(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('transport_allocations')
         .select('*, transport_routes(route_code, route_name, vehicle_no, driver_name, driver_phone), students(pin_number, profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> allocateBusPass({
-    required String collegeId,
+    required String schoolId,
     required String routeId,
     required String studentId,
     required String boardingStop,
@@ -793,29 +792,30 @@ class EcosystemRepository {
     final passNo =
         'BUS-${DateTime.now().year}-${DateTime.now().millisecondsSinceEpoch % 100000}';
     await _client.from('transport_allocations').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'route_id': routeId,
       'student_id': studentId,
       'boarding_stop': boardingStop.trim(),
       'pass_number': passNo,
       'status': 'active',
-    }, onConflict: 'college_id,student_id,route_id');
+    }, onConflict: 'school_id,student_id,route_id');
   }
 
   // ---------------------------------------------------------------------------
   // 6. Library Catalog & Book Circulation
   // ---------------------------------------------------------------------------
-  Future<List<Map<String, dynamic>>> fetchLibraryBooks(String collegeId) async {
-    final res = await _client
-        .from('library_books')
-        .select()
-        .eq('college_id', collegeId)
-        .order('title');
+  Future<List<Map<String, dynamic>>> fetchLibraryBooks(String schoolId) async {
+    final query = _client.from('library_books').select();
+    final res = schoolId.isEmpty
+        ? await query.isFilter('school_id', null).order('title')
+        : await query
+            .or('school_id.is.null,school_id.eq.$schoolId')
+            .order('title');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> addLibraryBook({
-    required String collegeId,
+    required String? schoolId,
     required String title,
     required String author,
     String? isbn,
@@ -824,7 +824,7 @@ class EcosystemRepository {
     int totalCopies = 1,
   }) async {
     await _client.from('library_books').insert({
-      'college_id': collegeId,
+      'school_id': (schoolId == null || schoolId.isEmpty) ? null : schoolId,
       'title': title.trim(),
       'author': author.trim(),
       'isbn': isbn?.trim(),
@@ -836,11 +836,11 @@ class EcosystemRepository {
   }
 
   Future<List<Map<String, dynamic>>> fetchLibraryIssues(
-      String collegeId) async {
+      String schoolId) async {
     final res = await _client
         .from('library_issues')
         .select('*, library_books(title, author, isbn), profiles!library_issues_borrower_profile_id_fkey(full_name, role)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('issued_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
@@ -870,24 +870,24 @@ class EcosystemRepository {
   // ---------------------------------------------------------------------------
   // 7. Campus Life: Clubs, Events, Placement Drives & Scholarships
   // ---------------------------------------------------------------------------
-  Future<List<Map<String, dynamic>>> fetchCampusClubs(String collegeId) async {
-    final res = await _client
-        .from('campus_clubs')
-        .select('*, faculty(profiles(full_name))')
-        .eq('college_id', collegeId)
-        .order('name');
+  Future<List<Map<String, dynamic>>> fetchCampusClubs(String schoolId) async {
+    final query =
+        _client.from('campus_clubs').select('*, faculty(profiles(full_name))');
+    final res = schoolId.isEmpty
+        ? await query.isFilter('school_id', null).order('name')
+        : await query.or('school_id.is.null,school_id.eq.$schoolId').order('name');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createCampusClub({
-    required String collegeId,
+    required String? schoolId,
     required String name,
     required String category,
     String? description,
     String? schedule,
   }) async {
     await _client.from('campus_clubs').insert({
-      'college_id': collegeId,
+      'school_id': (schoolId == null || schoolId.isEmpty) ? null : schoolId,
       'name': name.trim(),
       'category': category.trim(),
       'description': description?.trim(),
@@ -895,17 +895,17 @@ class EcosystemRepository {
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchCampusEvents(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchCampusEvents(String schoolId) async {
     final res = await _client
         .from('campus_events')
         .select('*, campus_clubs(name), event_registrations(id, profile_id)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('start_at');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createCampusEvent({
-    required String collegeId,
+    required String schoolId,
     String? clubId,
     required String title,
     required String eventType,
@@ -915,7 +915,7 @@ class EcosystemRepository {
     String? description,
   }) async {
     await _client.from('campus_events').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'club_id': ?clubId,
       'title': title.trim(),
       'event_type': eventType,
@@ -928,28 +928,31 @@ class EcosystemRepository {
   }
 
   Future<void> registerForEvent({
-    required String collegeId,
+    required String schoolId,
     required String eventId,
   }) async {
     await _client.from('event_registrations').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'event_id': eventId,
       'profile_id': _client.auth.currentUser!.id,
     }, onConflict: 'event_id,profile_id');
   }
 
   Future<List<Map<String, dynamic>>> fetchPlacementDrives(
-      String collegeId) async {
-    final res = await _client
+      String schoolId) async {
+    final query = _client
         .from('placement_drives')
-        .select('*, placement_applications(id, student_id, status)')
-        .eq('college_id', collegeId)
-        .order('drive_date');
+        .select('*, placement_applications(id, student_id, status)');
+    final res = schoolId.isEmpty
+        ? await query.isFilter('school_id', null).order('drive_date')
+        : await query
+            .or('school_id.is.null,school_id.eq.$schoolId')
+            .order('drive_date');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createPlacementDrive({
-    required String collegeId,
+    required String? schoolId,
     required String companyName,
     required String roleTitle,
     String? packageLpa,
@@ -959,7 +962,7 @@ class EcosystemRepository {
     String? description,
   }) async {
     await _client.from('placement_drives').insert({
-      'college_id': collegeId,
+      'school_id': (schoolId == null || schoolId.isEmpty) ? null : schoolId,
       'company_name': companyName.trim(),
       'role_title': roleTitle.trim(),
       'package_lpa': packageLpa?.trim(),
@@ -972,14 +975,14 @@ class EcosystemRepository {
   }
 
   Future<void> applyPlacementDrive({
-    required String collegeId,
+    required String schoolId,
     required String driveId,
     required String studentId,
     double? cgpaSnapshot,
     String? resumeUrl,
   }) async {
     await _client.from('placement_applications').upsert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'drive_id': driveId,
       'student_id': studentId,
       'cgpa_snapshot': ?cgpaSnapshot,
@@ -994,24 +997,27 @@ class EcosystemRepository {
         .eq('id', appId);
   }
 
-  Future<List<Map<String, dynamic>>> fetchScholarships(String collegeId) async {
-    final res = await _client
+  Future<List<Map<String, dynamic>>> fetchScholarships(String schoolId) async {
+    final query = _client
         .from('scholarships')
-        .select('*, scholarship_applications(*, students(pin_number, profiles(full_name)))')
-        .eq('college_id', collegeId)
-        .order('created_at', ascending: false);
+        .select('*, scholarship_applications(*, students(pin_number, profiles(full_name)))');
+    final res = schoolId.isEmpty
+        ? await query.isFilter('school_id', null).order('created_at', ascending: false)
+        : await query
+            .or('school_id.is.null,school_id.eq.$schoolId')
+            .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createScholarship({
-    required String collegeId,
+    required String? schoolId,
     required String name,
     required String provider,
     required double amount,
     String? eligibility,
   }) async {
     await _client.from('scholarships').insert({
-      'college_id': collegeId,
+      'school_id': (schoolId == null || schoolId.isEmpty) ? null : schoolId,
       'name': name.trim(),
       'provider': provider,
       'amount': amount,
@@ -1020,14 +1026,14 @@ class EcosystemRepository {
   }
 
   Future<void> applyScholarship({
-    required String collegeId,
+    required String schoolId,
     required String scholarshipId,
     required String studentId,
     required String statement,
     double? annualIncome,
   }) async {
     await _client.from('scholarship_applications').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'scholarship_id': scholarshipId,
       'student_id': studentId,
       'statement': statement.trim(),

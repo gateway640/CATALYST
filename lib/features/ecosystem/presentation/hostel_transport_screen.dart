@@ -122,8 +122,8 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -133,9 +133,9 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
     });
     try {
       final repo = ref.read(ecosystemRepositoryProvider);
-      final h = await repo.fetchHostels(collegeId);
-      final a = await repo.fetchHostelAllocations(collegeId);
-      final m = await repo.fetchMessMenus(collegeId);
+      final h = await repo.fetchHostels(schoolId);
+      final a = await repo.fetchHostelAllocations(schoolId);
+      final m = await repo.fetchMessMenus(schoolId);
       if (mounted) {
         setState(() {
           _hostels = h;
@@ -150,7 +150,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
     }
   }
 
-  Future<void> _createHostelPanel(String collegeId) async {
+  Future<void> _createHostelPanel(String schoolId) async {
     final nameCtrl = TextEditingController();
     final codeCtrl = TextEditingController();
     final wardenCtrl = TextEditingController();
@@ -174,29 +174,25 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
             onChanged: (_) => setD(() {}),
           ),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: codeCtrl,
-                  label: 'Block Code *',
-                  hint: 'e.g., BH1',
-                  onChanged: (_) => setD(() {}),
-                ),
+              CatalystTextField(
+                controller: codeCtrl,
+                label: 'Block Code *',
+                hint: 'e.g., BH1',
+                onChanged: (_) => setD(() {}),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Block Type',
-                  value: gender,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(value: 'boys', label: 'Boys Hostel'),
-                    CleanDropdownOption(value: 'girls', label: 'Girls Hostel'),
-                    CleanDropdownOption(value: 'coed', label: 'Co-Ed Block'),
-                  ],
-                  onChanged: (v) => setD(() => gender = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Block Type',
+                value: gender,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(value: 'boys', label: 'Boys Hostel'),
+                  CleanDropdownOption(value: 'girls', label: 'Girls Hostel'),
+                  CleanDropdownOption(value: 'coed', label: 'Co-Ed Block'),
+                ],
+                onChanged: (v) => setD(() => gender = v),
               ),
             ],
           ),
@@ -242,7 +238,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createHostel(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               name: nameCtrl.text.trim(),
                               code: codeCtrl.text.trim(),
                               genderType: gender,
@@ -274,7 +270,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
     phoneCtrl.dispose();
   }
 
-  Future<void> _addRoomPanel(String collegeId) async {
+  Future<void> _addRoomPanel(String schoolId) async {
     if (_hostels.isEmpty) {
       CatalystToast.show(context, 'Add a hostel block first.',
           tone: CatalystToastTone.warning);
@@ -315,29 +311,25 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
             onChanged: (_) => setD(() {}),
           ),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Room Category',
-                  value: roomType,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(value: 'non_ac', label: 'Non-AC'),
-                    CleanDropdownOption(value: 'ac', label: 'AC Room'),
-                    CleanDropdownOption(value: 'single', label: 'Single Room'),
-                    CleanDropdownOption(value: 'dorm', label: 'Dormitory'),
-                  ],
-                  onChanged: (v) => setD(() => roomType = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Room Category',
+                value: roomType,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(value: 'non_ac', label: 'Non-AC'),
+                  CleanDropdownOption(value: 'ac', label: 'AC Room'),
+                  CleanDropdownOption(value: 'single', label: 'Single Room'),
+                  CleanDropdownOption(value: 'dorm', label: 'Dormitory'),
+                ],
+                onChanged: (v) => setD(() => roomType = v),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: feeCtrl,
-                  label: 'Monthly Fee (INR)',
-                  keyboardType: TextInputType.number,
-                ),
+              CatalystTextField(
+                controller: feeCtrl,
+                label: 'Monthly Fee (INR)',
+                keyboardType: TextInputType.number,
               ),
             ],
           ),
@@ -372,7 +364,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createHostelRoom(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               hostelId: hostelId,
                               roomNumber: roomCtrl.text.trim(),
                               roomType: roomType,
@@ -401,7 +393,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
     feeCtrl.dispose();
   }
 
-  Future<void> _allocatePanel(String collegeId) async {
+  Future<void> _allocatePanel(String schoolId) async {
     final rooms = <Map<String, dynamic>>[
       for (final h in _hostels)
         for (final r in (h['hostel_rooms'] as List? ?? []))
@@ -490,7 +482,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
                       await ref
                           .read(ecosystemRepositoryProvider)
                           .allocateHostelRoom(
-                            collegeId: collegeId,
+                            schoolId: schoolId,
                             hostelId: room['hostel_id'].toString(),
                             roomId: room['id'].toString(),
                             studentId: stuId,
@@ -517,7 +509,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
     bedCtrl.dispose();
   }
 
-  Future<void> _editMessPanel(String collegeId) async {
+  Future<void> _editMessPanel(String schoolId) async {
     var dow = DateTime.now().weekday;
     var meal = 'breakfast';
     final itemsCtrl = TextEditingController();
@@ -533,41 +525,37 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
       builder: (ctx, setD) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CleanDropdown<int>(
-                  label: 'Day of Week',
-                  value: dow,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(value: 1, label: 'Monday'),
-                    CleanDropdownOption(value: 2, label: 'Tuesday'),
-                    CleanDropdownOption(value: 3, label: 'Wednesday'),
-                    CleanDropdownOption(value: 4, label: 'Thursday'),
-                    CleanDropdownOption(value: 5, label: 'Friday'),
-                    CleanDropdownOption(value: 6, label: 'Saturday'),
-                    CleanDropdownOption(value: 7, label: 'Sunday'),
-                  ],
-                  onChanged: (v) => setD(() => dow = v),
-                ),
+              CleanDropdown<int>(
+                label: 'Day of Week',
+                value: dow,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(value: 1, label: 'Monday'),
+                  CleanDropdownOption(value: 2, label: 'Tuesday'),
+                  CleanDropdownOption(value: 3, label: 'Wednesday'),
+                  CleanDropdownOption(value: 4, label: 'Thursday'),
+                  CleanDropdownOption(value: 5, label: 'Friday'),
+                  CleanDropdownOption(value: 6, label: 'Saturday'),
+                  CleanDropdownOption(value: 7, label: 'Sunday'),
+                ],
+                onChanged: (v) => setD(() => dow = v),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CleanDropdown<String>(
-                  label: 'Meal Slot',
-                  value: meal,
-                  expandTrigger: true,
-                  options: const [
-                    CleanDropdownOption(
-                        value: 'breakfast', label: 'Breakfast'),
-                    CleanDropdownOption(value: 'lunch', label: 'Lunch'),
-                    CleanDropdownOption(
-                        value: 'snacks', label: 'Evening Snacks'),
-                    CleanDropdownOption(value: 'dinner', label: 'Dinner'),
-                  ],
-                  onChanged: (v) => setD(() => meal = v),
-                ),
+              CleanDropdown<String>(
+                label: 'Meal Slot',
+                value: meal,
+                expandTrigger: true,
+                options: const [
+                  CleanDropdownOption(
+                      value: 'breakfast', label: 'Breakfast'),
+                  CleanDropdownOption(value: 'lunch', label: 'Lunch'),
+                  CleanDropdownOption(
+                      value: 'snacks', label: 'Evening Snacks'),
+                  CleanDropdownOption(value: 'dinner', label: 'Dinner'),
+                ],
+                onChanged: (v) => setD(() => meal = v),
               ),
             ],
           ),
@@ -613,7 +601,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .upsertMessMenu(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               dayOfWeek: dow,
                               mealType: meal,
                               menuItems: itemsCtrl.text.trim(),
@@ -673,7 +661,7 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
       );
     }
 
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     const days = {
       1: 'Mon',
       2: 'Tue',
@@ -709,25 +697,25 @@ class _HostelMessTabState extends ConsumerState<_HostelMessTab> {
                           label: 'Add Hostel',
                           icon: LucideIcons.building,
                           size: CleanButtonSize.compact,
-                          onPressed: () => _createHostelPanel(collegeId),
+                          onPressed: () => _createHostelPanel(schoolId),
                         ),
                         CleanButton(
                           label: 'Add Room',
                           variant: CleanButtonVariant.outline,
                           size: CleanButtonSize.compact,
-                          onPressed: () => _addRoomPanel(collegeId),
+                          onPressed: () => _addRoomPanel(schoolId),
                         ),
                         CleanButton(
                           label: 'Allocate Bed',
                           variant: CleanButtonVariant.outline,
                           size: CleanButtonSize.compact,
-                          onPressed: () => _allocatePanel(collegeId),
+                          onPressed: () => _allocatePanel(schoolId),
                         ),
                         CleanButton(
                           label: 'Set Mess Menu',
                           variant: CleanButtonVariant.outline,
                           size: CleanButtonSize.compact,
-                          onPressed: () => _editMessPanel(collegeId),
+                          onPressed: () => _editMessPanel(schoolId),
                         ),
                       ],
                     )
@@ -937,18 +925,18 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
     super.dispose();
   }
 
-  void _listenRealtime(String collegeId) {
+  void _listenRealtime(String schoolId) {
     _channel?.unsubscribe();
     _channel = Supabase.instance.client
-        .channel('public:hostel_gate_passes:$collegeId')
+        .channel('public:hostel_gate_passes:$schoolId')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'hostel_gate_passes',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
-            column: 'college_id',
-            value: collegeId,
+            column: 'school_id',
+            value: schoolId,
           ),
           callback: (_) => _load(),
         )
@@ -956,12 +944,12 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
-    _listenRealtime(collegeId);
+    _listenRealtime(schoolId);
     setState(() {
       _loading = true;
       _error = null;
@@ -969,7 +957,7 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchHostelGatePasses(collegeId);
+          .fetchHostelGatePasses(schoolId);
       if (mounted) setState(() => _passes = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -978,7 +966,7 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
     }
   }
 
-  Future<void> _applyPassPanel(String collegeId) async {
+  Future<void> _applyPassPanel(String schoolId) async {
     final stuId = await ref
         .read(attendanceRepositoryProvider)
         .fetchStudentIdForCurrentUser();
@@ -1065,7 +1053,7 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .requestHostelGatePass(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               studentId: stuId,
                               passType: type,
                               destination: destCtrl.text.trim(),
@@ -1258,7 +1246,7 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final filtered = _filtered;
 
     final showFilters = _passes.isNotEmpty ||
@@ -1283,7 +1271,7 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
                       label: 'Apply Gate Pass',
                       icon: LucideIcons.qrCode,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _applyPassPanel(collegeId),
+                      onPressed: () => _applyPassPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -1415,13 +1403,17 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
                                 if (widget.isStaff && st == 'pending') ...[
                                   CleanButton(
                                     label: 'Approve',
+                                    variant: CleanButtonVariant.successOutline,
+                                    icon: LucideIcons.check,
                                     size: CleanButtonSize.compact,
                                     onPressed: () =>
                                         _confirmPassDecision(p, 'approved'),
                                   ),
                                   CleanButton(
                                     label: 'Reject',
-                                    variant: CleanButtonVariant.destructive,
+                                    variant:
+                                        CleanButtonVariant.destructiveOutline,
+                                    icon: LucideIcons.x,
                                     size: CleanButtonSize.compact,
                                     onPressed: () =>
                                         _confirmPassDecision(p, 'rejected'),
@@ -1431,6 +1423,7 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
                                   CleanButton(
                                     label: 'Mark Return',
                                     variant: CleanButtonVariant.secondary,
+                                    icon: LucideIcons.cornerDownLeft,
                                     size: CleanButtonSize.compact,
                                     onPressed: () =>
                                         _confirmPassDecision(p, 'returned'),
@@ -1486,13 +1479,18 @@ class _GatePassTabState extends ConsumerState<_GatePassTab> {
                                   if (widget.isStaff && st == 'pending') ...[
                                     CleanButton(
                                       label: 'Approve',
+                                      variant:
+                                          CleanButtonVariant.successOutline,
+                                      icon: LucideIcons.check,
                                       size: CleanButtonSize.compact,
                                       onPressed: () =>
                                           _confirmPassDecision(p, 'approved'),
                                     ),
                                     CleanButton(
                                       label: 'Reject',
-                                      variant: CleanButtonVariant.destructive,
+                                      variant:
+                                          CleanButtonVariant.destructiveOutline,
+                                      icon: LucideIcons.x,
                                       size: CleanButtonSize.compact,
                                       onPressed: () =>
                                           _confirmPassDecision(p, 'rejected'),
@@ -1551,8 +1549,8 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
@@ -1563,7 +1561,7 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
     try {
       final list = await ref
           .read(ecosystemRepositoryProvider)
-          .fetchHostelFeedback(collegeId);
+          .fetchHostelFeedback(schoolId);
       if (mounted) setState(() => _items = list);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -1572,7 +1570,7 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
     }
   }
 
-  Future<void> _submitPanel(String collegeId) async {
+  Future<void> _submitPanel(String schoolId) async {
     final stuId = await ref
         .read(attendanceRepositoryProvider)
         .fetchStudentIdForCurrentUser();
@@ -1668,7 +1666,7 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .submitHostelFeedback(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               studentId: stuId,
                               category: cat,
                               rating: rating,
@@ -1741,6 +1739,8 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
           const SizedBox(width: 10),
           CleanButton(
             label: 'Confirm Resolution',
+            variant: CleanButtonVariant.success,
+            icon: LucideIcons.checkCheck,
             isLoading: saving,
             onPressed: (!confirmed || saving)
                 ? null
@@ -1787,7 +1787,7 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
 
   @override
   Widget build(BuildContext context) {
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final filtered = _filtered;
 
     final showFilters = _items.isNotEmpty || _searchCtrl.text.isNotEmpty;
@@ -1810,7 +1810,7 @@ class _HostelFeedbackTabState extends ConsumerState<_HostelFeedbackTab> {
                       label: 'Submit Feedback',
                       icon: LucideIcons.utensils,
                       size: CleanButtonSize.compact,
-                      onPressed: () => _submitPanel(collegeId),
+                      onPressed: () => _submitPanel(schoolId),
                     )
                   : null,
               child: _loading
@@ -1987,18 +1987,18 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
     super.dispose();
   }
 
-  void _listenLiveRoutes(String collegeId) {
+  void _listenLiveRoutes(String schoolId) {
     _channel?.unsubscribe();
     _channel = Supabase.instance.client
-        .channel('public:transport_routes:$collegeId')
+        .channel('public:transport_routes:$schoolId')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'transport_routes',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
-            column: 'college_id',
-            value: collegeId,
+            column: 'school_id',
+            value: schoolId,
           ),
           callback: (_) => _load(),
         )
@@ -2006,20 +2006,20 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
   }
 
   Future<void> _load() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null) {
       if (mounted) setState(() => _loading = false);
       return;
     }
-    _listenLiveRoutes(collegeId);
+    _listenLiveRoutes(schoolId);
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final repo = ref.read(ecosystemRepositoryProvider);
-      final r = await repo.fetchTransportRoutes(collegeId);
-      final p = await repo.fetchTransportAllocations(collegeId);
+      final r = await repo.fetchTransportRoutes(schoolId);
+      final p = await repo.fetchTransportAllocations(schoolId);
       if (mounted) {
         setState(() {
           _routes = r;
@@ -2033,7 +2033,7 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
     }
   }
 
-  Future<void> _createRoutePanel(String collegeId) async {
+  Future<void> _createRoutePanel(String schoolId) async {
     final codeCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final startCtrl = TextEditingController();
@@ -2053,25 +2053,21 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
       builder: (ctx, setD) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
+            flexes: const [1, 2],
             children: [
-              SizedBox(
-                width: 130,
-                child: CatalystTextField(
-                  controller: codeCtrl,
-                  label: 'Route Code *',
-                  hint: 'R-01',
-                  onChanged: (_) => setD(() {}),
-                ),
+              CatalystTextField(
+                controller: codeCtrl,
+                label: 'Route Code *',
+                hint: 'R-01',
+                onChanged: (_) => setD(() {}),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: nameCtrl,
-                  label: 'Route Name *',
-                  hint: 'Kakinada Central Express',
-                  onChanged: (_) => setD(() {}),
-                ),
+              CatalystTextField(
+                controller: nameCtrl,
+                label: 'Route Name *',
+                hint: 'Kakinada Central Express',
+                onChanged: (_) => setD(() {}),
               ),
             ],
           ),
@@ -2089,21 +2085,17 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
             maxLines: 3,
           ),
           const SizedBox(height: 16),
-          Row(
+          CleanResponsiveRow(
+            breakpoint: 460,
             children: [
-              Expanded(
-                child: CatalystTextField(
-                  controller: busCtrl,
-                  label: 'Vehicle Reg No',
-                  hint: 'AP05 AB 1234',
-                ),
+              CatalystTextField(
+                controller: busCtrl,
+                label: 'Vehicle Reg No',
+                hint: 'AP05 AB 1234',
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: CatalystTextField(
-                  controller: driverCtrl,
-                  label: 'Driver Name',
-                ),
+              CatalystTextField(
+                controller: driverCtrl,
+                label: 'Driver Name',
               ),
             ],
           ),
@@ -2152,7 +2144,7 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .createTransportRoute(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               routeCode: codeCtrl.text.trim(),
                               routeName: nameCtrl.text.trim(),
                               startPoint: startCtrl.text.trim().isEmpty
@@ -2304,7 +2296,7 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
     etaCtrl.dispose();
   }
 
-  Future<void> _issueBusPassPanel(String collegeId) async {
+  Future<void> _issueBusPassPanel(String schoolId) async {
     final students = ref.read(studentsListProvider).value ?? [];
     if (_routes.isEmpty || students.isEmpty) {
       CatalystToast.show(context, 'Create routes and students first.',
@@ -2379,6 +2371,8 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
             const SizedBox(width: 10),
             CleanButton(
               label: 'Issue Bus Pass',
+              variant: CleanButtonVariant.success,
+              icon: LucideIcons.ticketCheck,
               isLoading: saving,
               onPressed: !valid
                   ? null
@@ -2388,7 +2382,7 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
                         await ref
                             .read(ecosystemRepositoryProvider)
                             .allocateBusPass(
-                              collegeId: collegeId,
+                              schoolId: schoolId,
                               routeId: routeId,
                               studentId: stuId,
                               boardingStop: stopCtrl.text.trim(),
@@ -2453,7 +2447,7 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
       );
     }
 
-    final collegeId = ref.watch(collegeIdProvider) ?? '';
+    final schoolId = ref.watch(schoolIdProvider) ?? '';
     final showFilters = _routes.isNotEmpty || _searchCtrl.text.isNotEmpty;
 
     return RefreshIndicator(
@@ -2478,13 +2472,13 @@ class _LiveTransportTabState extends ConsumerState<_LiveTransportTab> {
                           label: 'New Route',
                           size: CleanButtonSize.compact,
                           icon: LucideIcons.bus,
-                          onPressed: () => _createRoutePanel(collegeId),
+                          onPressed: () => _createRoutePanel(schoolId),
                         ),
                         CleanButton(
                           label: 'Issue Bus Pass',
                           variant: CleanButtonVariant.outline,
                           size: CleanButtonSize.compact,
-                          onPressed: () => _issueBusPassPanel(collegeId),
+                          onPressed: () => _issueBusPassPanel(schoolId),
                         ),
                       ],
                     )

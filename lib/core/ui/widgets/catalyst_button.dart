@@ -2,7 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../catalyst_tokens.dart';
 
-enum CatalystButtonVariant { primary, secondary, ghost, destructive }
+enum CatalystButtonVariant {
+  primary,
+  secondary,
+  ghost,
+  destructive,
+  destructiveOutline,
+  success,
+  successOutline,
+}
 
 enum CatalystButtonSize { compact, standard, prominent }
 
@@ -45,19 +53,34 @@ class CatalystButton extends StatelessWidget {
           Colors.transparent,
         ),
       CatalystButtonVariant.secondary => (
-          c.surfaceCard,
-          c.textPrimary,
-          c.borderHairline,
+          c.surfaceRaised,
+          c.accent,
+          const Color(0xFFBFDBFE),
         ),
       CatalystButtonVariant.ghost => (
           Colors.transparent,
-          c.textSecondary,
+          c.accent,
           Colors.transparent,
         ),
       CatalystButtonVariant.destructive => (
           c.danger,
           Colors.white,
           Colors.transparent,
+        ),
+      CatalystButtonVariant.destructiveOutline => (
+          const Color(0xFFFEF2F2),
+          c.danger,
+          const Color(0xFFFECACA),
+        ),
+      CatalystButtonVariant.success => (
+          c.success,
+          Colors.white,
+          Colors.transparent,
+        ),
+      CatalystButtonVariant.successOutline => (
+          const Color(0xFFECFDF5),
+          c.success,
+          const Color(0xFFA7F3D0),
         ),
     };
 

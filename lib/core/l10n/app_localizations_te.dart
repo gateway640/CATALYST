@@ -24,7 +24,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get emailLabel => 'ఇమెయిల్ చిరునామా';
 
   @override
-  String get collegeCodeLabel => 'కళాశాల కోడ్';
+  String get schoolCodeLabel => 'స్కూల్ కోడ్';
 
   @override
   String get pinLabel => 'విద్యార్థి PIN';
@@ -77,7 +77,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dashboardNav => 'డాష్‌బోర్డ్';
 
   @override
-  String get collegesNav => 'కళాశాలలు';
+  String get schoolsNav => 'స్కూల్స్';
 
   @override
   String get maintenanceNav => 'నిర్వహణ';

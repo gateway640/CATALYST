@@ -5,6 +5,7 @@ export 'clean_card.dart';
 export 'clean_charts.dart';
 export 'clean_date_time_picker.dart';
 export 'clean_dropdown.dart';
+export 'clean_responsive_row.dart';
 export 'clean_search_input.dart';
 export 'clean_side_panel.dart';
 export 'clean_status_badge.dart';

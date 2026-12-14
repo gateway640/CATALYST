@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/ui/catalyst_ui.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../domain/super_admin_models.dart';
+import '../domain/visibility_catalog.dart';
 import 'super_admin_controller.dart';
 
 class SuperAdminDashboardScreen extends ConsumerStatefulWidget {
@@ -18,8 +19,6 @@ class SuperAdminDashboardScreen extends ConsumerStatefulWidget {
 
 class _SuperAdminDashboardScreenState
     extends ConsumerState<SuperAdminDashboardScreen> {
-  bool _showPlansInPie = false;
-
   void _refreshAll() {
     ref.invalidate(platformAnalyticsProvider);
     ref.invalidate(platformMetricsProvider);
@@ -49,6 +48,21 @@ class _SuperAdminDashboardScreenState
     }
   }
 
+  Future<void> _impersonateSchool(SchoolModel school) async {
+    try {
+      await ref
+          .read(impersonationProvider.notifier)
+          .start(school.id, reason: 'Chairperson overview inspection');
+      if (mounted) {
+        context.go('/school-admin');
+      }
+    } catch (e) {
+      if (mounted) {
+        CatalystToast.show(context, e.toString(), tone: CatalystToastTone.danger);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
@@ -70,7 +84,7 @@ class _SuperAdminDashboardScreenState
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
-                      'Global maintenance mode is active. Non-super-admin users are currently blocked.',
+                      'Whole-college maintenance mode is active. School Admins, Faculty & Students are blocked.',
                       style: TextStyle(fontSize: 13.5),
                     ),
                   ),
@@ -96,7 +110,11 @@ class _SuperAdminDashboardScreenState
               children: [
                 _buildQuickStatsStrip(context, a),
                 const SizedBox(height: 16),
+                _buildGovernanceStrip(context, a),
+                const SizedBox(height: 16),
                 _buildAnalyticsGrid(context, a),
+                const SizedBox(height: 16),
+                _buildSchoolsComparisonCard(context, a),
               ],
             ),
           ),
@@ -107,6 +125,7 @@ class _SuperAdminDashboardScreenState
 
   Widget _buildQuickStatsStrip(BuildContext context, PlatformAnalytics a) {
     final m = a.metrics;
+    final pendingApprovals = a.pendingCrossSchoolRequests + a.pendingExamApprovals;
 
     final tiles = [
       _QuickStatItem(
@@ -120,24 +139,25 @@ class _SuperAdminDashboardScreenState
         onTap: () => context.go('/super-admin/users'),
       ),
       _QuickStatItem(
-        label: 'Active Campuses',
-        value: '${m.activeColleges}',
-        subtitle: '${m.totalColleges} total',
-        positive: m.activeColleges > 0,
+        label: 'Active Schools',
+        value: '${m.activeSchools}',
+        subtitle: '${m.totalSchools} in college',
+        positive: m.activeSchools > 0,
         icon: LucideIcons.building2,
         iconTint: const Color(0xFF059669),
         iconBg: const Color(0xFFDCFCE7),
-        onTap: () => context.go('/super-admin/colleges'),
+        onTap: () => context.go('/super-admin/schools'),
       ),
       _QuickStatItem(
-        label: 'New Signups (7d)',
-        value: '${a.newUsers7d}',
-        subtitle: 'vs ${a.newUsersPrev7d} prev 7d',
-        positive: a.newUsers7d >= a.newUsersPrev7d,
-        icon: LucideIcons.userPlus,
+        label: 'Pending Approvals',
+        value: '$pendingApprovals',
+        subtitle:
+            '${a.pendingCrossSchoolRequests} cross-school • ${a.pendingExamApprovals} results',
+        positive: pendingApprovals == 0,
+        icon: LucideIcons.gitCompareArrows,
         iconTint: const Color(0xFF2563EB),
         iconBg: const Color(0xFFDBEAFE),
-        onTap: () => context.go('/super-admin/users'),
+        onTap: () => context.go('/super-admin/approvals'),
       ),
       _QuickStatItem(
         label: 'Active Today',
@@ -183,15 +203,97 @@ class _SuperAdminDashboardScreenState
     );
   }
 
+  Widget _buildGovernanceStrip(BuildContext context, PlatformAnalytics a) {
+    final boot = ref.watch(bootControllerProvider).value;
+    final visMods = boot?.visibilityControls?['modules'];
+    var hiddenMods = 0;
+    if (visMods is Map) {
+      hiddenMods = visMods.values.where((v) => v == false).length;
+    }
+    final totalMods = catalystVisibilityModules.length;
+    final visibleMods = (totalMods - hiddenMods).clamp(0, totalMods);
+
+    return CleanCard(
+      accentColor: const Color(0xFF2563EB),
+      leadingIcon: LucideIcons.landmark,
+      padding: const EdgeInsets.all(16),
+      title: 'Principal Governance & Live Controls',
+      subtitle:
+          'Manage college-wide visibility, official broadcasts, academic calendar & school-level operations',
+      trailing: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          CleanButton(
+            label: 'Show / Hide ($visibleMods/$totalMods)',
+            icon: LucideIcons.slidersHorizontal,
+            variant: CleanButtonVariant.outline,
+            size: CleanButtonSize.compact,
+            onPressed: () => context.go('/super-admin/visibility'),
+          ),
+          CleanButton(
+            label: 'Broadcasts & Calendar',
+            icon: LucideIcons.landmark,
+            size: CleanButtonSize.compact,
+            onPressed: () => context.go('/super-admin/governance'),
+          ),
+        ],
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          _GovernancePillLink(
+            icon: LucideIcons.building2,
+            label: 'Departments',
+            value: '${a.totalDepartments}',
+            tone: CleanStatusTone.blue,
+            onTap: () => context.go('/super-admin/schools'),
+          ),
+          _GovernancePillLink(
+            icon: LucideIcons.fileCheck2,
+            label: 'Exam Cycles',
+            value: '${a.totalExams}',
+            tone: CleanStatusTone.neutral,
+            onTap: () => context.go('/super-admin/approvals'),
+          ),
+          _GovernancePillLink(
+            icon: LucideIcons.megaphone,
+            label: 'College Broadcasts',
+            value: '${a.collegeBroadcasts}',
+            tone: CleanStatusTone.success,
+            onTap: () => context.go('/super-admin/governance'),
+          ),
+          _GovernancePillLink(
+            icon: hiddenMods > 0 ? LucideIcons.eyeOff : LucideIcons.eye,
+            label: 'Hidden Modules',
+            value: '$hiddenMods',
+            tone: hiddenMods > 0
+                ? CleanStatusTone.warning
+                : CleanStatusTone.success,
+            onTap: () => context.go('/super-admin/visibility'),
+          ),
+          if (a.pendingExamApprovals + a.pendingCrossSchoolRequests > 0)
+            _GovernancePillLink(
+              icon: LucideIcons.gitPullRequest,
+              label: 'Needs Sign-off',
+              value: '${a.pendingExamApprovals + a.pendingCrossSchoolRequests}',
+              tone: CleanStatusTone.warning,
+              onTap: () => context.go('/super-admin/approvals'),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAnalyticsGrid(BuildContext context, PlatformAnalytics a) {
     final m = a.metrics;
     final totalAuditsWindow =
         a.dailyActivity.fold<int>(0, (sum, d) => sum + d.auditActions);
     final totalOutbox = a.outboxProcessed + a.outboxFailed;
-    final outboxRatio =
-        totalOutbox > 0 ? a.outboxProcessed / totalOutbox : 1.0;
+    final outboxRatio = totalOutbox > 0 ? a.outboxProcessed / totalOutbox : 1.0;
 
-    final sortedTenants = [...a.tenants]
+    final sortedSchools = [...a.schools]
       ..sort((x, y) => y.totalUsers.compareTo(x.totalUsers));
     const barPalette = [
       Color(0xFF8B5CF6),
@@ -200,65 +302,42 @@ class _SuperAdminDashboardScreenState
       Color(0xFF10B981),
       Color(0xFFF59E0B),
     ];
-    final campusBars = [
-      for (var i = 0; i < sortedTenants.length && i < 5; i++)
+    final schoolBars = [
+      for (var i = 0; i < sortedSchools.length && i < 5; i++)
         CleanChartSlice(
-          label: sortedTenants[i].college.code.toUpperCase(),
-          value: sortedTenants[i].totalUsers.toDouble(),
+          label: sortedSchools[i].school.code.toUpperCase(),
+          value: sortedSchools[i].totalUsers.toDouble(),
           color: barPalette[i % barPalette.length],
         ),
     ];
 
-    final pieSlices = _showPlansInPie
-        ? [
-            CleanChartSlice(
-              label: 'Trial',
-              value: a.trialColleges.toDouble(),
-              color: const Color(0xFFF472B6),
-            ),
-            CleanChartSlice(
-              label: 'Starter',
-              value: a.starterColleges.toDouble(),
-              color: const Color(0xFFF59E0B),
-            ),
-            CleanChartSlice(
-              label: 'Growth',
-              value: a.growthColleges.toDouble(),
-              color: const Color(0xFF10B981),
-            ),
-            CleanChartSlice(
-              label: 'Enterprise',
-              value: a.enterpriseColleges.toDouble(),
-              color: const Color(0xFF6366F1),
-            ),
-          ]
-        : [
-            CleanChartSlice(
-              label: 'Quizzes',
-              value: a.quizzesEnabledColleges.toDouble(),
-              color: const Color(0xFFF472B6),
-            ),
-            CleanChartSlice(
-              label: 'Fees',
-              value: a.feesEnabledColleges.toDouble(),
-              color: const Color(0xFFF59E0B),
-            ),
-            CleanChartSlice(
-              label: 'Certs',
-              value: a.certificatesEnabledColleges.toDouble(),
-              color: const Color(0xFF10B981),
-            ),
-            CleanChartSlice(
-              label: 'OMR',
-              value: a.omrEnabledColleges.toDouble(),
-              color: const Color(0xFF6366F1),
-            ),
-            CleanChartSlice(
-              label: 'AI',
-              value: a.aiEnabledColleges.toDouble(),
-              color: const Color(0xFF8B5CF6),
-            ),
-          ];
+    final modulePieSlices = [
+      CleanChartSlice(
+        label: 'Quizzes',
+        value: a.quizzesEnabledSchools.toDouble(),
+        color: const Color(0xFFF472B6),
+      ),
+      CleanChartSlice(
+        label: 'Fees',
+        value: a.feesEnabledSchools.toDouble(),
+        color: const Color(0xFFF59E0B),
+      ),
+      CleanChartSlice(
+        label: 'Certs',
+        value: a.certificatesEnabledSchools.toDouble(),
+        color: const Color(0xFF10B981),
+      ),
+      CleanChartSlice(
+        label: 'OMR',
+        value: a.omrEnabledSchools.toDouble(),
+        color: const Color(0xFF6366F1),
+      ),
+      CleanChartSlice(
+        label: 'AI',
+        value: a.aiEnabledSchools.toDouble(),
+        color: const Color(0xFF8B5CF6),
+      ),
+    ];
 
     return LayoutBuilder(
       builder: (_, constraints) {
@@ -274,7 +353,7 @@ class _SuperAdminDashboardScreenState
             width: cardWidth,
             height: topRowHeight,
             title: 'User Roles',
-            subtitle: 'Distribution of user roles',
+            subtitle: 'College-wide role breakdown',
             onMenuTap: () => context.go('/super-admin/users'),
             child: CleanDonutChart(
               centerValue: '${m.totalUsers}',
@@ -292,7 +371,7 @@ class _SuperAdminDashboardScreenState
                 ),
                 CleanChartSlice(
                   label: 'Admins',
-                  value: (m.collegeAdmins + m.superAdmins).toDouble(),
+                  value: (m.schoolAdmins + m.superAdmins).toDouble(),
                   color: const Color(0xFFEC4899),
                 ),
               ],
@@ -302,7 +381,7 @@ class _SuperAdminDashboardScreenState
             width: cardWidth,
             height: topRowHeight,
             title: 'Onboardings',
-            subtitle: 'User activation & password status',
+            subtitle: 'Activation & password status',
             onMenuTap: () => context.go('/super-admin/users'),
             child: CleanStepBarChart(
               height: 174,
@@ -329,7 +408,7 @@ class _SuperAdminDashboardScreenState
             width: cardWidth,
             height: topRowHeight,
             title: 'Account Status',
-            subtitle: 'Status of user accounts',
+            subtitle: 'Active vs suspended accounts',
             onMenuTap: () => context.go('/super-admin/users'),
             child: CleanSemiGaugeChart(
               primaryLabel: 'Active',
@@ -341,13 +420,10 @@ class _SuperAdminDashboardScreenState
           _AnalyticsPanelCard(
             width: cardWidth,
             height: topRowHeight,
-            title: _showPlansInPie ? 'College Plans' : 'Modules Enabled',
-            subtitle: _showPlansInPie
-                ? 'Tenants by subscription tier'
-                : 'Active modules across campuses',
-            onMenuTap: () => setState(() => _showPlansInPie = !_showPlansInPie),
-            menuTooltip: 'Switch view',
-            child: CleanPieChart(slices: pieSlices),
+            title: 'Modules Enabled',
+            subtitle: 'Active features across schools',
+            onMenuTap: () => context.go('/super-admin/schools'),
+            child: CleanPieChart(slices: modulePieSlices),
           ),
         ];
 
@@ -373,7 +449,7 @@ class _SuperAdminDashboardScreenState
             width: cardWidth,
             height: bottomRowHeight,
             title: 'Outbox Delivery',
-            subtitle: 'Notification & webhook health',
+            subtitle: 'Notification & event queue health',
             onMenuTap: _runOutboxWorker,
             menuTooltip: 'Run worker',
             child: CleanSegmentedRingChart(
@@ -404,12 +480,12 @@ class _SuperAdminDashboardScreenState
           _AnalyticsPanelCard(
             width: cardWidth,
             height: bottomRowHeight,
-            title: 'Campuses',
-            subtitle: 'Top campuses by user accounts',
-            onMenuTap: () => context.go('/super-admin/colleges'),
+            title: 'Schools Headcount',
+            subtitle: 'Users per school inside college',
+            onMenuTap: () => context.go('/super-admin/schools'),
             child: CleanHorizontalRankBars(
-              items: campusBars,
-              emptyLabel: 'No campuses provisioned yet',
+              items: schoolBars,
+              emptyLabel: 'No schools created yet',
             ),
           ),
         ];
@@ -423,6 +499,238 @@ class _SuperAdminDashboardScreenState
           ],
         );
       },
+    );
+  }
+
+  Widget _buildSchoolsComparisonCard(
+    BuildContext context,
+    PlatformAnalytics a,
+  ) {
+    final c = context.clean;
+    return CleanCard(
+      accentColor: const Color(0xFF4F46E5),
+      leadingIcon: LucideIcons.building2,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      title: 'All Schools Side-by-Side Comparison',
+      subtitle:
+          'Compare enrollments, faculty coverage, average attendance, exams, and pending leave workload',
+      trailing: CleanButton(
+        label: 'Manage Schools',
+        icon: LucideIcons.arrowRight,
+        variant: CleanButtonVariant.outline,
+        size: CleanButtonSize.compact,
+        onPressed: () => context.go('/super-admin/schools'),
+      ),
+      child: CatalystDataTable<SchoolUsageSummary>(
+        items: a.schools,
+        embedded: true,
+        pageSize: 8,
+        emptyTitle: 'No schools created yet',
+        emptyMessage:
+            'Create your first school under Schools to begin organizing departments and programs.',
+        columns: [
+          CatalystColumn(
+            label: 'School',
+            sortValue: (s) => s.school.name.toLowerCase(),
+            cellBuilder: (_, s) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    s.school.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: c.surfaceMuted,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    s.school.code.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          CatalystColumn(
+            label: 'Status',
+            sortValue: (s) => s.status,
+            cellBuilder: (_, s) => CleanStatusBadge(
+              label: s.school.maintenanceEnabled
+                  ? 'Maintenance'
+                  : (s.status == 'active' ? 'Active' : 'Suspended'),
+              tone: s.school.maintenanceEnabled
+                  ? CleanStatusTone.warning
+                  : (s.status == 'active'
+                      ? CleanStatusTone.success
+                      : CleanStatusTone.danger),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Students',
+            numeric: true,
+            sortValue: (s) => s.studentCount,
+            cellBuilder: (_, s) => Text(
+              s.school.maxStudents != null
+                  ? '${s.studentCount} / ${s.school.maxStudents}'
+                  : '${s.studentCount}',
+              style: TextStyle(
+                fontSize: 13,
+                color: c.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Faculty',
+            numeric: true,
+            sortValue: (s) => s.facultyCount,
+            cellBuilder: (_, s) => Text(
+              s.school.maxFaculty != null
+                  ? '${s.facultyCount} / ${s.school.maxFaculty}'
+                  : '${s.facultyCount}',
+              style: TextStyle(
+                fontSize: 13,
+                color: c.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Depts',
+            numeric: true,
+            sortValue: (s) => s.departmentCount,
+            cellBuilder: (_, s) => Text(
+              '${s.departmentCount}',
+              style: TextStyle(
+                fontSize: 13,
+                color: c.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Avg Attendance',
+            numeric: true,
+            sortValue: (s) => s.avgAttendancePct,
+            cellBuilder: (_, s) => CleanStatusBadge(
+              label: '${s.avgAttendancePct.toStringAsFixed(1)}%',
+              tone: s.avgAttendancePct >= s.school.attendanceThresholdPct
+                  ? CleanStatusTone.success
+                  : CleanStatusTone.warning,
+            ),
+          ),
+          CatalystColumn(
+            label: 'Exams / Leaves',
+            numeric: true,
+            sortValue: (s) => s.publishedExams,
+            cellBuilder: (_, s) => Text(
+              '${s.publishedExams} pub • ${s.pendingLeaves} req',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: c.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          CatalystColumn(
+            label: 'Workspace & View',
+            numeric: true,
+            cellBuilder: (_, s) => Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                CleanButton(
+                  label: 'Open',
+                  variant: CleanButtonVariant.secondary,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.layoutDashboard,
+                  onPressed: () {
+                    ref
+                        .read(selectedPrincipalSchoolIdProvider.notifier)
+                        .selectSchool(s.school.id);
+                    context.go('/super-admin/school/overview');
+                  },
+                ),
+                CleanButton(
+                  label: 'View as Dean',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.eye,
+                  onPressed: () => _impersonateSchool(s.school),
+                ),
+              ],
+            ),
+          ),
+        ],
+        mobileCardBuilder: (_, s) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${s.school.name} (${s.school.code.toUpperCase()})',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                CleanStatusBadge(
+                  label: '${s.avgAttendancePct.toStringAsFixed(1)}%',
+                  tone: CleanStatusTone.blue,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${s.studentCount} students • ${s.facultyCount} faculty • ${s.departmentCount} depts',
+              style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                CleanButton(
+                  label: 'Open Workspace',
+                  variant: CleanButtonVariant.secondary,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.layoutDashboard,
+                  onPressed: () {
+                    ref
+                        .read(selectedPrincipalSchoolIdProvider.notifier)
+                        .selectSchool(s.school.id);
+                    context.go('/super-admin/school/overview');
+                  },
+                ),
+                CleanButton(
+                  label: 'View as Dean',
+                  variant: CleanButtonVariant.outline,
+                  size: CleanButtonSize.compact,
+                  icon: LucideIcons.eye,
+                  onPressed: () => _impersonateSchool(s.school),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -580,9 +888,12 @@ class _AnalyticsPanelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.clean;
-    return SizedBox(
-      width: width,
-      height: height,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: width,
+        maxWidth: width,
+        minHeight: height ?? 0,
+      ),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -592,7 +903,7 @@ class _AnalyticsPanelCard extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: height != null ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -663,11 +974,61 @@ class _AnalyticsPanelCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            if (height != null)
-              Expanded(child: Center(child: child))
-            else
-              Center(child: child),
+            Center(child: child),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GovernancePillLink extends StatelessWidget {
+  const _GovernancePillLink({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.tone,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final CleanStatusTone tone;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.clean;
+    return Material(
+      color: c.canvasBackground,
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            border: Border.all(color: c.borderLight),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: c.primary),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(width: 8),
+              CleanStatusBadge(label: value, tone: tone),
+            ],
+          ),
         ),
       ),
     );
@@ -707,18 +1068,6 @@ class _DashboardSkeleton extends StatelessWidget {
                   SizedBox(
                     width: chartW,
                     child: const ShadSkeleton(height: 280),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: [
-                for (var i = 0; i < 4; i++)
-                  SizedBox(
-                    width: chartW,
-                    child: const ShadSkeleton(height: 230),
                   ),
               ],
             ),

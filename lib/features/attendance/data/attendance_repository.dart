@@ -66,7 +66,7 @@ class AttendanceRepository {
   /// Submits attendance atomically via `save_attendance_batch` RPC.
   /// Falls back to Drift/Web offline queue with idempotency key if offline.
   Future<bool> submitAttendance({
-    required String collegeId,
+    required String schoolId,
     required String sectionId,
     required String subjectId,
     required String facultyId,
@@ -85,7 +85,7 @@ class AttendanceRepository {
         .toList();
 
     final payload = {
-      'college_id': collegeId,
+      'school_id': schoolId,
       'section_id': sectionId,
       'subject_id': subjectId,
       'faculty_id': facultyId,
@@ -97,7 +97,7 @@ class AttendanceRepository {
 
     try {
       await _client.rpc('save_attendance_batch', params: {
-        'p_college_id': collegeId,
+        'p_school_id': schoolId,
         'p_section_id': sectionId,
         'p_subject_id': subjectId,
         'p_faculty_id': facultyId,
@@ -127,7 +127,7 @@ class AttendanceRepository {
         try {
           final data = jsonDecode(item.payloadJson) as Map<String, dynamic>;
           await _client.rpc('save_attendance_batch', params: {
-            'p_college_id': data['college_id'],
+            'p_school_id': data['school_id'] ?? data['college_id'],
             'p_section_id': data['section_id'],
             'p_subject_id': data['subject_id'],
             'p_faculty_id': data['faculty_id'],
@@ -147,25 +147,25 @@ class AttendanceRepository {
   }
 
   // --- Attendance History, Defaulters & Corrections ---
-  Future<List<Map<String, dynamic>>> fetchCollegeAttendanceSessions(
-      String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchSchoolAttendanceSessions(
+      String schoolId) async {
     final res = await _client
         .from('attendance_sessions')
         .select('id, session_date, topic_covered, sections(name), subjects(name, code), faculty(profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('session_date', ascending: false)
         .limit(60);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
-  Future<List<Map<String, dynamic>>> fetchCollegeDefaulters(
-    String collegeId, {
+  Future<List<Map<String, dynamic>>> fetchSchoolDefaulters(
+    String schoolId, {
     double threshold = 75.0,
   }) async {
     final res = await _client
         .from('attendance_summary')
         .select('student_id, total_sessions, present_count, late_count, excused_count, percentage, subjects(name, code), students(pin_number, profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .lt('percentage', threshold)
         .order('percentage');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
@@ -193,24 +193,24 @@ class AttendanceRepository {
   }
 
   // --- Timetable & Clash-Checked Scheduling ---
-  Future<List<Map<String, dynamic>>> fetchTimetableSlots(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchTimetableSlots(String schoolId) async {
     final res = await _client
         .from('timetable_slots')
         .select()
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('slot_order');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createTimetableSlot({
-    required String collegeId,
+    required String schoolId,
     required String name,
     required String startTime,
     required String endTime,
     required int slotOrder,
   }) async {
     await _client.from('timetable_slots').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'name': name.trim(),
       'start_time': startTime,
       'end_time': endTime,
@@ -218,18 +218,18 @@ class AttendanceRepository {
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchTimetables(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchTimetables(String schoolId) async {
     final res = await _client
         .from('timetables')
         .select('id, day_of_week, section_id, subject_id, faculty_id, room_id, slot_id, term_id, sections(name), subjects(name, code), faculty(profiles(full_name)), rooms(name), timetable_slots(name, start_time, end_time, slot_order)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .eq('is_active', true)
         .order('day_of_week');
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createTimetableEntry({
-    required String collegeId,
+    required String schoolId,
     required String termId,
     required String sectionId,
     required String subjectId,
@@ -240,7 +240,7 @@ class AttendanceRepository {
   }) async {
     try {
       await _client.from('timetables').insert({
-        'college_id': collegeId,
+        'school_id': schoolId,
         'term_id': termId,
         'section_id': sectionId,
         'subject_id': subjectId,
@@ -265,12 +265,12 @@ class AttendanceRepository {
   }
 
   Future<Set<String>> fetchApprovedLeaveStudentProfileIds(
-      String collegeId, DateTime date) async {
+      String schoolId, DateTime date) async {
     final d = date.toIso8601String().split('T').first;
     final res = await _client
         .from('leave_requests')
         .select('applicant_id')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .eq('applicant_role', 'student')
         .eq('status', 'approved')
         .lte('start_date', d)
@@ -279,13 +279,13 @@ class AttendanceRepository {
   }
 
   Future<Set<String>> fetchApprovedLeaveStudentIds(
-      String collegeId, DateTime date) async {
-    final profIds = await fetchApprovedLeaveStudentProfileIds(collegeId, date);
+      String schoolId, DateTime date) async {
+    final profIds = await fetchApprovedLeaveStudentProfileIds(schoolId, date);
     if (profIds.isEmpty) return {};
     final stuRows = await _client
         .from('students')
         .select('id')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .inFilter('profile_id', profIds.toList());
     return stuRows.map((e) => e['id'].toString()).toSet();
   }
@@ -311,11 +311,11 @@ class AttendanceRepository {
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchCollegeCorrections(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchSchoolCorrections(String schoolId) async {
     final res = await _client
         .from('attendance_corrections')
         .select('*, attendance_records(session_id, students(pin_number, profiles(full_name)), attendance_sessions(session_date, subjects(code, name))), profiles!attendance_corrections_requested_by_fkey(full_name)')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('created_at', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
@@ -332,17 +332,17 @@ class AttendanceRepository {
     });
   }
 
-  Future<List<Map<String, dynamic>>> fetchTimetableSubstitutions(String collegeId) async {
+  Future<List<Map<String, dynamic>>> fetchTimetableSubstitutions(String schoolId) async {
     final res = await _client
         .from('timetable_substitutions')
         .select('*, timetables(day_of_week, timetable_slots(name), subjects(code), sections(name)), orig:faculty!timetable_substitutions_original_faculty_id_fkey(profiles(full_name)), sub:faculty!timetable_substitutions_substitute_faculty_id_fkey(profiles(full_name))')
-        .eq('college_id', collegeId)
+        .eq('school_id', schoolId)
         .order('sub_date', ascending: false);
     return res.map((e) => Map<String, dynamic>.from(e)).toList();
   }
 
   Future<void> createTimetableSubstitution({
-    required String collegeId,
+    required String schoolId,
     required String timetableId,
     required DateTime subDate,
     required String originalFacultyId,
@@ -350,7 +350,7 @@ class AttendanceRepository {
     String? reason,
   }) async {
     await _client.from('timetable_substitutions').insert({
-      'college_id': collegeId,
+      'school_id': schoolId,
       'timetable_id': timetableId,
       'sub_date': subDate.toIso8601String().split('T').first,
       'original_faculty_id': originalFacultyId,

@@ -33,26 +33,27 @@ Deno.serve(async (req: Request) => {
 
     const { data: student } = await adminClient
       .from("students")
-      .select("id, college_id")
+      .select("id, school_id")
       .eq("profile_id", caller.id)
       .maybeSingle();
 
-    const collegeId = student?.college_id ?? caller.college_id;
-    if (!collegeId) {
-      return errorResponse("No college context found", 403, "FORBIDDEN");
+    const homeSchoolId = student?.school_id ?? caller.school_id;
+    if (!homeSchoolId && caller.role !== "super_admin") {
+      return errorResponse("No school context found", 403, "FORBIDDEN");
     }
 
-    const { data: settings } = await adminClient
-      .from("college_settings")
-      .select("ai_enabled, maintenance_enabled, status")
-      .eq("college_id", collegeId)
-      .single();
+    const [{ data: instSettings }, { data: school }] = await Promise.all([
+      adminClient.from("institution_settings").select("maintenance_enabled").eq("id", 1).maybeSingle(),
+      homeSchoolId
+        ? adminClient.from("schools").select("ai_enabled, maintenance_enabled, status, deleted_at").eq("id", homeSchoolId).single()
+        : Promise.resolve({ data: { ai_enabled: true, maintenance_enabled: false, status: "active", deleted_at: null } }),
+    ]);
 
-    if (!settings?.ai_enabled) {
-      return errorResponse("AI Exam Prep is disabled for your college.", 403, "AI_DISABLED");
+    if (!school?.ai_enabled) {
+      return errorResponse("AI Exam Prep is disabled for your school.", 403, "AI_DISABLED");
     }
-    if (settings.maintenance_enabled || settings.status !== "active") {
-      return errorResponse("College is suspended or in maintenance mode", 403, "MAINTENANCE_BLOCKED");
+    if (caller.role !== "super_admin" && (instSettings?.maintenance_enabled || school.maintenance_enabled || school.status !== "active" || school.deleted_at !== null)) {
+      return errorResponse("Institution or school is suspended or in maintenance mode", 403, "MAINTENANCE_BLOCKED");
     }
 
     let usedToday = 0;
@@ -73,13 +74,31 @@ Deno.serve(async (req: Request) => {
 
     const { data: subject } = await adminClient
       .from("subjects")
-      .select("name, code, syllabus_summary")
+      .select("id, school_id, name, code, syllabus_summary")
       .eq("id", subjectId)
-      .eq("college_id", collegeId)
       .maybeSingle();
 
     if (!subject) {
       return errorResponse("Subject not found", 404, "NOT_FOUND");
+    }
+
+    // Authorize either home school subject or approved open elective
+    if (caller.role !== "super_admin" && subject.school_id !== homeSchoolId) {
+      let openElectiveOk = false;
+      if (student) {
+        const { data: cr } = await adminClient
+          .from("course_registrations")
+          .select("id")
+          .eq("student_id", student.id)
+          .eq("subject_id", subjectId)
+          .in("status", ["approved", "registered"])
+          .limit(1)
+          .maybeSingle();
+        openElectiveOk = Boolean(cr);
+      }
+      if (!openElectiveOk) {
+        return errorResponse("Subject does not belong to your school or registered open electives", 403, "FORBIDDEN");
+      }
     }
 
     const { data: units } = await adminClient
@@ -142,7 +161,7 @@ Rules:
       const { data: ins } = await adminClient
         .from("ai_study_sessions")
         .insert({
-          college_id: collegeId,
+          school_id: homeSchoolId ?? subject.school_id,
           student_id: student.id,
           subject_id: subjectId,
           prompt: `[${mode.toUpperCase()}] ${prompt}`,

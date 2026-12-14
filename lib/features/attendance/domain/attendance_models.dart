@@ -7,7 +7,7 @@ part 'attendance_models.g.dart';
 abstract class AttendanceSession with _$AttendanceSession {
   const factory AttendanceSession({
     required String id,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     @JsonKey(name: 'section_id') required String sectionId,
     @JsonKey(name: 'subject_id') required String subjectId,
     @JsonKey(name: 'faculty_id') required String facultyId,
@@ -28,7 +28,7 @@ abstract class AttendanceRecord with _$AttendanceRecord {
     required String id,
     @JsonKey(name: 'session_id') required String sessionId,
     @JsonKey(name: 'student_id') required String studentId,
-    @JsonKey(name: 'college_id') required String collegeId,
+    @JsonKey(name: 'school_id') required String schoolId,
     required String status, // 'present', 'absent', 'late', 'excused'
     String? remarks,
     @JsonKey(name: 'marked_by') required String markedBy,

@@ -11,6 +11,7 @@ import '../../attendance/data/attendance_repository.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../shared/data/shared_repository.dart';
 import '../../shared/presentation/notifications_screen.dart';
+import '../../super_admin/domain/visibility_catalog.dart';
 
 class FacultyShell extends ConsumerWidget {
   const FacultyShell({
@@ -27,10 +28,10 @@ class FacultyShell extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final boot = ref.watch(bootControllerProvider).value;
     final unread = ref.watch(unreadNotificationCountProvider);
-    final collegeProfile = ref.watch(collegeProfileProvider).value;
+    final schoolProfile = ref.watch(schoolProfileProvider).value;
     final pendingSync = ref.watch(pendingOfflineCountProvider).value ?? 0;
 
-    final destinations = [
+    final allDestinations = [
       CatalystNavDestination(
         label: l10n.todayNav,
         icon: LucideIcons.calendarCheck,
@@ -38,6 +39,7 @@ class FacultyShell extends ConsumerWidget {
         group: 'Dashboard',
         groupIcon: LucideIcons.layoutDashboard,
         accentColor: ShadcnColors.blue,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Announcements',
@@ -54,6 +56,7 @@ class FacultyShell extends ConsumerWidget {
         group: 'Attendance & Timetable',
         groupIcon: LucideIcons.calendarClock,
         accentColor: ShadcnColors.emerald,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Attendance History',
@@ -126,6 +129,7 @@ class FacultyShell extends ConsumerWidget {
         group: 'Exams & Results',
         groupIcon: LucideIcons.clipboardCheck,
         accentColor: ShadcnColors.indigo,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Question Bank & Papers',
@@ -166,6 +170,7 @@ class FacultyShell extends ConsumerWidget {
         group: 'Quizzes & OMR',
         groupIcon: LucideIcons.scanLine,
         accentColor: ShadcnColors.violet,
+        primaryMobile: true,
       ),
       const CatalystNavDestination(
         label: 'Instant OMR Result',
@@ -249,23 +254,39 @@ class FacultyShell extends ConsumerWidget {
       ),
     ];
 
+    final destinations = allDestinations
+        .where((d) => isRouteVisibleForBoot(d.route, boot))
+        .toList();
+
     final pathOnly = Uri.tryParse(location)?.path ?? location;
+    final currentRouteVisible = isRouteVisibleForBoot(pathOnly, boot);
     var safeIdx = destinations.indexWhere((d) => d.route == pathOnly);
     if (safeIdx < 0) safeIdx = 0;
+
+    final instCode = (boot?.institutionShortCode.isNotEmpty == true
+            ? boot!.institutionShortCode
+            : 'CATALYST')
+        .toUpperCase();
+    final schCode = (schoolProfile?['code'] ?? boot?.schoolCode ?? '')
+        .toString()
+        .trim()
+        .toUpperCase();
+    final brandTitle = schCode.isNotEmpty
+        ? '$instCode · $schCode | Catalyst'
+        : '$instCode | Catalyst';
 
     return CatalystAdaptiveShell(
       title: destinations[safeIdx].label,
       subtitle:
-          '${destinations[safeIdx].group ?? 'Faculty Workspace'} • ${collegeProfile?['name'] ?? 'Faculty Portal'}',
-      brandTitle: CatalystAdaptiveShell.formatBrandTitle(collegeProfile),
-      brandTooltip: collegeProfile?['name']?.toString(),
+          '${destinations[safeIdx].group ?? 'Faculty Workspace'} • ${schoolProfile?['name'] ?? 'Faculty Portal'}',
+      brandTitle: brandTitle,
+      brandTooltip:
+          '${boot?.institutionName ?? 'College'} • ${schoolProfile?['name'] ?? 'School'}',
       destinations: destinations,
       selectedIndex: safeIdx,
       onSelectIndex: (index) => context.go(destinations[index].route),
       userName: boot?.fullName ?? 'Faculty Member',
-      userRoleLabel: collegeProfile?['code'] != null
-          ? '${collegeProfile!['code'].toString().toUpperCase()} • Faculty'
-          : 'Faculty Member',
+      userRoleLabel: schCode.isNotEmpty ? '$schCode • Faculty' : 'Faculty Member',
       isOffline: pendingSync > 0,
       onSignOut: () => ref.read(bootControllerProvider.notifier).signOut(),
       unreadNotificationCount: unread,
@@ -293,7 +314,11 @@ class FacultyShell extends ConsumerWidget {
           );
         }
       },
-      body: child,
+      body: currentRouteVisible
+          ? child
+          : ModuleHiddenGate(
+              onGoHome: () => context.go('/faculty'),
+            ),
     );
   }
 }
@@ -320,8 +345,8 @@ class _FacultyDashboardScreenState
   }
 
   Future<void> _loadTodaySchedule() async {
-    final collegeId = ref.read(collegeIdProvider);
-    if (collegeId == null || collegeId.isEmpty) {
+    final schoolId = ref.read(schoolIdProvider);
+    if (schoolId == null || schoolId.isEmpty) {
       if (mounted) setState(() => _loadingSlots = false);
       return;
     }
@@ -332,7 +357,7 @@ class _FacultyDashboardScreenState
     try {
       final attRepo = ref.read(attendanceRepositoryProvider);
       final facId = await attRepo.fetchFacultyIdForCurrentUser();
-      final all = await attRepo.fetchTimetables(collegeId);
+      final all = await attRepo.fetchTimetables(schoolId);
       final dow = DateTime.now().weekday;
       final mine = facId == null
           ? <Map<String, dynamic>>[]
@@ -474,6 +499,7 @@ class _FacultyDashboardScreenState
                       width: cardWidth,
                       child: KpiMetricCard(
                         icon: LucideIcons.calendarCheck,
+                        accentColor: const Color(0xFF2563EB),
                         value: '$todayCount',
                         label: 'Today\'s Periods',
                         trendText: '$takenToday marked',
@@ -486,6 +512,7 @@ class _FacultyDashboardScreenState
                       width: cardWidth,
                       child: KpiMetricCard(
                         icon: LucideIcons.bookOpen,
+                        accentColor: const Color(0xFF4F46E5),
                         value: '$assignedSubjects',
                         label: 'Assigned Subjects',
                         trendText: '${_weekSlots.length} weekly',
@@ -497,6 +524,7 @@ class _FacultyDashboardScreenState
                       width: cardWidth,
                       child: KpiMetricCard(
                         icon: LucideIcons.clipboardCheck,
+                        accentColor: const Color(0xFF059669),
                         value: '$draftMarks',
                         label: 'Marks & OMR Queue',
                         trendText:
@@ -510,6 +538,7 @@ class _FacultyDashboardScreenState
                       width: cardWidth,
                       child: KpiMetricCard(
                         icon: LucideIcons.inbox,
+                        accentColor: const Color(0xFF7C3AED),
                         value: '$pendingLeaves',
                         label: 'Leaves & Sync',
                         trendText:
@@ -538,6 +567,8 @@ class _FacultyDashboardScreenState
                       width: cardW,
                       child: CleanCard(
                         padding: const EdgeInsets.all(18),
+                        accentColor: const Color(0xFF2563EB),
+                        leadingIcon: LucideIcons.barChart3,
                         title: 'Weekly Class Load',
                         subtitle: 'Periods across Monday – Saturday',
                         child: SizedBox(
@@ -553,6 +584,8 @@ class _FacultyDashboardScreenState
                       width: cardW,
                       child: CleanCard(
                         padding: const EdgeInsets.all(18),
+                        accentColor: const Color(0xFF059669),
+                        leadingIcon: LucideIcons.gauge,
                         title: 'Today\'s Attendance Progress',
                         subtitle: 'Sessions marked vs remaining today',
                         child: SizedBox(
@@ -570,6 +603,8 @@ class _FacultyDashboardScreenState
                       width: cardW,
                       child: CleanCard(
                         padding: const EdgeInsets.all(18),
+                        accentColor: const Color(0xFF4F46E5),
+                        leadingIcon: LucideIcons.pieChart,
                         title: 'Assessment & OMR Overview',
                         subtitle: 'Workload & pending faculty items',
                         child: SizedBox(
@@ -817,7 +852,7 @@ class _FacultyDashboardScreenState
                 title: 'My Weekly Teaching Schedule',
                 emptyTitle: 'No scheduled periods mapped yet',
                 emptyMessage:
-                    'Ask your College Admin to assign teaching slots, or take ad-hoc attendance directly.',
+                    'Ask your School Admin to assign teaching slots, or take ad-hoc attendance directly.',
                 emptyActionLabel: 'Take Ad-hoc Attendance',
                 onEmptyAction: () => context.go('/faculty/attendance'),
                 blocks: [

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/attendance/presentation/faculty_attendance_screen.dart';
 import '../../features/auth/domain/auth_models.dart';
 import '../../features/auth/presentation/auth_controller.dart';
+import '../../features/auth/presentation/bootstrap_screen.dart';
 import '../../features/auth/presentation/consent_screen.dart';
 import '../../features/auth/presentation/dedicated_auth_screen.dart';
 import '../../features/auth/presentation/force_password_change_screen.dart';
@@ -35,14 +36,18 @@ import '../../features/shared/presentation/verify_certificate_screen.dart';
 import '../../features/student/presentation/student_academics_screen.dart';
 import '../../features/student/presentation/student_profile_screen.dart';
 import '../../features/student/presentation/student_shell.dart';
+import '../../features/super_admin/presentation/principal_school_scope.dart';
+import '../../features/super_admin/presentation/super_admin_approvals_screen.dart';
 import '../../features/super_admin/presentation/super_admin_audit_screen.dart';
-import '../../features/super_admin/presentation/super_admin_colleges_screen.dart';
 import '../../features/super_admin/presentation/super_admin_controller.dart';
 import '../../features/super_admin/presentation/super_admin_dashboard_screen.dart';
 import '../../features/super_admin/presentation/super_admin_maintenance_screen.dart';
+import '../../features/super_admin/presentation/super_admin_schools_screen.dart';
 import '../../features/super_admin/presentation/super_admin_settings_screen.dart';
 import '../../features/super_admin/presentation/super_admin_shell.dart';
 import '../../features/super_admin/presentation/super_admin_users_screen.dart';
+import '../../features/super_admin/presentation/super_admin_visibility_screen.dart';
+import '../../features/super_admin/presentation/super_admin_governance_screen.dart';
 
 bool _isSharedUtilityPath(String path) =>
     path == '/privacy' ||
@@ -76,6 +81,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return path == '/force-update' ? null : '/force-update';
       }
 
+      // 1b. First-time college bootstrap gate (no Super Admin provisioned yet)
+      if (!boot.bootstrapped) {
+        return path == '/bootstrap' ? null : '/bootstrap';
+      }
+
       // 2. Maintenance gate (Super Admin stays operational)
       if (boot.isBlockedByMaintenance) {
         return path == '/maintenance' ? null : '/maintenance';
@@ -83,6 +93,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // 3. Public routes when unauthenticated
       if (!boot.authenticated) {
+        if (path == '/login/college-admin') {
+          return '/login/school-admin';
+        }
         if (path.startsWith('/login') ||
             path == '/privacy' ||
             path == '/admissions' ||
@@ -109,11 +122,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return path == '/consent' || path == '/privacy' ? null : '/consent';
       }
 
+      // Normalize legacy multi-college URLs to single-college multi-school URLs
+      if (path == '/super-admin/colleges') {
+        return '/super-admin/schools';
+      }
+      if (path == '/college-admin') {
+        return '/school-admin';
+      }
+      if (path.startsWith('/college-admin/')) {
+        return path.replaceFirst('/college-admin/', '/school-admin/');
+      }
+
       // 7. Role-based routing
       final role = boot.parsedRole!;
       final homeRoute = switch (role) {
         UserRole.superAdmin => '/super-admin',
-        UserRole.collegeAdmin => '/college-admin',
+        UserRole.schoolAdmin => '/school-admin',
         UserRole.faculty => '/faculty',
         UserRole.student => '/student',
       };
@@ -121,9 +145,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       const gateRoutes = {
         '/boot',
         '/boot-error',
+        '/bootstrap',
         '/login',
         '/login/staff',
         '/login/super-admin',
+        '/login/school-admin',
         '/login/college-admin',
         '/login/faculty',
         '/login/student',
@@ -142,10 +168,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
-      // Allow Super Admin read-only impersonation of College Admin shell
+      // Allow Super Admin read-only impersonation of School Admin shell
       if (role == UserRole.superAdmin &&
           impersonation != null &&
-          path.startsWith('/college-admin')) {
+          path.startsWith('/school-admin')) {
         return null;
       }
 
@@ -153,8 +179,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (role == UserRole.superAdmin && !path.startsWith('/super-admin')) {
         return '/super-admin';
       }
-      if (role == UserRole.collegeAdmin && !path.startsWith('/college-admin')) {
-        return '/college-admin';
+      if (role == UserRole.schoolAdmin && !path.startsWith('/school-admin')) {
+        return '/school-admin';
       }
       if (role == UserRole.faculty && !path.startsWith('/faculty')) {
         return '/faculty';
@@ -180,6 +206,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/bootstrap',
+        builder: (_, _) => const BootstrapScreen(),
+      ),
+      GoRoute(
         path: '/login',
         builder: (_, _) =>
             const DedicatedAuthScreen(portalRole: AuthPortalRole.student),
@@ -187,7 +217,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/login/staff',
         builder: (_, _) =>
-            const DedicatedAuthScreen(portalRole: AuthPortalRole.collegeAdmin),
+            const DedicatedAuthScreen(portalRole: AuthPortalRole.schoolAdmin),
       ),
       GoRoute(
         path: '/login/student',
@@ -200,9 +230,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             const DedicatedAuthScreen(portalRole: AuthPortalRole.faculty),
       ),
       GoRoute(
-        path: '/login/college-admin',
+        path: '/login/school-admin',
         builder: (_, _) =>
-            const DedicatedAuthScreen(portalRole: AuthPortalRole.collegeAdmin),
+            const DedicatedAuthScreen(portalRole: AuthPortalRole.schoolAdmin),
+      ),
+      GoRoute(
+        path: '/login/college-admin',
+        redirect: (_, _) => '/login/school-admin',
       ),
       GoRoute(
         path: '/login/super-admin',
@@ -265,8 +299,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const SuperAdminDashboardScreen(),
           ),
           GoRoute(
+            path: '/super-admin/schools',
+            builder: (_, _) => const SuperAdminSchoolsScreen(),
+          ),
+          GoRoute(
             path: '/super-admin/colleges',
-            builder: (_, _) => const SuperAdminCollegesScreen(),
+            redirect: (_, _) => '/super-admin/schools',
+          ),
+          GoRoute(
+            path: '/super-admin/approvals',
+            builder: (_, _) => const SuperAdminApprovalsScreen(),
           ),
           GoRoute(
             path: '/super-admin/users',
@@ -284,6 +326,489 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/super-admin/settings',
             builder: (_, _) => const SuperAdminSettingsScreen(),
           ),
+          GoRoute(
+            path: '/super-admin/visibility',
+            builder: (_, _) => const SuperAdminVisibilityScreen(),
+          ),
+          GoRoute(
+            path: '/super-admin/governance',
+            builder: (_, _) => const SuperAdminGovernanceScreen(),
+          ),
+          GoRoute(
+            path: '/super-admin/school',
+            redirect: (_, _) => '/super-admin/school/overview',
+          ),
+          GoRoute(
+            path: '/super-admin/school/overview',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: CollegeAdminDashboardScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/announcements',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: SharedAnnouncementsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/leaves',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: LeaveManagementScreen(canApprove: true),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/admissions',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: PeopleManagementScreen(
+                initialTab: 4,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/people',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: PeopleManagementScreen(
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/faculty',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: PeopleManagementScreen(
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/import',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: PeopleManagementScreen(
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/promotion',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: PeopleManagementScreen(
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/cross-school',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: PeopleManagementScreen(
+                initialTab: 5,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/academics',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicsConfigScreen(
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/departments',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicsConfigScreen(
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/classes',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicsConfigScreen(
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/curriculum',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicsConfigScreen(
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/subjects',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicsConfigScreen(
+                initialTab: 4,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/teaching-map',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicsConfigScreen(
+                initialTab: 5,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/calendar',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicsConfigScreen(
+                initialTab: 6,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/timetable-attendance',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminTimetableAttendanceScreen(
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/substitutions',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminTimetableAttendanceScreen(
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/period-slots',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminTimetableAttendanceScreen(
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/attendance-overview',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminTimetableAttendanceScreen(
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/attendance-corrections',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminTimetableAttendanceScreen(
+                initialTab: 4,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/take-attendance',
+            builder: (_, state) => PrincipalSchoolScope(
+              child: FacultyAttendanceScreen(
+                initialSectionId: state.uri.queryParameters['sectionId'],
+                initialSubjectId: state.uri.queryParameters['subjectId'],
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/exams-ops',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminExamsOpsScreen(
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/results',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminExamsOpsScreen(
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/fees',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminExamsOpsScreen(
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/certificates',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminExamsOpsScreen(
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/marks-entry',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: FacultyExamsScreen(
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/question-bank',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: FacultyTeachingScreen(
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/model-papers',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: FacultyTeachingScreen(
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/quizzes',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: FacultyTeachingScreen(
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/omr',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: FacultyExamsScreen(
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/omr/instant',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: InstantOmrScanScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/lms',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicLmsHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/materials',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicLmsHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/syllabus-progress',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicLmsHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/course-reg',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicLmsHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/mentoring',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AcademicLmsHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 4,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/services',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: StudentServicesHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/surveys',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: StudentServicesHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/helpdesk',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: StudentServicesHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/seating',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: StudentServicesHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/hostel',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: HostelTransportHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/gate-pass',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: HostelTransportHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/hostel-feedback',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: HostelTransportHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/transport',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: HostelTransportHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/library',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: CampusLibraryHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 0,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/clubs-events',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: CampusLibraryHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 1,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/placements',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: CampusLibraryHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 2,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/scholarships',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: CampusLibraryHubScreen(
+                isStaff: true,
+                isAdmin: true,
+                initialTab: 3,
+                standaloneSection: true,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/super-admin/school/settings',
+            builder: (_, _) => const PrincipalSchoolScope(
+              child: AdminCollegeSettingsScreen(),
+            ),
+          ),
         ],
       ),
       ShellRoute(
@@ -293,170 +818,177 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
         routes: [
           GoRoute(
-            path: '/college-admin',
+            path: '/school-admin',
             builder: (_, _) => const CollegeAdminDashboardScreen(),
           ),
           GoRoute(
-            path: '/college-admin/announcements',
+            path: '/school-admin/announcements',
             builder: (_, _) => const SharedAnnouncementsScreen(),
           ),
           GoRoute(
-            path: '/college-admin/notices-leave',
-            redirect: (_, _) => '/college-admin/announcements',
+            path: '/school-admin/notices-leave',
+            redirect: (_, _) => '/school-admin/announcements',
           ),
           GoRoute(
-            path: '/college-admin/leaves',
+            path: '/school-admin/leaves',
             builder: (_, _) => const LeaveManagementScreen(canApprove: true),
           ),
           GoRoute(
-            path: '/college-admin/admissions',
+            path: '/school-admin/admissions',
             builder: (_, _) => const PeopleManagementScreen(
               initialTab: 4,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/people',
+            path: '/school-admin/people',
             builder: (_, _) => const PeopleManagementScreen(
               initialTab: 0,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/faculty',
+            path: '/school-admin/faculty',
             builder: (_, _) => const PeopleManagementScreen(
               initialTab: 1,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/import',
+            path: '/school-admin/import',
             builder: (_, _) => const PeopleManagementScreen(
               initialTab: 2,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/promotion',
+            path: '/school-admin/promotion',
             builder: (_, _) => const PeopleManagementScreen(
               initialTab: 3,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/academics',
+            path: '/school-admin/cross-school',
+            builder: (_, _) => const PeopleManagementScreen(
+              initialTab: 5,
+              standaloneSection: true,
+            ),
+          ),
+          GoRoute(
+            path: '/school-admin/academics',
             builder: (_, _) => const AcademicsConfigScreen(
               initialTab: 0,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/departments',
+            path: '/school-admin/departments',
             builder: (_, _) => const AcademicsConfigScreen(
               initialTab: 1,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/classes',
+            path: '/school-admin/classes',
             builder: (_, _) => const AcademicsConfigScreen(
               initialTab: 2,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/curriculum',
+            path: '/school-admin/curriculum',
             builder: (_, _) => const AcademicsConfigScreen(
               initialTab: 3,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/subjects',
+            path: '/school-admin/subjects',
             builder: (_, _) => const AcademicsConfigScreen(
               initialTab: 4,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/teaching-map',
+            path: '/school-admin/teaching-map',
             builder: (_, _) => const AcademicsConfigScreen(
               initialTab: 5,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/calendar',
+            path: '/school-admin/calendar',
             builder: (_, _) => const AcademicsConfigScreen(
               initialTab: 6,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/timetable-attendance',
+            path: '/school-admin/timetable-attendance',
             builder: (_, _) => const AdminTimetableAttendanceScreen(
               initialTab: 0,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/substitutions',
+            path: '/school-admin/substitutions',
             builder: (_, _) => const AdminTimetableAttendanceScreen(
               initialTab: 1,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/period-slots',
+            path: '/school-admin/period-slots',
             builder: (_, _) => const AdminTimetableAttendanceScreen(
               initialTab: 2,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/attendance-overview',
+            path: '/school-admin/attendance-overview',
             builder: (_, _) => const AdminTimetableAttendanceScreen(
               initialTab: 3,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/attendance-corrections',
+            path: '/school-admin/attendance-corrections',
             builder: (_, _) => const AdminTimetableAttendanceScreen(
               initialTab: 4,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/exams-ops',
+            path: '/school-admin/exams-ops',
             builder: (_, _) => const AdminExamsOpsScreen(
               initialTab: 0,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/results',
+            path: '/school-admin/results',
             builder: (_, _) => const AdminExamsOpsScreen(
               initialTab: 1,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/fees',
+            path: '/school-admin/fees',
             builder: (_, _) => const AdminExamsOpsScreen(
               initialTab: 2,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/certificates',
+            path: '/school-admin/certificates',
             builder: (_, _) => const AdminExamsOpsScreen(
               initialTab: 3,
               standaloneSection: true,
             ),
           ),
           GoRoute(
-            path: '/college-admin/lms',
+            path: '/school-admin/lms',
             builder: (_, _) => const AcademicLmsHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -465,7 +997,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/materials',
+            path: '/school-admin/materials',
             builder: (_, _) => const AcademicLmsHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -474,7 +1006,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/syllabus-progress',
+            path: '/school-admin/syllabus-progress',
             builder: (_, _) => const AcademicLmsHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -483,7 +1015,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/course-reg',
+            path: '/school-admin/course-reg',
             builder: (_, _) => const AcademicLmsHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -492,7 +1024,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/mentoring',
+            path: '/school-admin/mentoring',
             builder: (_, _) => const AcademicLmsHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -501,7 +1033,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/services',
+            path: '/school-admin/services',
             builder: (_, _) => const StudentServicesHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -510,7 +1042,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/surveys',
+            path: '/school-admin/surveys',
             builder: (_, _) => const StudentServicesHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -519,7 +1051,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/helpdesk',
+            path: '/school-admin/helpdesk',
             builder: (_, _) => const StudentServicesHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -528,7 +1060,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/seating',
+            path: '/school-admin/seating',
             builder: (_, _) => const StudentServicesHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -537,7 +1069,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/hostel',
+            path: '/school-admin/hostel',
             builder: (_, _) => const HostelTransportHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -546,7 +1078,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/gate-pass',
+            path: '/school-admin/gate-pass',
             builder: (_, _) => const HostelTransportHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -555,7 +1087,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/hostel-feedback',
+            path: '/school-admin/hostel-feedback',
             builder: (_, _) => const HostelTransportHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -564,7 +1096,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/transport',
+            path: '/school-admin/transport',
             builder: (_, _) => const HostelTransportHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -573,7 +1105,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/library',
+            path: '/school-admin/library',
             builder: (_, _) => const CampusLibraryHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -582,7 +1114,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/clubs-events',
+            path: '/school-admin/clubs-events',
             builder: (_, _) => const CampusLibraryHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -591,7 +1123,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/placements',
+            path: '/school-admin/placements',
             builder: (_, _) => const CampusLibraryHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -600,7 +1132,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/scholarships',
+            path: '/school-admin/scholarships',
             builder: (_, _) => const CampusLibraryHubScreen(
               isStaff: true,
               isAdmin: true,
@@ -609,7 +1141,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/college-admin/settings',
+            path: '/school-admin/settings',
             builder: (_, _) => const AdminCollegeSettingsScreen(),
           ),
         ],

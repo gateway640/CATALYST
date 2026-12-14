@@ -9,7 +9,7 @@ part of 'academic_models.dart';
 _AcademicYear _$AcademicYearFromJson(Map<String, dynamic> json) =>
     _AcademicYear(
       id: json['id'] as String,
-      collegeId: json['college_id'] as String,
+      schoolId: json['school_id'] as String?,
       name: json['name'] as String,
       startDate: DateTime.parse(json['start_date'] as String),
       endDate: DateTime.parse(json['end_date'] as String),
@@ -20,7 +20,7 @@ _AcademicYear _$AcademicYearFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$AcademicYearToJson(_AcademicYear instance) =>
     <String, dynamic>{
       'id': instance.id,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'name': instance.name,
       'start_date': instance.startDate.toIso8601String(),
       'end_date': instance.endDate.toIso8601String(),
@@ -31,7 +31,7 @@ Map<String, dynamic> _$AcademicYearToJson(_AcademicYear instance) =>
 _Term _$TermFromJson(Map<String, dynamic> json) => _Term(
   id: json['id'] as String,
   academicYearId: json['academic_year_id'] as String,
-  collegeId: json['college_id'] as String,
+  schoolId: json['school_id'] as String?,
   name: json['name'] as String,
   termNumber: (json['term_number'] as num).toInt(),
   startDate: DateTime.parse(json['start_date'] as String),
@@ -42,7 +42,7 @@ _Term _$TermFromJson(Map<String, dynamic> json) => _Term(
 Map<String, dynamic> _$TermToJson(_Term instance) => <String, dynamic>{
   'id': instance.id,
   'academic_year_id': instance.academicYearId,
-  'college_id': instance.collegeId,
+  'school_id': instance.schoolId,
   'name': instance.name,
   'term_number': instance.termNumber,
   'start_date': instance.startDate.toIso8601String(),
@@ -52,7 +52,7 @@ Map<String, dynamic> _$TermToJson(_Term instance) => <String, dynamic>{
 
 _Department _$DepartmentFromJson(Map<String, dynamic> json) => _Department(
   id: json['id'] as String,
-  collegeId: json['college_id'] as String,
+  schoolId: json['school_id'] as String,
   name: json['name'] as String,
   code: json['code'] as String,
   hodFacultyId: json['hod_faculty_id'] as String?,
@@ -61,7 +61,7 @@ _Department _$DepartmentFromJson(Map<String, dynamic> json) => _Department(
 Map<String, dynamic> _$DepartmentToJson(_Department instance) =>
     <String, dynamic>{
       'id': instance.id,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'name': instance.name,
       'code': instance.code,
       'hod_faculty_id': instance.hodFacultyId,
@@ -70,7 +70,7 @@ Map<String, dynamic> _$DepartmentToJson(_Department instance) =>
 _Program _$ProgramFromJson(Map<String, dynamic> json) => _Program(
   id: json['id'] as String,
   departmentId: json['department_id'] as String,
-  collegeId: json['college_id'] as String,
+  schoolId: json['school_id'] as String,
   name: json['name'] as String,
   code: json['code'] as String,
   durationYears: (json['duration_years'] as num?)?.toInt() ?? 4,
@@ -80,7 +80,7 @@ _Program _$ProgramFromJson(Map<String, dynamic> json) => _Program(
 Map<String, dynamic> _$ProgramToJson(_Program instance) => <String, dynamic>{
   'id': instance.id,
   'department_id': instance.departmentId,
-  'college_id': instance.collegeId,
+  'school_id': instance.schoolId,
   'name': instance.name,
   'code': instance.code,
   'duration_years': instance.durationYears,
@@ -92,7 +92,7 @@ _AcademicClass _$AcademicClassFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       programId: json['program_id'] as String,
       academicYearId: json['academic_year_id'] as String,
-      collegeId: json['college_id'] as String,
+      schoolId: json['school_id'] as String?,
       name: json['name'] as String,
       yearNumber: (json['year_number'] as num).toInt(),
     );
@@ -102,7 +102,7 @@ Map<String, dynamic> _$AcademicClassToJson(_AcademicClass instance) =>
       'id': instance.id,
       'program_id': instance.programId,
       'academic_year_id': instance.academicYearId,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'name': instance.name,
       'year_number': instance.yearNumber,
     };
@@ -110,7 +110,7 @@ Map<String, dynamic> _$AcademicClassToJson(_AcademicClass instance) =>
 _Section _$SectionFromJson(Map<String, dynamic> json) => _Section(
   id: json['id'] as String,
   classId: json['class_id'] as String,
-  collegeId: json['college_id'] as String,
+  schoolId: json['school_id'] as String,
   name: json['name'] as String,
   capacity: (json['capacity'] as num?)?.toInt() ?? 60,
   classTeacherFacultyId: json['class_teacher_faculty_id'] as String?,
@@ -119,7 +119,7 @@ _Section _$SectionFromJson(Map<String, dynamic> json) => _Section(
 Map<String, dynamic> _$SectionToJson(_Section instance) => <String, dynamic>{
   'id': instance.id,
   'class_id': instance.classId,
-  'college_id': instance.collegeId,
+  'school_id': instance.schoolId,
   'name': instance.name,
   'capacity': instance.capacity,
   'class_teacher_faculty_id': instance.classTeacherFacultyId,
@@ -127,7 +127,7 @@ Map<String, dynamic> _$SectionToJson(_Section instance) => <String, dynamic>{
 
 _Subject _$SubjectFromJson(Map<String, dynamic> json) => _Subject(
   id: json['id'] as String,
-  collegeId: json['college_id'] as String,
+  schoolId: json['school_id'] as String,
   departmentId: json['department_id'] as String,
   name: json['name'] as String,
   code: json['code'] as String,
@@ -138,7 +138,7 @@ _Subject _$SubjectFromJson(Map<String, dynamic> json) => _Subject(
 
 Map<String, dynamic> _$SubjectToJson(_Subject instance) => <String, dynamic>{
   'id': instance.id,
-  'college_id': instance.collegeId,
+  'school_id': instance.schoolId,
   'department_id': instance.departmentId,
   'name': instance.name,
   'code': instance.code,
@@ -151,7 +151,7 @@ _FacultyMember _$FacultyMemberFromJson(Map<String, dynamic> json) =>
     _FacultyMember(
       id: json['id'] as String,
       profileId: json['profile_id'] as String,
-      collegeId: json['college_id'] as String,
+      schoolId: json['school_id'] as String,
       departmentId: json['department_id'] as String,
       employeeId: json['employee_id'] as String,
       designation: json['designation'] as String? ?? 'Assistant Professor',
@@ -166,7 +166,7 @@ Map<String, dynamic> _$FacultyMemberToJson(_FacultyMember instance) =>
     <String, dynamic>{
       'id': instance.id,
       'profile_id': instance.profileId,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'department_id': instance.departmentId,
       'employee_id': instance.employeeId,
       'designation': instance.designation,
@@ -181,7 +181,7 @@ _StudentRecord _$StudentRecordFromJson(Map<String, dynamic> json) =>
     _StudentRecord(
       id: json['id'] as String,
       profileId: json['profile_id'] as String,
-      collegeId: json['college_id'] as String,
+      schoolId: json['school_id'] as String,
       pinNumber: json['pin_number'] as String,
       admissionNumber: json['admission_number'] as String?,
       parentName: json['parent_name'] as String?,
@@ -194,7 +194,7 @@ Map<String, dynamic> _$StudentRecordToJson(_StudentRecord instance) =>
     <String, dynamic>{
       'id': instance.id,
       'profile_id': instance.profileId,
-      'college_id': instance.collegeId,
+      'school_id': instance.schoolId,
       'pin_number': instance.pinNumber,
       'admission_number': instance.admissionNumber,
       'parent_name': instance.parentName,

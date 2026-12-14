@@ -254,7 +254,15 @@ class _VerificationResultCard extends StatelessWidget {
               context, 'Serial No', data['certificate_number']?.toString() ?? '-'),
           _kv(
               context, 'Issued To', '${data['student_name']} (${data['pin_number']})'),
-          _kv(context, 'Institution', data['college_name']?.toString() ?? '-'),
+          _kv(
+            context,
+            'Institution',
+            data['institution_name']?.toString() ??
+                data['college_name']?.toString() ??
+                '-',
+          ),
+          if (data['school_name'] != null)
+            _kv(context, 'School', data['school_name'].toString()),
           _kv(context, 'Issue Date', data['issue_date']?.toString() ?? '-'),
         ],
       ),
